@@ -7,6 +7,7 @@ import 'payloads/proveedor_creado_payload.dart';
 import 'payloads/proveedor_actualizado_payload.dart';
 import 'sync_health_service.dart';
 import 'payloads/caja_abierta_payload.dart';
+import 'payloads/caja_compartida_actualizada_payload.dart';
 import 'payloads/caja_cerrada_payload.dart';
 import 'payloads/cliente_actualizado_payload.dart';
 import 'payloads/abono_cliente_registrado_payload.dart';
@@ -207,6 +208,21 @@ class SyncPushService {
           !health.capabilities.contains('supplier_replenishment_v1')) {
         throw const SyncPushException(
           'Actualiza el servidor para sincronizar reposición. Los cambios siguen pendientes.',
+        );
+      }
+    }
+    if (events.any(
+      (e) => e.eventType == CajaCompartidaActualizadaPayload.eventType,
+    )) {
+      final health = await SyncHealthService(
+        endpointConfig: _endpointConfig,
+        client: _client,
+        capabilityStore: _capabilityStore,
+      ).check();
+      if (!health.isAvailable ||
+          !health.capabilities.contains('shared_cash_v1')) {
+        throw const SyncPushException(
+          'Actualiza el servidor para sincronizar cajas compartidas. Los eventos siguen pendientes.',
         );
       }
     }
@@ -424,6 +440,10 @@ class SyncPushService {
       ).any(eventIds.contains);
     }
     switch (event.eventType) {
+      case CajaCompartidaActualizadaPayload.eventType:
+        return CajaCompartidaActualizadaPayload.fromJson(
+          event.payload,
+        ).dependencyEventIds.any(eventIds.contains);
       case CajaAbiertaPayload.eventType:
         return CajaAbiertaPayload.fromJson(
           event.payload,

@@ -130,6 +130,141 @@ void main() {
         transport: transport,
         installer: SqliteBaselineBootstrapInstaller(dir),
       );
+  Map<String, Object?> cashRow() => {
+    'active': true,
+    'version': 1,
+    'created_event_id': '20000000-0000-4000-8000-000000000001',
+    'last_event_id': '20000000-0000-4000-8000-000000000001',
+    'last_server_sequence': '99',
+    'id': '20000000-0000-4000-8000-000000000002',
+    'device_id': 'terminal-before-shared-cash',
+    'opened_by_user_id': 'cashier',
+    'closed_by_user_id': null,
+    'status': 'open',
+    'opened_at_ms': '1795831200000',
+    'closed_at_ms': null,
+    'opening_minor': '12500',
+    'counted_minor': null,
+    'income_minor': null,
+    'expense_minor': null,
+    'expected_minor': null,
+    'difference_minor': null,
+    'close_snapshot': null,
+    'previous_close_event_id': null,
+    'notes': 'Caja anterior a shared_state',
+  };
+
+  void appendCash(Map<String, Object?> row) {
+    final bytes = utf8.encode(
+      '${recoveryCanonical({'entity': 'cash_sessions', 'row': row})}\n',
+    );
+    final descriptors = transport.manifest['chunks'] as List;
+    descriptors.add({
+      'index': descriptors.length,
+      'entity': 'cash_sessions',
+      'rows': 1,
+      'bytes': bytes.length,
+      'sha256': sha256.convert(bytes).toString(),
+    });
+    transport.chunks.add(bytes);
+    final summary = transport.manifest['summary'] as Map;
+    summary['cash_sessions'] = '1';
+    (summary['row_digests'] as Map)['cash_sessions'] = sha256
+        .convert(utf8.encode('${recoveryCanonical(row)}\n'))
+        .toString();
+  }
+
+  for (final legacy in [true, false]) {
+    test(
+      'instala cash_sessions ${legacy ? 'legado sin shared_state' : 'actual con shared_state null'} conservando datos e integridad del paquete',
+      () async {
+        final row = cashRow();
+        if (!legacy) row['shared_state'] = null;
+        appendCash(row);
+        final originalBytes = transport.chunks.last.toList();
+        final originalDescriptor = recoveryCanonical(transport.manifest);
+        final result = await install();
+        final db = AppDatabase.forTesting(
+          NativeDatabase(File(result['database_path'] as String)),
+        );
+        addTearDown(db.close);
+        final session = (await db.select(db.cashSessions).get()).single;
+        expect(session.sharedState, isNull);
+        expect(session.deviceId, row['device_id']);
+        expect(session.openingMinor, 12500);
+        expect(session.status, 'open');
+        expect(session.notes, row['notes']);
+        expect(await db.select(db.cashMovements).get(), isEmpty);
+        expect(
+          await db.syncCheckpointDao.obtenerLastFullPullServerSequence(),
+          99,
+        );
+        expect(transport.chunks.last, originalBytes);
+        expect(recoveryCanonical(transport.manifest), originalDescriptor);
+      },
+    );
+  }
+  test(
+    'bootstrap actual conserva el estado compartido cuando está presente',
+    () async {
+      final row = cashRow();
+      final shared = <String, Object?>{
+        'name': 'Mostrador',
+        'members': {row['device_id'] as String: row['created_event_id']},
+        'finishes': <String, Object?>{},
+        'proposals': <String, Object?>{},
+        'final_event_id': null,
+        'selected_proposal_id': null,
+        'exception_reason': null,
+        'missing_devices': <String>[],
+      };
+      row['shared_state'] = shared;
+      appendCash(row);
+      final result = await install();
+      final db = AppDatabase.forTesting(
+        NativeDatabase(File(result['database_path'] as String)),
+      );
+      addTearDown(db.close);
+      final session = (await db.select(db.cashSessions).get()).single;
+      expect(jsonDecode(session.sharedState!), shared);
+      expect(session.openingMinor, 12500);
+    },
+  );
+  for (final malformed in ['missing_required', 'unknown_column']) {
+    test(
+      'cash_sessions rechaza $malformed sin relajar el contrato bootstrap',
+      () async {
+        final row = cashRow();
+        if (malformed == 'missing_required') {
+          row.remove('opening_minor');
+        } else {
+          row['unknown_column'] = null;
+        }
+        appendCash(row);
+        await expectLater(
+          install(),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              'Columnas bootstrap incompatibles: cash_sessions',
+            ),
+          ),
+        );
+        expect(
+          await dir
+              .list()
+              .where(
+                (e) =>
+                    e is Directory &&
+                    p.basename(e.path).startsWith('bootstrap-'),
+              )
+              .toList(),
+          isEmpty,
+        );
+      },
+    );
+  }
   test(
     'empty v10 installs evidence once, refs server, identity/checkpoint H; no historical replay or pending',
     () async {

@@ -206,6 +206,64 @@ bool hasRecognizedSupplierOrderSchema(Database db) {
       _same(actual, _expectedCreatedOrders());
 }
 
+const sharedCashColumnDdl =
+    'ALTER TABLE cash_sessions ADD COLUMN shared_state TEXT NULL';
+final _sharedFingerprints = <Map<String, String>>[];
+bool hasRecognizedSharedCashSchema(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 12) {
+    return false;
+  }
+  if (_sharedFingerprints.isEmpty) {
+    for (final route in [0, 1, 2, 3]) {
+      final expected = sqlite3.openInMemory();
+      try {
+        if (route >= 2) {
+          for (final ddl in [
+            ...recognizedFreshV11Sql,
+            ...offerPricingTriggers,
+            ...recoveryRevisionTriggers,
+            ...supplierOrderTriggers,
+          ]) {
+            // Fresh Drift puts this column before device_id; migrated databases append it.
+            expected.execute(
+              route == 3 && ddl.startsWith('CREATE TABLE "cash_sessions"')
+                  ? ddl.replaceFirst(
+                      '"device_id" TEXT NOT NULL',
+                      '"shared_state" TEXT NULL, "device_id" TEXT NOT NULL',
+                    )
+                  : ddl,
+            );
+          }
+        } else {
+          for (final ddl
+              in (route == 1 ? recognizedFreshV10Sql : recognizedSchemaV8Sql)) {
+            expected.execute(ddl);
+          }
+          if (route == 0) {
+            _addOfferSchema(expected);
+            expected.execute(recoveryStateDdl);
+          } else {
+            for (final ddl in offerPricingTriggers) {
+              expected.execute(ddl);
+            }
+          }
+          for (final ddl in recoveryRevisionTriggers) {
+            expected.execute(ddl);
+          }
+          _addSupplierOrderSchema(expected);
+        }
+        if (route != 3) expected.execute(sharedCashColumnDdl);
+        _sharedFingerprints.add(_fingerprint(expected));
+      } finally {
+        expected.close();
+      }
+    }
+  }
+  return _sharedFingerprints.any(
+    (expected) => _same(_fingerprint(db), expected),
+  );
+}
+
 void _addSupplierOrderSchema(Database db) {
   db.execute(
     'ALTER TABLE product_variants ADD COLUMN current_supplier_id TEXT NULL',
@@ -239,7 +297,8 @@ Future<void> prepareAppDatabase(
     try {
       current =
           hasRecognizedOfferSchema(inspection) ||
-          hasRecognizedSupplierOrderSchema(inspection);
+          hasRecognizedSupplierOrderSchema(inspection) ||
+          hasRecognizedSharedCashSchema(inspection);
       legacy =
           inspection.select('PRAGMA user_version').single['user_version'] ==
               8 &&
@@ -254,7 +313,7 @@ Future<void> prepareAppDatabase(
     final probe = sqlite3.open(file.path, mode: OpenMode.readOnly);
     final version = probe.select('PRAGMA user_version').single['user_version'];
     probe.close();
-    if (version == 11) return;
+    if (version == 12) return;
   }
   if (!legacy && !current) {
     throw StateError(
@@ -265,7 +324,8 @@ Future<void> prepareAppDatabase(
   try {
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (!(hasRecognizedSupplierOrderSchema(db) ||
+      if (!(hasRecognizedSharedCashSchema(db) ||
+          hasRecognizedSupplierOrderSchema(db) ||
           hasRecognizedOfferSchema(db) ||
           (db.select('PRAGMA user_version').single['user_version'] == 8 &&
               _same(_fingerprint(db), recognizedSchemaV8)))) {
@@ -273,23 +333,26 @@ Future<void> prepareAppDatabase(
       }
       _validate(db);
       final version = db.select('PRAGMA user_version').single['user_version'];
-      if (version == 11) {
+      if (version == 12) {
         db.execute('COMMIT');
         return;
       }
-      if (version == 8) _addOfferSchema(db);
-      if (version != 10) {
-        db.execute(recoveryStateDdl);
-        db.execute('INSERT INTO recovery_local_state(singleton) VALUES (1)');
-        for (final ddl in recoveryRevisionTriggers) {
-          db.execute(ddl);
+      if (version < 11) {
+        if (version == 8) _addOfferSchema(db);
+        if (version != 10) {
+          db.execute(recoveryStateDdl);
+          db.execute('INSERT INTO recovery_local_state(singleton) VALUES (1)');
+          for (final ddl in recoveryRevisionTriggers) {
+            db.execute(ddl);
+          }
         }
+        _addSupplierOrderSchema(db);
       }
-      _addSupplierOrderSchema(db);
+      db.execute(sharedCashColumnDdl);
       afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 11');
+      db.execute('PRAGMA user_version = 12');
       _validate(db);
-      if (!hasRecognizedSupplierOrderSchema(db)) {
+      if (!hasRecognizedSharedCashSchema(db)) {
         throw StateError('Esquema migrado inesperado.');
       }
       db.execute('COMMIT');

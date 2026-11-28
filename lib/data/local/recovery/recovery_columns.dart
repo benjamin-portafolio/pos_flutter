@@ -74,6 +74,7 @@ const recoveryColumns = <String, Map<String, String>>{
     'as_of_ms': 'bigint',
   },
   'cash_sessions': {
+    'shared_state': 'jsonb',
     'active': 'boolean',
     'version': 'integer',
     'created_event_id': 'uuid',

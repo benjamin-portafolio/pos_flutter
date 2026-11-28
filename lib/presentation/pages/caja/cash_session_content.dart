@@ -25,10 +25,63 @@ class CashSessionContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          s.isClosed ? 'Caja cerrada' : 'Caja abierta',
+          s.shared?.exceptionReason != null
+              ? 'Finalizada con excepción'
+              : s.isClosed
+              ? (s.shared == null
+                    ? 'Caja cerrada'
+                    : 'Caja cerrada y conciliada')
+              : s.isProvisional
+              ? 'Cierre provisional'
+              : 'Caja abierta',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         Text('Terminal: ${s.deviceId}'),
+        if (s.shared != null) ...[
+          Text('Cajón compartido: ${s.shared!.name}'),
+          for (final d in s.shared!.members.keys)
+            Text(
+              '$d · ${s.shared!.finishes.containsKey(d) ? 'Fin de operaciones confirmado localmente' : 'Sin confirmar fin de operaciones'}',
+            ),
+          if (!s.shared!.isFinal)
+            const Text(
+              'Estado según la última información recibida. Una sincronización reciente no acredita el fin de operaciones de los demás.',
+            ),
+          if (s.shared!.exceptionReason != null)
+            Text(
+              'Motivo: ${s.shared!.exceptionReason}. Sin confirmar al finalizar: ${s.shared!.missingDevices.join(', ')}',
+            ),
+          for (final p in s.shared!.proposals.entries) ...[
+            Text(
+              'Corte provisional de ${p.value['device_id']} · ${DateTime.fromMillisecondsSinceEpoch((p.value['close'] as Map)['closed_at_ms'] as int)}',
+            ),
+            Text(
+              'Esperado al contar: ${cashMoney(BigInt.parse((p.value['close'] as Map)['expected_minor'] as String))} · Diferencia al contar: ${cashMoney(BigInt.parse((p.value['close'] as Map)['difference_minor'] as String))}',
+            ),
+            Text(
+              'Diferencia con movimientos conocidos ahora: ${cashMoney(BigInt.from((p.value['close'] as Map)['counted_minor'] as int) - s.currentExpectedMinor)}',
+            ),
+          ],
+          if (s.isClosed &&
+              s.movements.any(
+                (m) => !(s.closedMovements ?? []).any((x) => x.id == m.id),
+              )) ...[
+            const Text(
+              'Movimientos fuera del corte final: requieren revisión; conservan su sesión original.',
+            ),
+            for (final m in s.movements.where(
+              (m) => !(s.closedMovements ?? []).any((x) => x.id == m.id),
+            ))
+              ListTile(
+                title: Text(
+                  '${m.direction} · ${cashMoney(BigInt.from(m.amountMinor))}',
+                ),
+                subtitle: SelectableText(
+                  'Evento: ${m.eventId} · ${m.deliveryStatus}',
+                ),
+              ),
+          ],
+        ],
         Text(
           'Apertura: ${DateTime.fromMillisecondsSinceEpoch(s.openedAtMs)} · ${s.openedByUserId}',
         ),
@@ -121,6 +174,10 @@ class CashSessionContent extends StatelessWidget {
                           ),
                           icon: const Icon(Icons.receipt_long_outlined),
                           label: const Text('Ver ticket'),
+                        ),
+                      if (m.deviceId != null)
+                        Text(
+                          'Terminal: ${m.deviceId} · Responsable: ${m.userId}',
                         ),
                       SelectableText('Origen: ${m.sourceId}'),
                       SelectableText('Evento: ${m.eventId}'),

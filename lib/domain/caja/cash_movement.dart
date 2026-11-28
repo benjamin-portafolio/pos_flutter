@@ -10,6 +10,8 @@ class CashMovement {
     required this.createdAt,
     required this.localSequence,
     this.saleId,
+    this.deviceId,
+    this.userId,
     this.rejectionReason,
   });
   final String id, eventId, direction, sourceType, sourceId, deliveryStatus;
@@ -23,5 +25,8 @@ class CashMovement {
 
   /// Venta correspondiente al pago, cuando el origen es un cobro de venta.
   final String? saleId;
+
+  /// Writer and operator from the immutable source event.
+  final String? deviceId, userId;
   final String? rejectionReason;
 }

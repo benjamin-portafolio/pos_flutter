@@ -1,5 +1,6 @@
 import '../../application/sync/payloads/caja_cerrada_payload.dart';
 import 'dart:convert';
+import '../../domain/caja/shared_cash_state.dart';
 import '../../application/sync/payloads/operacion_venta_conciliada_payload.dart';
 import '../../domain/caja/cash_regularization.dart';
 import 'package:drift/drift.dart';
@@ -29,7 +30,7 @@ class CashRepositoryImpl implements CashRepository {
         for (final r in rows) {
           final items = await db
               .customSelect(
-                'SELECT m.*,e.created_at_local,e.local_sequence,e.delivery_status,e.rejection_reason,p.sale_id FROM cash_movements m JOIN events e ON e.event_id=m.created_event_id LEFT JOIN sale_payments p ON p.id=m.sale_payment_id WHERE m.session_id=? ORDER BY e.local_sequence,m.id',
+                'SELECT m.*,e.created_at_local,e.local_sequence,e.device_id AS origin_device_id,e.user_id AS origin_user_id,e.delivery_status,e.rejection_reason,p.sale_id FROM cash_movements m JOIN events e ON e.event_id=m.created_event_id LEFT JOIN sale_payments p ON p.id=m.sale_payment_id WHERE m.session_id=? ORDER BY e.local_sequence,m.id',
                 variables: [Variable(r.read<String>('id'))],
                 readsFrom: {db.cashMovements, db.events, db.salePayments},
               )
@@ -78,6 +79,8 @@ class CashRepositoryImpl implements CashRepository {
                   : null;
               closedMovements.add(
                 CashMovement(
+                  deviceId: e?.deviceId,
+                  userId: e?.userId,
                   id: m.movementId,
                   createdAt: e?.createdAtLocal,
                   localSequence: e?.localSequence,
@@ -95,6 +98,13 @@ class CashRepositoryImpl implements CashRepository {
           }
           sessions.add(
             CashSession(
+              shared: r.readNullable<String>('shared_state') == null
+                  ? null
+                  : SharedCashState.fromJson(
+                      Map<String, Object?>.from(
+                        jsonDecode(r.read<String>('shared_state')) as Map,
+                      ),
+                    ),
               regularizations: regularizations,
               closedMovements: closedMovements,
               id: r.read<String>('id'),
@@ -118,6 +128,8 @@ class CashRepositoryImpl implements CashRepository {
               movements: List.unmodifiable(
                 items.map(
                   (m) => CashMovement(
+                    deviceId: m.read<String>('origin_device_id'),
+                    userId: m.read<String>('origin_user_id'),
                     id: m.read<String>('id'),
                     createdAt: m.read<DateTime>('created_at_local'),
                     localSequence: m.read<int>('local_sequence'),

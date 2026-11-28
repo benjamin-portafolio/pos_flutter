@@ -1,3 +1,5 @@
+import 'shared_cash_event_handler.dart';
+import '../payloads/caja_compartida_actualizada_payload.dart';
 import '../models/sync_event.dart';
 import '../payloads/caja_abierta_payload.dart';
 import '../payloads/caja_cerrada_payload.dart';
@@ -16,9 +18,17 @@ class CashEventHandler {
         e.baseServerSequence != null) {
       throw const FormatException('Sobre de caja inválido.');
     }
+    if (e.eventType == CajaCompartidaActualizadaPayload.eventType) {
+      return SharedCashEventHandler(store).apply(e);
+    }
     final session = await store.find(e.aggregateId);
     if (e.eventType == CajaAbiertaPayload.eventType) {
       final p = CajaAbiertaPayload.fromJson(e.payload);
+      if (p.sharedName != null && e.serverSequence == null) {
+        throw StateError(
+          'Abrir una caja compartida requiere confirmación del servidor.',
+        );
+      }
       if (session?.createdEventId == e.eventId) {
         if (e.serverSequence != null) {
           await store.acknowledge(e.eventId, e.serverSequence!);
@@ -31,7 +41,8 @@ class CashEventHandler {
         );
       }
       final previous = await store.latest(e.deviceId);
-      if (previous?.lastEventId != p.previousCloseEventId) {
+      if ((previous?.shared?.finalEventId ?? previous?.lastEventId) !=
+          p.previousCloseEventId) {
         throw StateError(
           'La apertura no depende del último cierre del dispositivo.',
         );
@@ -50,6 +61,7 @@ class CashEventHandler {
       return;
     }
     if (session == null ||
+        session.shared != null ||
         session.status != 'open' ||
         session.deviceId != e.deviceId ||
         session.createdEventId != p.openingEventId) {
@@ -84,9 +96,19 @@ class CashEventHandler {
     )).where((m) => m.movementId == binding.movementId);
     if (existing.isNotEmpty && existing.single.eventId == e.eventId) return;
     final session = await store.find(binding.sessionId);
+    final shared = session?.shared;
+    final finish = shared?.finishes[e.deviceId];
+    final included =
+        finish != null && (finish['event_ids'] as List).contains(e.eventId);
     if (session == null ||
-        session.status != 'open' ||
-        session.deviceId != e.deviceId ||
+        (shared == null
+            ? session.status != 'open' || session.deviceId != e.deviceId
+            : !shared.members.containsKey(e.deviceId) ||
+                  (e.serverSequence == null && !shared.canRecord(e.deviceId)) ||
+                  (finish != null && !included) ||
+                  (shared.isFinal &&
+                      shared.exceptionReason == null &&
+                      !included)) ||
         session.createdEventId != binding.openingEventId) {
       throw StateError(
         'Abre una caja de esta terminal antes de registrar efectivo.',

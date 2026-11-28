@@ -17,7 +17,7 @@ void main() {
   final signatures = <String, String>{};
   for (final mode in ['not_required', 'pending']) {
     for (final source in ['v8', 'v9', 'v10_migrated', 'v10_fresh']) {
-      test('$source -> v11 conserva todas las columnas anteriores ($mode)', () async {
+      test('$source -> v12 conserva todas las columnas anteriores ($mode)', () async {
         final dir = await Directory.systemTemp.createTemp('supplier-s1-');
         addTearDown(() => dir.delete(recursive: true));
         final file = File('${dir.path}/db.sqlite');

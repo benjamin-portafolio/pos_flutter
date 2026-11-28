@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:pos_flutter/application/sync/payloads/caja_compartida_actualizada_payload.dart';
 import 'package:uuid/uuid.dart';
 import 'package:pos_flutter/application/commands/caja/abrir_caja_command.dart';
 import 'package:pos_flutter/application/commands/caja/caja_command_service.dart';
@@ -49,6 +50,7 @@ class CashHarness {
   late final cashHandler = CashEventHandler(cashStore);
   late final processor = EventProcessor(
     handlers: {
+      CajaCompartidaActualizadaPayload.eventType: cashHandler.apply,
       CajaAbiertaPayload.eventType: cashHandler.apply,
       CajaCerradaPayload.eventType: cashHandler.apply,
       CategoriaFinancieraCreadaPayload.eventType: FinancialCategoryEventHandler(

@@ -8,7 +8,7 @@ import '../drift/offer_pricing_migration_test.dart' as legacy;
 void main() {
   for (final mode in ['not_required', 'pending']) {
     test(
-      'v9 reconocida -> v11 conserva todas las filas ($mode), revisión transaccional',
+      'v9 reconocida -> v12 conserva todas las filas ($mode), revisión transaccional',
       () async {
         final dir = await Directory.systemTemp.createTemp('recovery-v9-');
         addTearDown(() => dir.delete(recursive: true));

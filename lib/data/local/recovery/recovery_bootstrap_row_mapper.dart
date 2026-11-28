@@ -50,6 +50,11 @@ class RecoveryBootstrapRowMapper {
     if (entity == 'product_variants') {
       row = {'current_supplier_id': null, 'target_stock_atomic': null, ...row};
     }
+    if (entity == 'cash_sessions') {
+      // Los datasets publicados antes de cajas compartidas son inmutables.
+      // La ausencia de este campo nullable acredita una caja individual.
+      row = {'shared_state': null, ...row};
+    }
     final columns = recoveryColumns[entity];
     if (columns == null ||
         columns.length != row.length ||

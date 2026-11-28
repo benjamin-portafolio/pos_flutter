@@ -3,9 +3,16 @@ import 'cash_money.dart';
 
 /// Formulario conserva valores ante errores y solo confirma tras commit.
 class CashFormScreen extends StatefulWidget {
-  const CashFormScreen({super.key, required this.onSave, this.expectedMinor});
+  const CashFormScreen({
+    super.key,
+    required this.onSave,
+    this.expectedMinor,
+    this.notice,
+    this.saveLabel,
+  });
   final Future<void> Function(int amount, String? notes) onSave;
   final BigInt? expectedMinor;
+  final String? notice, saveLabel;
   @override
   State<CashFormScreen> createState() => _CashFormScreenState();
 }
@@ -111,10 +118,16 @@ class _CashFormScreenState extends State<CashFormScreen> {
                               labelText: 'Nota (opcional)',
                             ),
                           ),
-                          const Text(
-                            'El corte es definitivo en esta terminal. Su aceptación central puede quedar pendiente.',
-                          ),
+                          if (widget.notice == null)
+                            const Text(
+                              'El corte es definitivo en esta terminal. Su aceptación central puede quedar pendiente.',
+                            ),
                         ],
+                        if (widget.notice != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Text(widget.notice!),
+                          ),
                         const SizedBox(height: 24),
                         FilledButton.icon(
                           key: const Key('cash_save'),
@@ -133,9 +146,8 @@ class _CashFormScreenState extends State<CashFormScreen> {
                           label: Text(
                             _saving
                                 ? 'Guardando…'
-                                : closing
-                                ? 'Cerrar caja'
-                                : 'Abrir caja',
+                                : widget.saveLabel ??
+                                      (closing ? 'Cerrar caja' : 'Abrir caja'),
                           ),
                         ),
                       ],

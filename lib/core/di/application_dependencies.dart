@@ -7,6 +7,8 @@ import '../../application/sync/supplier_order_operation.dart';
 import '../../application/commands/proveedores/supplier_order_command_service.dart';
 import '../../application/sync/supplier_replenishment_availability.dart';
 import '../../application/sync/sync_installation.dart';
+import '../../application/commands/caja/shared_cash_online_gateway.dart';
+import '../../data/repositories/http_shared_cash_online_gateway.dart';
 import 'package:http/http.dart' as http;
 import '../../application/sync/sync_network_gate.dart';
 import '../../data/local/sync/guarded_sync_client.dart';
@@ -68,6 +70,7 @@ import '../../application/sync/handlers/account_balance_baseline_event_handler.d
 import '../../application/sync/projections/cash_projection_store.dart';
 import '../../application/sync/projections/account_balance_baseline_projection_store.dart';
 import '../../application/sync/payloads/caja_abierta_payload.dart';
+import '../../application/sync/payloads/caja_compartida_actualizada_payload.dart';
 import '../../application/sync/payloads/caja_cerrada_payload.dart';
 import '../../application/sync/payloads/saldo_cuenta_inicial_declarado_payload.dart';
 import '../../application/commands/creditos/credito_command_service.dart';
@@ -406,8 +409,23 @@ void registerApplicationDependencies(
   getIt.registerLazySingleton<CashEventHandler>(
     () => CashEventHandler(getIt<CashProjectionStore>()),
   );
+  getIt.registerLazySingleton<SharedCashOnlineGateway>(
+    () => HttpSharedCashOnlineGateway(
+      client: GuardedSyncClient(
+        getIt<SyncNetworkGate>(),
+        http.Client(),
+        installation: getIt<SyncInstallation>(),
+      ),
+      config: getIt<AppConfigController>(),
+      endpoint: getIt<SyncEndpointConfig>(),
+      persistence: getIt<SyncPersistence>(),
+      push: getIt<SyncPushService>(),
+      pull: getIt<SyncPullService>(),
+    ),
+  );
   getIt.registerLazySingleton<CajaCommandService>(
     () => CajaCommandService(
+      sharedOnline: getIt<SharedCashOnlineGateway>(),
       store: getIt<CashProjectionStore>(),
       events: getIt<LocalEventStore>(),
       context: getIt<LocalCommandContext>(),
@@ -549,6 +567,8 @@ void registerApplicationDependencies(
             getIt<CotizacionRecuperadaEventHandler>().apply,
         CotizacionGuardadaPayload.eventType:
             getIt<CotizacionGuardadaEventHandler>().apply,
+        CajaCompartidaActualizadaPayload.eventType:
+            getIt<CashEventHandler>().apply,
         CajaAbiertaPayload.eventType: getIt<CashEventHandler>().apply,
         CajaCerradaPayload.eventType: getIt<CashEventHandler>().apply,
         SaldoCuentaInicialDeclaradoPayload.eventType:

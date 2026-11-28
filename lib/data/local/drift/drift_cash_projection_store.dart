@@ -1,5 +1,6 @@
 import '../../../application/sync/payloads/operacion_venta_conciliada_payload.dart';
 import 'dart:convert';
+import '../../../domain/caja/shared_cash_state.dart';
 import 'package:drift/drift.dart';
 import '../../../application/sync/models/sync_event.dart';
 import '../../../application/sync/payloads/caja_abierta_payload.dart';
@@ -22,6 +23,11 @@ class DriftCashProjectionStore implements CashProjectionStore {
     createdEventId: r.createdEventId,
     lastEventId: r.lastEventId,
     lastServerSequence: r.lastServerSequence,
+    shared: r.sharedState == null
+        ? null
+        : SharedCashState.fromJson(
+            Map<String, Object?>.from(jsonDecode(r.sharedState!) as Map),
+          ),
     deviceId: r.deviceId,
     openedByUserId: r.openedByUserId,
     status: r.status,
@@ -45,20 +51,35 @@ class DriftCashProjectionStore implements CashProjectionStore {
 
   @override
   Future<CashSessionProjection?> current(String deviceId) async {
-    final r =
-        await (db.select(db.cashSessions)..where(
-              (t) => t.deviceId.equals(deviceId) & t.status.equals('open'),
-            ))
-            .getSingleOrNull();
-    return r == null ? null : _map(r);
+    final rows = await db.select(db.cashSessions).get();
+    final occupied = rows
+        .map(_map)
+        .where(
+          (s) => s.shared == null
+              ? s.deviceId == deviceId && s.status == 'open'
+              : s.shared!.members.containsKey(deviceId) &&
+                    (!s.shared!.isFinal ||
+                        !s.shared!.finishes.containsKey(deviceId)),
+        )
+        .toList();
+    if (occupied.length > 1) {
+      throw StateError(
+        'Esta terminal tiene más de una caja activa. Requiere revisión.',
+      );
+    }
+    return occupied.firstOrNull;
   }
 
   @override
   Future<CashSessionProjection?> latest(String deviceId) async {
     final rows = await db
         .customSelect(
-          'SELECT s.id FROM cash_sessions s JOIN events e ON e.event_id=s.created_event_id WHERE s.device_id=? ORDER BY e.local_sequence DESC LIMIT 1',
-          variables: [Variable(deviceId)],
+          "SELECT s.id FROM cash_sessions s JOIN events e ON e.event_id=coalesce((SELECT value FROM json_each(s.shared_state,'\$.members') WHERE key=?),s.created_event_id) WHERE s.device_id=? OR EXISTS(SELECT 1 FROM json_each(s.shared_state,'\$.members') WHERE key=?) ORDER BY e.local_sequence DESC LIMIT 1",
+          variables: [
+            Variable(deviceId),
+            Variable(deviceId),
+            Variable(deviceId),
+          ],
           readsFrom: {db.cashSessions, db.events},
         )
         .get();
@@ -130,6 +151,17 @@ class DriftCashProjectionStore implements CashProjectionStore {
         .into(db.cashSessions)
         .insert(
           CashSessionsCompanion.insert(
+            sharedState: Value(
+              p.sharedName == null
+                  ? null
+                  : jsonEncode(
+                      SharedCashState.initial(
+                        p.sharedName!,
+                        e.deviceId,
+                        e.eventId,
+                      ).toJson(),
+                    ),
+            ),
             id: e.aggregateId,
             deviceId: e.deviceId,
             openedByUserId: e.userId,
@@ -218,6 +250,54 @@ class DriftCashProjectionStore implements CashProjectionStore {
             lastServerSequence: Value(e.serverSequence),
           ),
         );
+  }
+
+  @override
+  Future<List<String>> movementEventIds(
+    String sessionId,
+    String deviceId,
+  ) async {
+    final rows = await db
+        .customSelect(
+          'SELECT e.event_id FROM cash_movements m JOIN events e ON e.event_id=m.created_event_id WHERE m.session_id=? AND e.device_id=? ORDER BY e.event_id',
+          variables: [Variable(sessionId), Variable(deviceId)],
+        )
+        .get();
+    return rows.map((r) => r.read<String>('event_id')).toList();
+  }
+
+  @override
+  Future<void> saveShared(
+    SyncEvent e,
+    SharedCashState state, {
+    CajaCerradaPayload? finalClose,
+  }) async {
+    final prior = await find(e.aggregateId);
+    final priorEvent = prior?.lastEventId == null
+        ? null
+        : await db.eventDao.obtenerEventoPorId(prior!.lastEventId!);
+    final preserveLocal =
+        finalClose == null &&
+        e.serverSequence != null &&
+        priorEvent != null &&
+        (priorEvent.deliveryStatus == 'pending' ||
+            (priorEvent.serverSequence ?? 0) > e.serverSequence!);
+    if (finalClose != null) await closeSession(e, finalClose);
+    await (db.update(
+      db.cashSessions,
+    )..where((t) => t.id.equals(e.aggregateId))).write(
+      CashSessionsCompanion(
+        sharedState: Value(jsonEncode(state.toJson())),
+        lastEventId: preserveLocal ? const Value.absent() : Value(e.eventId),
+        lastServerSequence: Value(
+          e.serverSequence == null
+              ? prior?.lastServerSequence
+              : ((prior?.lastServerSequence ?? 0) > e.serverSequence!
+                    ? prior!.lastServerSequence
+                    : e.serverSequence),
+        ),
+      ),
+    );
   }
 
   @override

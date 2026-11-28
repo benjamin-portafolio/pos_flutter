@@ -9,6 +9,8 @@ import '../../../domain/repositories/account_balance_baseline_repository.dart';
 import '../../../domain/repositories/cash_repository.dart';
 import '../../../domain/repositories/transfer_summary_repository.dart';
 import 'cash_form_screen.dart';
+import 'shared_cash_screen.dart';
+import 'cash_consolidated_screen.dart';
 import 'cash_detail_screen.dart';
 import 'cash_session_content.dart';
 import 'cash_money.dart';
@@ -96,6 +98,17 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Caja'),
+        actions: [
+          IconButton(
+            tooltip: 'Consolidado de cortes individuales',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CashConsolidatedScreen(repository: _repo),
+              ),
+            ),
+            icon: const Icon(Icons.summarize_outlined),
+          ),
+        ],
         bottom: const TabBar(
           tabs: [
             Tab(text: 'Caja actual'),
@@ -116,7 +129,8 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
               own = all
                   .where(
                     (s) =>
-                        s.deviceId == _commands.context.deviceId && !s.isClosed,
+                        s.participates(_commands.context.deviceId) &&
+                        !s.isClosed,
                   )
                   .firstOrNull;
           return TabBarView(
@@ -124,6 +138,21 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
               ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
+                  if (_commands.supportsShared)
+                    OutlinedButton.icon(
+                      onPressed: _openingForm
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => SharedCashScreen(
+                                  commands: _commands,
+                                  repository: _repo,
+                                ),
+                              ),
+                            ),
+                      icon: const Icon(Icons.devices),
+                      label: const Text('Cajas compartidas'),
+                    ),
                   if (!_commands.enabled)
                     const Card(
                       child: Padding(
@@ -155,7 +184,10 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
                   ),
                   const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: !_commands.enabled || _openingForm
+                    onPressed:
+                        !_commands.enabled ||
+                            _openingForm ||
+                            own?.shared != null
                         ? null
                         : () => _form(own),
                     icon: Icon(own == null ? Icons.point_of_sale : Icons.lock),

@@ -1,3 +1,4 @@
+import '../payloads/caja_compartida_actualizada_payload.dart';
 import '../models/sync_event.dart';
 import '../payloads/caja_abierta_payload.dart';
 import '../payloads/caja_cerrada_payload.dart';
@@ -15,7 +16,12 @@ class CashPendingEventValidator implements PendingEventValidator {
     SyncEvent e,
     Set<String> conflictedEventIds,
   ) async {
-    final dependencies = e.eventType == CajaAbiertaPayload.eventType
+    final dependencies =
+        e.eventType == CajaCompartidaActualizadaPayload.eventType
+        ? CajaCompartidaActualizadaPayload.fromJson(
+            e.payload,
+          ).dependencyEventIds
+        : e.eventType == CajaAbiertaPayload.eventType
         ? CajaAbiertaPayload.fromJson(e.payload).dependencyEventIds
         : CajaCerradaPayload.fromJson(e.payload).dependencyEventIds;
     for (final id in dependencies) {
@@ -32,7 +38,9 @@ class CashPendingEventValidator implements PendingEventValidator {
     if (session != null &&
         ((e.eventType == CajaAbiertaPayload.eventType &&
                 session.createdEventId != e.eventId) ||
-            session.deviceId != e.deviceId)) {
+            (session.shared == null
+                ? session.deviceId != e.deviceId
+                : !session.shared!.members.containsKey(e.deviceId)))) {
       return const PendingConflict(
         'Identidad o dispositivo de la caja en conflicto.',
       );

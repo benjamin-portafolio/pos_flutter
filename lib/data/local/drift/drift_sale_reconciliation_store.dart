@@ -252,7 +252,13 @@ class DriftSaleReconciliationStore implements SaleReconciliationStore {
         if (s == null ||
             s.status != 'open' ||
             s.createdEventId != effect.openingEventId ||
-            s.deviceId != deviceId ||
+            (s.sharedState == null
+                ? s.deviceId != deviceId
+                : !(jsonDecode(s.sharedState!) as Map)['members'].containsKey(
+                        deviceId,
+                      ) ||
+                      (jsonDecode(s.sharedState!) as Map)['finishes']
+                          .containsKey(deviceId)) ||
             effect.occurredAtMs < s.openedAtMs) {
           throw StateError('La recuperación exige caja actual abierta.');
         }

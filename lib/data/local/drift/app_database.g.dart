@@ -21622,6 +21622,17 @@ class $CashSessionsTable extends CashSessions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sharedStateMeta = const VerificationMeta(
+    'sharedState',
+  );
+  @override
+  late final GeneratedColumn<String> sharedState = GeneratedColumn<String>(
+    'shared_state',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _deviceIdMeta = const VerificationMeta(
     'deviceId',
   );
@@ -21791,6 +21802,7 @@ class $CashSessionsTable extends CashSessions
     createdEventId,
     lastEventId,
     lastServerSequence,
+    sharedState,
     deviceId,
     openedByUserId,
     closedByUserId,
@@ -21860,6 +21872,15 @@ class $CashSessionsTable extends CashSessions
         lastServerSequence.isAcceptableOrUnknown(
           data['last_server_sequence']!,
           _lastServerSequenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('shared_state')) {
+      context.handle(
+        _sharedStateMeta,
+        sharedState.isAcceptableOrUnknown(
+          data['shared_state']!,
+          _sharedStateMeta,
         ),
       );
     }
@@ -22032,6 +22053,10 @@ class $CashSessionsTable extends CashSessions
         DriftSqlType.int,
         data['${effectivePrefix}last_server_sequence'],
       ),
+      sharedState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shared_state'],
+      ),
       deviceId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}device_id'],
@@ -22120,6 +22145,9 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
   /// Sync cursor representing the official server sequence
   final int? lastServerSequence;
 
+  /// Estado auditable de caja compartida; null mantiene la caja individual.
+  final String? sharedState;
+
   /// Único dispositivo escritor autorizado por esta apertura.
   final String deviceId;
 
@@ -22171,6 +22199,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
     this.createdEventId,
     this.lastEventId,
     this.lastServerSequence,
+    this.sharedState,
     required this.deviceId,
     required this.openedByUserId,
     this.closedByUserId,
@@ -22201,6 +22230,9 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
     }
     if (!nullToAbsent || lastServerSequence != null) {
       map['last_server_sequence'] = Variable<int>(lastServerSequence);
+    }
+    if (!nullToAbsent || sharedState != null) {
+      map['shared_state'] = Variable<String>(sharedState);
     }
     map['device_id'] = Variable<String>(deviceId);
     map['opened_by_user_id'] = Variable<String>(openedByUserId);
@@ -22254,6 +22286,9 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
       lastServerSequence: lastServerSequence == null && nullToAbsent
           ? const Value.absent()
           : Value(lastServerSequence),
+      sharedState: sharedState == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sharedState),
       deviceId: Value(deviceId),
       openedByUserId: Value(openedByUserId),
       closedByUserId: closedByUserId == null && nullToAbsent
@@ -22304,6 +22339,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
       createdEventId: serializer.fromJson<String?>(json['createdEventId']),
       lastEventId: serializer.fromJson<String?>(json['lastEventId']),
       lastServerSequence: serializer.fromJson<int?>(json['lastServerSequence']),
+      sharedState: serializer.fromJson<String?>(json['sharedState']),
       deviceId: serializer.fromJson<String>(json['deviceId']),
       openedByUserId: serializer.fromJson<String>(json['openedByUserId']),
       closedByUserId: serializer.fromJson<String?>(json['closedByUserId']),
@@ -22333,6 +22369,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
       'createdEventId': serializer.toJson<String?>(createdEventId),
       'lastEventId': serializer.toJson<String?>(lastEventId),
       'lastServerSequence': serializer.toJson<int?>(lastServerSequence),
+      'sharedState': serializer.toJson<String?>(sharedState),
       'deviceId': serializer.toJson<String>(deviceId),
       'openedByUserId': serializer.toJson<String>(openedByUserId),
       'closedByUserId': serializer.toJson<String?>(closedByUserId),
@@ -22358,6 +22395,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
     Value<String?> createdEventId = const Value.absent(),
     Value<String?> lastEventId = const Value.absent(),
     Value<int?> lastServerSequence = const Value.absent(),
+    Value<String?> sharedState = const Value.absent(),
     String? deviceId,
     String? openedByUserId,
     Value<String?> closedByUserId = const Value.absent(),
@@ -22384,6 +22422,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
     lastServerSequence: lastServerSequence.present
         ? lastServerSequence.value
         : this.lastServerSequence,
+    sharedState: sharedState.present ? sharedState.value : this.sharedState,
     deviceId: deviceId ?? this.deviceId,
     openedByUserId: openedByUserId ?? this.openedByUserId,
     closedByUserId: closedByUserId.present
@@ -22424,6 +22463,9 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
       lastServerSequence: data.lastServerSequence.present
           ? data.lastServerSequence.value
           : this.lastServerSequence,
+      sharedState: data.sharedState.present
+          ? data.sharedState.value
+          : this.sharedState,
       deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
       openedByUserId: data.openedByUserId.present
           ? data.openedByUserId.value
@@ -22475,6 +22517,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
           ..write('createdEventId: $createdEventId, ')
           ..write('lastEventId: $lastEventId, ')
           ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('sharedState: $sharedState, ')
           ..write('deviceId: $deviceId, ')
           ..write('openedByUserId: $openedByUserId, ')
           ..write('closedByUserId: $closedByUserId, ')
@@ -22502,6 +22545,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
     createdEventId,
     lastEventId,
     lastServerSequence,
+    sharedState,
     deviceId,
     openedByUserId,
     closedByUserId,
@@ -22528,6 +22572,7 @@ class CashSessionRow extends DataClass implements Insertable<CashSessionRow> {
           other.createdEventId == this.createdEventId &&
           other.lastEventId == this.lastEventId &&
           other.lastServerSequence == this.lastServerSequence &&
+          other.sharedState == this.sharedState &&
           other.deviceId == this.deviceId &&
           other.openedByUserId == this.openedByUserId &&
           other.closedByUserId == this.closedByUserId &&
@@ -22552,6 +22597,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
   final Value<String?> createdEventId;
   final Value<String?> lastEventId;
   final Value<int?> lastServerSequence;
+  final Value<String?> sharedState;
   final Value<String> deviceId;
   final Value<String> openedByUserId;
   final Value<String?> closedByUserId;
@@ -22575,6 +22621,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
     this.createdEventId = const Value.absent(),
     this.lastEventId = const Value.absent(),
     this.lastServerSequence = const Value.absent(),
+    this.sharedState = const Value.absent(),
     this.deviceId = const Value.absent(),
     this.openedByUserId = const Value.absent(),
     this.closedByUserId = const Value.absent(),
@@ -22599,6 +22646,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
     this.createdEventId = const Value.absent(),
     this.lastEventId = const Value.absent(),
     this.lastServerSequence = const Value.absent(),
+    this.sharedState = const Value.absent(),
     required String deviceId,
     required String openedByUserId,
     this.closedByUserId = const Value.absent(),
@@ -22628,6 +22676,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
     Expression<String>? createdEventId,
     Expression<String>? lastEventId,
     Expression<int>? lastServerSequence,
+    Expression<String>? sharedState,
     Expression<String>? deviceId,
     Expression<String>? openedByUserId,
     Expression<String>? closedByUserId,
@@ -22653,6 +22702,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
       if (lastEventId != null) 'last_event_id': lastEventId,
       if (lastServerSequence != null)
         'last_server_sequence': lastServerSequence,
+      if (sharedState != null) 'shared_state': sharedState,
       if (deviceId != null) 'device_id': deviceId,
       if (openedByUserId != null) 'opened_by_user_id': openedByUserId,
       if (closedByUserId != null) 'closed_by_user_id': closedByUserId,
@@ -22680,6 +22730,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
     Value<String?>? createdEventId,
     Value<String?>? lastEventId,
     Value<int?>? lastServerSequence,
+    Value<String?>? sharedState,
     Value<String>? deviceId,
     Value<String>? openedByUserId,
     Value<String?>? closedByUserId,
@@ -22704,6 +22755,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
       createdEventId: createdEventId ?? this.createdEventId,
       lastEventId: lastEventId ?? this.lastEventId,
       lastServerSequence: lastServerSequence ?? this.lastServerSequence,
+      sharedState: sharedState ?? this.sharedState,
       deviceId: deviceId ?? this.deviceId,
       openedByUserId: openedByUserId ?? this.openedByUserId,
       closedByUserId: closedByUserId ?? this.closedByUserId,
@@ -22743,6 +22795,9 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
     }
     if (lastServerSequence.present) {
       map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
+    }
+    if (sharedState.present) {
+      map['shared_state'] = Variable<String>(sharedState.value);
     }
     if (deviceId.present) {
       map['device_id'] = Variable<String>(deviceId.value);
@@ -22806,6 +22861,7 @@ class CashSessionsCompanion extends UpdateCompanion<CashSessionRow> {
           ..write('createdEventId: $createdEventId, ')
           ..write('lastEventId: $lastEventId, ')
           ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('sharedState: $sharedState, ')
           ..write('deviceId: $deviceId, ')
           ..write('openedByUserId: $openedByUserId, ')
           ..write('closedByUserId: $closedByUserId, ')
@@ -48862,6 +48918,7 @@ typedef $$CashSessionsTableCreateCompanionBuilder =
       Value<String?> createdEventId,
       Value<String?> lastEventId,
       Value<int?> lastServerSequence,
+      Value<String?> sharedState,
       required String deviceId,
       required String openedByUserId,
       Value<String?> closedByUserId,
@@ -48887,6 +48944,7 @@ typedef $$CashSessionsTableUpdateCompanionBuilder =
       Value<String?> createdEventId,
       Value<String?> lastEventId,
       Value<int?> lastServerSequence,
+      Value<String?> sharedState,
       Value<String> deviceId,
       Value<String> openedByUserId,
       Value<String?> closedByUserId,
@@ -48964,6 +49022,11 @@ class $$CashSessionsTableFilterComposer
 
   ColumnFilters<int> get lastServerSequence => $composableBuilder(
     column: $table.lastServerSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sharedState => $composableBuilder(
+    column: $table.sharedState,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -49107,6 +49170,11 @@ class $$CashSessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sharedState => $composableBuilder(
+    column: $table.sharedState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get deviceId => $composableBuilder(
     column: $table.deviceId,
     builder: (column) => ColumnOrderings(column),
@@ -49213,6 +49281,11 @@ class $$CashSessionsTableAnnotationComposer
 
   GeneratedColumn<int> get lastServerSequence => $composableBuilder(
     column: $table.lastServerSequence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sharedState => $composableBuilder(
+    column: $table.sharedState,
     builder: (column) => column,
   );
 
@@ -49345,6 +49418,7 @@ class $$CashSessionsTableTableManager
                 Value<String?> createdEventId = const Value.absent(),
                 Value<String?> lastEventId = const Value.absent(),
                 Value<int?> lastServerSequence = const Value.absent(),
+                Value<String?> sharedState = const Value.absent(),
                 Value<String> deviceId = const Value.absent(),
                 Value<String> openedByUserId = const Value.absent(),
                 Value<String?> closedByUserId = const Value.absent(),
@@ -49368,6 +49442,7 @@ class $$CashSessionsTableTableManager
                 createdEventId: createdEventId,
                 lastEventId: lastEventId,
                 lastServerSequence: lastServerSequence,
+                sharedState: sharedState,
                 deviceId: deviceId,
                 openedByUserId: openedByUserId,
                 closedByUserId: closedByUserId,
@@ -49393,6 +49468,7 @@ class $$CashSessionsTableTableManager
                 Value<String?> createdEventId = const Value.absent(),
                 Value<String?> lastEventId = const Value.absent(),
                 Value<int?> lastServerSequence = const Value.absent(),
+                Value<String?> sharedState = const Value.absent(),
                 required String deviceId,
                 required String openedByUserId,
                 Value<String?> closedByUserId = const Value.absent(),
@@ -49416,6 +49492,7 @@ class $$CashSessionsTableTableManager
                 createdEventId: createdEventId,
                 lastEventId: lastEventId,
                 lastServerSequence: lastServerSequence,
+                sharedState: sharedState,
                 deviceId: deviceId,
                 openedByUserId: openedByUserId,
                 closedByUserId: closedByUserId,

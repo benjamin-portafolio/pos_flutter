@@ -1,4 +1,5 @@
 import 'sync_projection.dart';
+import '../../../domain/caja/shared_cash_state.dart';
 import '../payloads/caja_cerrada_payload.dart';
 
 class CashSessionProjection extends SyncProjection {
@@ -17,9 +18,11 @@ class CashSessionProjection extends SyncProjection {
     this.closedByUserId,
     this.previousCloseEventId,
     this.close,
+    this.shared,
   });
   final String deviceId, openedByUserId, status;
   final String? closedByUserId, previousCloseEventId;
   final int openedAtMs, openingMinor;
   final CajaCerradaPayload? close;
+  final SharedCashState? shared;
 }

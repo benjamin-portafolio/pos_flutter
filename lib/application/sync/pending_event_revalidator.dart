@@ -14,6 +14,7 @@ import 'projections/proveedor_projection_store.dart';
 import 'revalidation/cash_pending_event_validator.dart';
 import 'revalidation/account_balance_pending_event_validator.dart';
 import 'payloads/caja_abierta_payload.dart';
+import 'payloads/caja_compartida_actualizada_payload.dart';
 import 'payloads/caja_cerrada_payload.dart';
 import 'projections/cash_projection_store.dart';
 import 'projections/account_balance_baseline_projection_store.dart';
@@ -137,6 +138,7 @@ class PendingEventRevalidator {
           proveedorProjectionStore,
           syncedEventHistory,
         ),
+      CajaCompartidaActualizadaPayload.eventType: cash,
       CajaAbiertaPayload.eventType: cash,
       CajaCerradaPayload.eventType: cash,
       if (accountBalanceBaselineProjectionStore != null)

@@ -8,6 +8,7 @@ import 'payloads/proveedor_creado_payload.dart';
 import 'payloads/proveedor_actualizado_payload.dart';
 import 'projections/proveedor_projection_store.dart';
 import 'payloads/caja_abierta_payload.dart';
+import 'payloads/caja_compartida_actualizada_payload.dart';
 import 'payloads/caja_cerrada_payload.dart';
 import 'payloads/cliente_creado_payload.dart';
 import 'payloads/cliente_actualizado_payload.dart';
@@ -93,7 +94,8 @@ class SyncConflictProjectionCleaner {
       await proveedorProjectionStore?.deleteCreatedByEvent(event.eventId);
       return;
     }
-    if (event.eventType == CajaAbiertaPayload.eventType ||
+    if (event.eventType == CajaCompartidaActualizadaPayload.eventType ||
+        event.eventType == CajaAbiertaPayload.eventType ||
         event.eventType == CajaCerradaPayload.eventType) {
       return; // Estado operativo y hechos conservados.
     }

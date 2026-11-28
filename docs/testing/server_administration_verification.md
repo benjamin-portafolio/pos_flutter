@@ -169,3 +169,26 @@ Verificación de este agregado:
   `physical_barcode_assignment_test.dart:756`, «segundo plano conserva asignación
   y exige reanudar antes de agregar» (espera una línea y obtiene dos). No se
   modificó ese flujo; no se declara verde la suite global.
+
+## Compatibilidad del bootstrap de cajas — 2026-11-28
+
+La app con soporte de cajas compartidas espera `cash_sessions.shared_state`.
+Los datasets inmutables publicados antes de esa ampliación omiten ese campo,
+por lo que el mapper rechazaba su descarga con «Columnas bootstrap
+incompatibles: cash_sessions». El contrato de staging NestJS ya admite esa
+omisión; Flutter ahora la materializa como null (caja individual), sin cambiar
+los bytes del dataset, sus digests ni el esquema SQLite/PostgreSQL.
+
+Se mantiene el rechazo de otras columnas faltantes o desconocidas; un estado
+compartido presente se conserva. Las pruebas ejercitan instalación SQLite desde
+un paquete anterior, formato actual nulo y estado compartido presente, rechazo
+de filas incompatibles, conservación de importes/checkpoint y bytes originales.
+No se borran bases, no se republica la recuperación ni se ejecutan migraciones.
+La corrección requiere recompilar e instalar Flutter y reintentar Aplicar en la
+conexión al servidor; la caché de chunks verificados puede reutilizarse.
+
+Verificación de la corrección: `dart analyze` sin incidencias; 9 pruebas enfocadas
+aprobadas. Suite Flutter completa: 3690 aprobadas, 41 omitidas y el fallo ya
+documentado de `physical_barcode_assignment_test.dart` al volver de segundo plano.
+La prueba física en el dispositivo del usuario queda por realizar con la nueva
+compilación; no se accedió a su base ni al dataset publicado del servidor.

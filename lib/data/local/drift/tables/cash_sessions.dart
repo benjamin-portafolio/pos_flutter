@@ -1,13 +1,16 @@
 import 'package:drift/drift.dart';
 import 'common_fields.dart';
 
-/// Caja operativa de un dispositivo; active permanece true. Entrega en events.
+/// Cajón individual o compartido; active permanece true. Entrega en events.
 @DataClassName('CashSessionRow')
 @TableIndex.sql(
   "CREATE UNIQUE INDEX uq_cash_session_open_device ON cash_sessions(device_id) WHERE status = 'open'",
 )
 class CashSessions extends Table with CommonFields {
-  /// Único dispositivo escritor autorizado por esta apertura.
+  /// Estado auditable de caja compartida; null mantiene la caja individual.
+  TextColumn get sharedState => text().nullable()();
+
+  /// Propietario individual o dispositivo creador del cajón compartido.
   TextColumn get deviceId => text()();
 
   /// Responsable que abrió el cajón.
@@ -16,7 +19,7 @@ class CashSessions extends Table with CommonFields {
   /// Responsable del cierre, nulo mientras está abierto.
   TextColumn get closedByUserId => text().nullable()();
 
-  /// Estado operativo open/closed, independiente de entrega.
+  /// open/closed; un cierre compartido provisional permanece open hasta finalizar.
   TextColumn get status => text()();
 
   /// Apertura UTC ms; no decide pertenencia de movimientos.
