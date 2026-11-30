@@ -412,9 +412,15 @@ class ProductoDao extends DatabaseAccessor<AppDatabase>
                   )),
         ))
         .write(ProductsCompanion(lastServerSequence: Value(serverSequence)));
+    // El eco solo acredita las variantes producidas por el evento actual.
+    // Los retiros anteriores conservan su propio evento y secuencia oficiales.
+    final currentEvent = selectOnly(products)
+      ..addColumns([products.lastEventId])
+      ..where(products.id.equals(productId));
     await (update(productVariants)..where(
           (variant) =>
               variant.productId.equals(productId) &
+              variant.lastEventId.isInQuery(currentEvent) &
               (variant.lastServerSequence.isNull() |
                   variant.lastServerSequence.isSmallerThanValue(
                     serverSequence,

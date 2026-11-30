@@ -1,3 +1,4 @@
+import '../sync/payloads/caja_compartida_actualizada_payload.dart';
 import '../sync/payloads/supplier_receipt_confirmed_payload.dart';
 import '../sync/payloads/supplier_order_closed_payload.dart';
 import '../sync/payloads/supplier_order_draft_saved_payload.dart';
@@ -78,6 +79,8 @@ class RecoveryEventContract {
         AbonoClienteRegistradoPayload.aggregateType,
     CajaAbiertaPayload.eventType: CajaAbiertaPayload.aggregateType,
     CajaCerradaPayload.eventType: CajaCerradaPayload.aggregateType,
+    CajaCompartidaActualizadaPayload.eventType:
+        CajaCompartidaActualizadaPayload.aggregateType,
     CategoriaActualizadaPayload.eventType:
         CategoriaActualizadaPayload.aggregateType,
     CategoriaCreadaPayload.eventType: CategoriaCreadaPayload.aggregateType,
@@ -149,6 +152,10 @@ class RecoveryEventContract {
         return p.dependencyEventIds;
       case CajaAbiertaPayload.eventType:
         final p = CajaAbiertaPayload.fromJson(json);
+        _shape(json, p.toJson(), '', type);
+        return p.dependencyEventIds;
+      case CajaCompartidaActualizadaPayload.eventType:
+        final p = CajaCompartidaActualizadaPayload.fromJson(json);
         _shape(json, p.toJson(), '', type);
         return p.dependencyEventIds;
       case CajaCerradaPayload.eventType:

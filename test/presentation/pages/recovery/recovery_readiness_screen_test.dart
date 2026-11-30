@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:share_plus/share_plus.dart';
 import 'package:pos_flutter/application/recovery/recovery_admin_client.dart';
 import 'package:pos_flutter/data/local/recovery/http_recovery_admin_client.dart';
 import 'package:pos_flutter/presentation/pages/recovery/server_device_enrollment_screen.dart';
@@ -62,7 +64,11 @@ class _Service extends RecoveryReadinessService {
             'admissible': false,
             'blocking_count': 1,
             'blockers': [
-              {'code': 'pending'},
+              {
+                'code': 'pending',
+                'path': 'event-fixture',
+                'details': {'event_type': 'fixture'},
+              },
             ],
             'warnings': ['global_server_completeness_unknown'],
             'counts': {'suppliers': 1},
@@ -535,6 +541,48 @@ void main() {
       expect(inspector.calls, 0);
     },
   );
+  testWidgets('exporta detalles del corte bloqueado sin red ni publicación', (
+    tester,
+  ) async {
+    final service = _Service();
+    final inspector = _Inspector();
+    ShareParams? shared;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RecoveryReadinessScreen(
+          mode: AppMode.serverSync,
+          service: service,
+          inspector: inspector,
+          shareDiagnostic: (params) async {
+            shared = params;
+            return const ShareResult('', ShareResultStatus.dismissed);
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Diagnosticar origen'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Referencia: event-fixture'), findsOneWidget);
+    await tester.ensureVisible(find.text('Exportar diagnóstico'));
+    await tester.tap(find.text('Exportar diagnóstico'));
+    await tester.pumpAndSettle();
+    final report =
+        jsonDecode(await shared!.files!.single.readAsString()) as Map;
+    expect(
+      (report['diagnostic']['blockers'] as List).single['path'],
+      'event-fixture',
+    );
+    expect(
+      report['diagnostic']['blockers'][0]['details']['event_type'],
+      'fixture',
+    );
+    expect(shared!.fileNameOverrides, ['diagnostico-recuperacion.json']);
+    expect(inspector.calls, 0);
+    expect(service.calls, 1);
+    expect(find.textContaining('Referencia: event-fixture'), findsOneWidget);
+    expect(find.text('Comprobar destino'), findsNothing);
+  });
+
   testWidgets(
     'doble pulsación y salida durante diagnóstico no duplican ni usan widget eliminado',
     (tester) async {

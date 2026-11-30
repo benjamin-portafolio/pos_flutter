@@ -661,6 +661,39 @@ void main() {
       );
     },
   );
+  test(
+    'diagnóstico identifica eventos incompatibles y secuencias sin alterar origen',
+    () async {
+      await h.db.customStatement("UPDATE events SET event_type='desconocido'");
+      await h.db.customStatement('UPDATE suppliers SET last_server_sequence=8');
+      final before = await contents();
+      final snapshot = await capture();
+      addTearDown(snapshot.close);
+      final diagnostic = await RecoveryDiagnostic.inspect(
+        snapshot,
+        RecoveryCancellation(),
+      );
+      final contract = diagnostic.blockers.singleWhere(
+        (b) => b['code'] == 'incompatible_event_contract',
+      );
+      expect((contract['details'] as Map)['event_type'], 'desconocido');
+      expect(
+        (contract['details'] as Map)['reason'],
+        contains('agregado incompatible'),
+      );
+      final mismatch = diagnostic.blockers.singleWhere(
+        (b) => b['code'] == 'projection_sequence_mismatch',
+      );
+      expect(mismatch['path'], 'suppliers.last_event_id');
+      final details = mismatch['details'] as Map;
+      expect(details['projection_sequence'], 8);
+      expect(details['event_sequence'], 7);
+      expect(details['event_id'], contract['path']);
+      expect((details['row_keys'] as Map)['id'], isNotEmpty);
+      expect(await contents(), before);
+    },
+  );
+
   test('intención sin evento, reserva masiva y secretos extra bloquean', () async {
     await h.db.customStatement(
       "INSERT INTO sale_adjustment_intents(operation_id,event_id,event_json) VALUES ('reserved','no-event','{}')",

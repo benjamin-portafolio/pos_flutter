@@ -27,11 +27,12 @@ class RecoveryDiagnostic {
   int highWatermark = 0;
   Map<String, Object?>? checkpoint;
   bool get admissible => blockingCount == 0;
-  void block(String code, Object? path) {
+  void block(String code, Object? path, [Map<String, Object?>? details]) {
     blockingCount++;
     if (blockers.length < 200) {
       blockers.add({
         'code': code,
+        'details': ?details,
         'path': path is String && path.length > 512
             ? path.substring(0, 512)
             : path,
@@ -206,8 +207,13 @@ class RecoveryDiagnostic {
             )) {
               dependency(dep, 'events.$id');
             }
-          } catch (_) {
-            d.block('incompatible_event_contract', id);
+          } catch (error) {
+            final reason = '$error';
+            d.block('incompatible_event_contract', id, {
+              'event_type': type,
+              'aggregate_type': row['aggregate_type'],
+              'reason': reason.length > 512 ? reason.substring(0, 512) : reason,
+            });
           }
           if (status == 'rejected' || status == 'conflict') {
             // No active=false shortcut: inspect all surviving projections below.
@@ -378,7 +384,19 @@ class RecoveryDiagnostic {
                 row[seqField] != null &&
                 snapshot.event(field.value as String)?['server_sequence'] !=
                     row[seqField]) {
-              d.block('projection_sequence_mismatch', '$table.${field.key}');
+              d.block('projection_sequence_mismatch', '$table.${field.key}', {
+                'event_id': field.value,
+                'projection_sequence': row[seqField],
+                'event_sequence': snapshot.event(
+                  field.value as String,
+                )?['server_sequence'],
+                'row_keys': {
+                  for (final entry in row.entries)
+                    if ((entry.key == 'id' || entry.key.endsWith('_id')) &&
+                        entry.value != null)
+                      entry.key: entry.value,
+                },
+              });
             }
           }
         }

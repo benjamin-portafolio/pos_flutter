@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:share_plus/share_plus.dart';
 import 'dart:convert';
 import 'server_administration_access.dart';
 import 'server_device_enrollment_screen.dart';
@@ -16,11 +18,13 @@ class RecoveryReadinessScreen extends StatefulWidget {
     required this.mode,
     required this.service,
     required this.inspector,
+    this.shareDiagnostic,
     super.key,
   });
   final AppMode mode;
   final RecoveryReadinessService service;
   final RecoveryDestinationInspector inspector;
+  final Future<ShareResult> Function(ShareParams)? shareDiagnostic;
 
   @override
   State<RecoveryReadinessScreen> createState() =>
@@ -110,6 +114,28 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
     setState(() => _source = null);
     final report = await widget.service.diagnose(widget.mode, _cancellation);
     if (mounted) setState(() => _source = report);
+  });
+
+  Future<void> _exportDiagnostic(BuildContext buttonContext) => _run(() async {
+    final source = _source;
+    if (source == null) return;
+    final box = buttonContext.findRenderObject() as RenderBox;
+    await (widget.shareDiagnostic ?? SharePlus.instance.share)(
+      ShareParams(
+        files: [
+          XFile.fromData(
+            Uint8List.fromList(
+              utf8.encode(const JsonEncoder.withIndent('  ').convert(source)),
+            ),
+            mimeType: 'application/json',
+          ),
+        ],
+        fileNameOverrides: ['diagnostico-recuperacion.json'],
+        title: 'Exportar diagnóstico de recuperación',
+        sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        downloadFallbackEnabled: false,
+      ),
+    );
   });
 
   Future<void> _prepare() => _run(() async {
@@ -280,7 +306,26 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
               ),
               for (final issue
                   in (diagnostic?['blockers'] as List? ?? const []))
-                Text('• ${_reason((issue as Map)['code'].toString())}'),
+                SelectableText(
+                  [
+                    '• ${_reason((issue as Map)['code'].toString())}',
+                    if (issue['path'] != null) 'Referencia: ${issue['path']}',
+                    if (issue['details'] != null)
+                      const JsonEncoder.withIndent(
+                        '  ',
+                      ).convert(issue['details']),
+                  ].join('\n'),
+                ),
+              if (_source != null)
+                Builder(
+                  builder: (buttonContext) => OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _exportDiagnostic(buttonContext),
+                    icon: const Icon(Icons.ios_share),
+                    label: const Text('Exportar diagnóstico'),
+                  ),
+                ),
               for (final warning
                   in (diagnostic?['warnings'] as List? ?? const []))
                 Text('Advertencia: ${_reason(warning.toString())}'),
@@ -565,6 +610,8 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
     'application_failed' => 'Hay eventos con fallo de aplicación.',
     'unresolved_incident' => 'Hay conflictos o incidentes sin resolver.',
     'incompatible_event_contract' => 'Hay eventos con un formato incompatible.',
+    'projection_sequence_mismatch' =>
+      'La secuencia del registro local no coincide con la de su evento.',
     'unaccredited_dependency' =>
       'Falta evidencia confirmada de una dependencia.',
     'shared_not_required' => 'Hay eventos compartidos sin entrega acreditada.',
