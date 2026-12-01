@@ -38,7 +38,10 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   late final _repository =
       widget.repository ?? getIt<ConfirmedSaleRepository>();
-  late Stream<List<ConfirmedSale>> _sales = _repository.watchSales();
+  late Stream<List<ConfirmedSale>> _sales = _repository.watchSalesInPeriod(
+    _period.start,
+    _period.endExclusive,
+  );
   late final _collections =
       (widget.collectionRepository ??
               (getIt.isRegistered<CollectionRepository>()
@@ -57,8 +60,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     );
     if (!mounted || selected == null) return;
-    setState(() => _period = selected);
+    _setPeriod(selected);
   }
+
+  void _setPeriod(ReportPeriod period) => setState(() {
+    _period = period;
+    _sales = _repository.watchSalesInPeriod(period.start, period.endExclusive);
+  });
 
   Future<void> _openSalesByMethod() => Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -66,7 +74,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
         initialPeriod: _period,
         repository: widget.repository,
         now: widget.now,
-        sales: _sales,
       ),
     ),
   );
@@ -102,7 +109,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               children: [
                 IconButton(
                   tooltip: 'Período anterior',
-                  onPressed: () => setState(() => _period = _period.shift(-1)),
+                  onPressed: () => _setPeriod(_period.shift(-1)),
                   icon: const Icon(Icons.arrow_back),
                 ),
                 Expanded(
@@ -114,7 +121,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 IconButton(
                   tooltip: 'Período siguiente',
-                  onPressed: () => setState(() => _period = _period.shift(1)),
+                  onPressed: () => _setPeriod(_period.shift(1)),
                   icon: const Icon(Icons.arrow_forward),
                 ),
               ],
@@ -132,8 +139,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   children: [
                     const Text('No se pudieron cargar las ventas.'),
                     TextButton(
-                      onPressed: () =>
-                          setState(() => _sales = _repository.watchSales()),
+                      onPressed: () => setState(
+                        () => _sales = _repository.watchSalesInPeriod(
+                          _period.start,
+                          _period.endExclusive,
+                        ),
+                      ),
                       child: const Text('Reintentar'),
                     ),
                   ],

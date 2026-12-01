@@ -5,6 +5,8 @@ import '../../../application/config/app_config_controller.dart';
 import '../../../application/recovery/recovery_admin_client.dart';
 import '../../../core/di/injection.dart';
 import 'server_administration_access.dart';
+import '../../../application/recovery/server_activity_client.dart';
+import 'server_activity_screen.dart';
 import 'server_recovery_screen.dart';
 import 'server_device_enrollment_screen.dart';
 
@@ -14,11 +16,13 @@ class ServerAdministrationScreen extends StatelessWidget {
     this.client,
     this.mode,
     this.initialDestination,
+    this.activityClient,
   });
 
   final RecoveryAdminClient? client;
   final AppMode? mode;
   final String? initialDestination;
+  final ServerActivityClient? activityClient;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +61,26 @@ class ServerAdministrationScreen extends StatelessWidget {
                           MaterialPageRoute(
                             builder: (_) => ServerDeviceEnrollmentScreen(
                               client: client,
+                              mode: installedMode,
+                              initialDestination: initialDestination,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.history),
+                        title: const Text('Últimos cambios'),
+                        subtitle: const Text(
+                          'Consulta qué cambió, su origen y su estado de procesamiento.',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => ServerActivityScreen(
+                              client: activityClient,
                               mode: installedMode,
                               initialDestination: initialDestination,
                             ),

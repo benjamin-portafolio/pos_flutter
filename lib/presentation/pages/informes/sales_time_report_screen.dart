@@ -28,8 +28,17 @@ class SalesTimeReportScreen extends StatefulWidget {
 
 class _SalesTimeReportScreenState extends State<SalesTimeReportScreen> {
   late ReportPeriod _period = widget.initialPeriod;
-  late Stream<List<ConfirmedSale>> _sales = widget.repository.watchSales();
+  late Stream<List<ConfirmedSale>> _sales = widget.repository
+      .watchSalesInPeriod(_period.start, _period.endExclusive);
   SalesTimeGrouping _grouping = SalesTimeGrouping.hour;
+
+  void _setPeriod(ReportPeriod period) => setState(() {
+    _period = period;
+    _sales = widget.repository.watchSalesInPeriod(
+      period.start,
+      period.endExclusive,
+    );
+  });
 
   Future<void> _selectPeriod() async {
     final selected = await Navigator.of(context).push<ReportPeriod>(
@@ -41,7 +50,7 @@ class _SalesTimeReportScreenState extends State<SalesTimeReportScreen> {
       ),
     );
     if (!mounted || selected == null) return;
-    setState(() => _period = selected);
+    _setPeriod(selected);
   }
 
   void _openBucket(SalesTimeBucket bucket) => Navigator.of(context).push<void>(
@@ -51,7 +60,10 @@ class _SalesTimeReportScreenState extends State<SalesTimeReportScreen> {
         grouping: _grouping,
         bucketKey: bucket.key,
         repository: widget.repository,
-        sales: widget.repository.watchSales(),
+        sales: widget.repository.watchSalesInPeriod(
+          _period.start,
+          _period.endExclusive,
+        ),
       ),
     ),
   );
@@ -78,7 +90,7 @@ class _SalesTimeReportScreenState extends State<SalesTimeReportScreen> {
             children: [
               IconButton(
                 tooltip: 'Período anterior',
-                onPressed: () => setState(() => _period = _period.shift(-1)),
+                onPressed: () => _setPeriod(_period.shift(-1)),
                 icon: const Icon(Icons.arrow_back),
               ),
               Expanded(
@@ -90,7 +102,7 @@ class _SalesTimeReportScreenState extends State<SalesTimeReportScreen> {
               ),
               IconButton(
                 tooltip: 'Período siguiente',
-                onPressed: () => setState(() => _period = _period.shift(1)),
+                onPressed: () => _setPeriod(_period.shift(1)),
                 icon: const Icon(Icons.arrow_forward),
               ),
             ],
@@ -107,7 +119,10 @@ class _SalesTimeReportScreenState extends State<SalesTimeReportScreen> {
                         const Text('No se pudieron cargar las ventas.'),
                         TextButton(
                           onPressed: () => setState(
-                            () => _sales = widget.repository.watchSales(),
+                            () => _sales = widget.repository.watchSalesInPeriod(
+                              _period.start,
+                              _period.endExclusive,
+                            ),
                           ),
                           child: const Text('Reintentar'),
                         ),

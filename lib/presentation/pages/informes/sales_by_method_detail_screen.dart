@@ -39,7 +39,8 @@ class SalesByMethodDetailScreen extends StatefulWidget {
 class _SalesByMethodDetailScreenState extends State<SalesByMethodDetailScreen> {
   late Stream<List<ConfirmedSale>> _sales =
       widget.sales ??
-      (widget.repository ?? getIt<ConfirmedSaleRepository>()).watchSales();
+      (widget.repository ?? getIt<ConfirmedSaleRepository>())
+          .watchSalesInPeriod(widget.period.start, widget.period.endExclusive);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -58,7 +59,10 @@ class _SalesByMethodDetailScreenState extends State<SalesByMethodDetailScreen> {
                     () => _sales =
                         widget.sales ??
                         (widget.repository ?? getIt<ConfirmedSaleRepository>())
-                            .watchSales(),
+                            .watchSalesInPeriod(
+                              widget.period.start,
+                              widget.period.endExclusive,
+                            ),
                   ),
                   child: const Text('Reintentar'),
                 ),

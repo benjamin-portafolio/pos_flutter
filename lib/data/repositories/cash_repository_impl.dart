@@ -9,13 +9,25 @@ import '../../domain/caja/cash_session.dart';
 import '../../domain/repositories/cash_repository.dart';
 import '../local/drift/app_database.dart';
 
-class CashRepositoryImpl implements CashRepository {
+class CashRepositoryImpl implements CashRepository, CashSessionReads {
   CashRepositoryImpl(this.db);
   final AppDatabase db;
   @override
-  Stream<List<CashSession>> watchSessions() => db
+  Stream<List<CashSession>> watchSessions() => _watch();
+
+  @override
+  Stream<List<CashSession>> watchSessionSummaries() => _watch(summaries: true);
+
+  @override
+  Stream<List<CashSession>> watchSession(String id) => _watch(sessionId: id);
+
+  Stream<List<CashSession>> _watch({
+    bool summaries = false,
+    String? sessionId,
+  }) => db
       .customSelect(
-        'SELECT s.*,e.delivery_status,e.rejection_reason FROM cash_sessions s JOIN events e ON e.event_id=s.last_event_id ORDER BY s.opened_at_ms DESC,s.id',
+        'SELECT ${summaries ? db.cashSessions.$columns.where((c) => c.$name != 'close_snapshot').map((c) => 's.${c.$name}').join(',') : 's.*'},e.delivery_status,e.rejection_reason FROM cash_sessions s JOIN events e ON e.event_id=s.last_event_id ${sessionId == null ? '' : 'WHERE s.id=?'} ORDER BY s.opened_at_ms DESC,s.id',
+        variables: [if (sessionId != null) Variable(sessionId)],
         readsFrom: {
           db.cashSessions,
           db.cashMovements,
@@ -27,24 +39,81 @@ class CashRepositoryImpl implements CashRepository {
       .watch()
       .asyncMap((rows) async {
         final sessions = <CashSession>[];
+        final ids = rows
+            .where((r) => !summaries || r.read<String>('status') != 'closed')
+            .map((r) => r.read<String>('id'))
+            .toSet();
+        final movementRows = ids.isEmpty
+            ? <QueryRow>[]
+            : await db
+                  .customSelect(
+                    'SELECT m.*,e.created_at_local,e.local_sequence,e.device_id AS origin_device_id,e.user_id AS origin_user_id,e.delivery_status,e.rejection_reason,p.sale_id FROM cash_movements m JOIN events e ON e.event_id=m.created_event_id LEFT JOIN sale_payments p ON p.id=m.sale_payment_id JOIN cash_sessions s ON s.id=m.session_id WHERE ${summaries ? "s.status != 'closed'" : '1=1'} ${sessionId == null ? '' : 'AND s.id=?'} ORDER BY e.local_sequence,m.id',
+                    variables: [if (sessionId != null) Variable(sessionId)],
+                  )
+                  .get();
+        final movementsBySession = <String, List<QueryRow>>{};
+        for (final m in movementRows) {
+          movementsBySession
+              .putIfAbsent(m.read<String>('session_id'), () => [])
+              .add(m);
+        }
+        final effects = ids.isEmpty
+            ? <SaleReconciliationEffect>[]
+            : await (db.select(db.saleReconciliationEffects)..where(
+                    (t) =>
+                        t.ledger.equals('cash') & t.appliedLocally.equals(true),
+                  ))
+                  .get();
+        final effectsBySession = <String, List<SaleReconciliationEffect>>{};
+        final eventIds = <String>{};
+        final paymentIds = <String>{};
+        for (final effect in effects.where(
+          (e) => ids.contains(e.cashSessionId),
+        )) {
+          effectsBySession
+              .putIfAbsent(effect.cashSessionId!, () => [])
+              .add(effect);
+          eventIds.add(effect.eventId);
+        }
+        final snapshots = <String, CajaCerradaPayload>{};
+        if (!summaries) {
+          for (final r in rows) {
+            final snapshot = r.readNullable<String>('close_snapshot');
+            if (snapshot == null) continue;
+            final close = CajaCerradaPayload.fromJson(
+              Map<String, Object?>.from(jsonDecode(snapshot) as Map),
+            );
+            snapshots[r.read<String>('id')] = close;
+            for (final m in close.movements) {
+              eventIds.add(m.eventId);
+              if (m.sourceType == 'sale_payment') paymentIds.add(m.sourceId);
+            }
+          }
+        }
+        final events = <String, EventRecord>{};
+        final payments = <String, String>{};
+        // Bounded batches also support older Android SQLite variable limits.
+        for (final chunk in _chunks(eventIds)) {
+          for (final e in await (db.select(
+            db.events,
+          )..where((t) => t.eventId.isIn(chunk))).get()) {
+            events[e.eventId] = e;
+          }
+        }
+        for (final chunk in _chunks(paymentIds)) {
+          for (final p in await (db.select(
+            db.salePayments,
+          )..where((t) => t.id.isIn(chunk))).get()) {
+            payments[p.id] = p.saleId;
+          }
+        }
         for (final r in rows) {
-          final items = await db
-              .customSelect(
-                'SELECT m.*,e.created_at_local,e.local_sequence,e.device_id AS origin_device_id,e.user_id AS origin_user_id,e.delivery_status,e.rejection_reason,p.sale_id FROM cash_movements m JOIN events e ON e.event_id=m.created_event_id LEFT JOIN sale_payments p ON p.id=m.sale_payment_id WHERE m.session_id=? ORDER BY e.local_sequence,m.id',
-                variables: [Variable(r.read<String>('id'))],
-                readsFrom: {db.cashMovements, db.events, db.salePayments},
-              )
-              .get();
+          final id = r.read<String>('id');
+          final items = movementsBySession[id] ?? <QueryRow>[];
           final regularizations = <CashRegularization>[];
           for (final effect
-              in await (db.select(db.saleReconciliationEffects)..where(
-                    (t) =>
-                        t.ledger.equals('cash') &
-                        t.cashSessionId.equals(r.read<String>('id')) &
-                        t.appliedLocally.equals(true),
-                  ))
-                  .get()) {
-            final e = await db.eventDao.obtenerEventoPorId(effect.eventId);
+              in effectsBySession[id] ?? <SaleReconciliationEffect>[]) {
+            final e = events[effect.eventId];
             final p = OperacionVentaConciliadaPayload.fromJson(
               Map<String, Object?>.from(jsonDecode(e!.payload) as Map),
             );
@@ -64,18 +133,13 @@ class CashRepositoryImpl implements CashRepository {
             );
           }
           List<CashMovement>? closedMovements;
-          final closeSnapshot = r.readNullable<String>('close_snapshot');
-          if (closeSnapshot != null) {
-            final close = CajaCerradaPayload.fromJson(
-              Map<String, Object?>.from(jsonDecode(closeSnapshot) as Map),
-            );
+          final close = snapshots[id];
+          if (close != null) {
             closedMovements = [];
             for (final m in close.movements) {
-              final e = await db.eventDao.obtenerEventoPorId(m.eventId);
-              final payment = m.sourceType == 'sale_payment'
-                  ? await (db.select(
-                      db.salePayments,
-                    )..where((t) => t.id.equals(m.sourceId))).getSingleOrNull()
+              final e = events[m.eventId];
+              final saleId = m.sourceType == 'sale_payment'
+                  ? payments[m.sourceId]
                   : null;
               closedMovements.add(
                 CashMovement(
@@ -84,7 +148,7 @@ class CashRepositoryImpl implements CashRepository {
                   id: m.movementId,
                   createdAt: e?.createdAtLocal,
                   localSequence: e?.localSequence,
-                  saleId: payment?.saleId,
+                  saleId: saleId,
                   eventId: m.eventId,
                   direction: m.direction,
                   amountMinor: m.amountMinor,
@@ -160,6 +224,16 @@ class CashRepositoryImpl implements CashRepository {
         }
         return sessions;
       });
+  Iterable<List<String>> _chunks(Set<String> ids) sync* {
+    final values = ids.toList();
+    for (var i = 0; i < values.length; i += 500) {
+      yield values.sublist(
+        i,
+        i + 500 > values.length ? values.length : i + 500,
+      );
+    }
+  }
+
   BigInt? _total(QueryRow r, String name) {
     final v = r.readNullable<String>(name);
     return v == null ? null : BigInt.parse(v);

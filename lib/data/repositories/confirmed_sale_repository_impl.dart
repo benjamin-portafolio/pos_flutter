@@ -6,7 +6,8 @@ import '../../domain/ventas/confirmed_sale.dart';
 import '../../domain/ventas/sale_draft_item.dart';
 import '../../domain/repositories/sale_adjustment_repository.dart';
 
-class ConfirmedSaleRepositoryImpl implements ConfirmedSaleRepository {
+class ConfirmedSaleRepositoryImpl
+    implements ConfirmedSaleRepository, ConfirmedSalePeriodReads {
   ConfirmedSaleRepositoryImpl(this.store, {this.adjustments});
   final SaleAdjustmentRepository? adjustments;
   final ConfirmedSaleStore store;
@@ -16,6 +17,18 @@ class ConfirmedSaleRepositoryImpl implements ConfirmedSaleRepository {
         (sales) => sales.map((s) => s.original.withAdjustments(s)).toList(),
       ) ??
       store.watchConfirmed().map((events) => events.map(fromEvent).toList());
+
+  @override
+  Stream<List<ConfirmedSale>> watchSalesInPeriod(
+    DateTime start,
+    DateTime endExclusive,
+  ) =>
+      adjustments
+          ?.watchSalesInPeriod(start, endExclusive)
+          .map(
+            (sales) => sales.map((s) => s.original.withAdjustments(s)).toList(),
+          ) ??
+      watchSales();
 
   static ConfirmedSale fromEvent(SyncEvent e) {
     final p = VentaConfirmadaPayload.fromJson(e.payload);

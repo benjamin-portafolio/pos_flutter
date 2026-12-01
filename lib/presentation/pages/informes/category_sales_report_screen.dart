@@ -40,10 +40,19 @@ class CategorySalesReportScreen extends StatefulWidget {
 
 class _CategorySalesReportScreenState extends State<CategorySalesReportScreen> {
   late ReportPeriod _period = widget.initialPeriod;
-  late Stream<List<ConfirmedSale>> _sales = widget.repository.watchSales();
+  late Stream<List<ConfirmedSale>> _sales = widget.repository
+      .watchSalesInPeriod(_period.start, _period.endExclusive);
   late Stream<List<ArticuloListado>> _articles = widget.productoRepository
       .watchArticulos();
   bool _byQuantity = false;
+
+  void _setPeriod(ReportPeriod period) => setState(() {
+    _period = period;
+    _sales = widget.repository.watchSalesInPeriod(
+      period.start,
+      period.endExclusive,
+    );
+  });
 
   Future<void> _selectPeriod() async {
     final selected = await Navigator.of(context).push<ReportPeriod>(
@@ -54,7 +63,7 @@ class _CategorySalesReportScreenState extends State<CategorySalesReportScreen> {
         ),
       ),
     );
-    if (mounted && selected != null) setState(() => _period = selected);
+    if (mounted && selected != null) _setPeriod(selected);
   }
 
   void _open(CategorySalesGroup group) => Navigator.of(context).push<void>(
@@ -80,7 +89,7 @@ class _CategorySalesReportScreenState extends State<CategorySalesReportScreen> {
           children: [
             IconButton(
               tooltip: 'Período anterior',
-              onPressed: () => setState(() => _period = _period.shift(-1)),
+              onPressed: () => _setPeriod(_period.shift(-1)),
               icon: const Icon(Icons.arrow_back),
             ),
             Expanded(
@@ -92,7 +101,7 @@ class _CategorySalesReportScreenState extends State<CategorySalesReportScreen> {
             ),
             IconButton(
               tooltip: 'Período siguiente',
-              onPressed: () => setState(() => _period = _period.shift(1)),
+              onPressed: () => _setPeriod(_period.shift(1)),
               icon: const Icon(Icons.arrow_forward),
             ),
           ],
@@ -111,7 +120,10 @@ class _CategorySalesReportScreenState extends State<CategorySalesReportScreen> {
                         const Text('No se pudo cargar el informe.'),
                         TextButton(
                           onPressed: () => setState(() {
-                            _sales = widget.repository.watchSales();
+                            _sales = widget.repository.watchSalesInPeriod(
+                              _period.start,
+                              _period.endExclusive,
+                            );
                             _articles = widget.productoRepository
                                 .watchArticulos();
                           }),

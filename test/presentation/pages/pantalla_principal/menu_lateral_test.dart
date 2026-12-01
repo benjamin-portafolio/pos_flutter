@@ -112,10 +112,14 @@ void main() {
       expect(find.byType(ServerAdministrationScreen), findsOneWidget);
       expect(find.text('Panel de administración'), findsOneWidget);
       expect(find.text('Consultar estado'), findsNothing);
+      await tester.ensureVisible(find.text('Entrar'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Entrar'));
       await tester.pumpAndSettle();
       expect(find.text('Consultar estado'), findsOneWidget);
       await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Panel de administración'), -200);
       await tester.pumpAndSettle();
       expect(find.text('Panel de administración'), findsOneWidget);
       await tester.pageBack();

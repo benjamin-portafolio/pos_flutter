@@ -30,7 +30,18 @@ class _TodaySalesScreenState extends State<TodaySalesScreen>
     with WidgetsBindingObserver {
   late final _repository =
       widget.repository ?? getIt<ConfirmedSaleRepository>();
-  late Stream<List<ConfirmedSale>> _sales = _repository.watchSales();
+  late Stream<List<ConfirmedSale>> _sales = _watchPeriod();
+  DateTime? _salesDay;
+  Stream<List<ConfirmedSale>> _watchPeriod() {
+    final period = ReportPeriod.day(_now());
+    _salesDay = period.start;
+    return _repository.watchSalesInPeriod(period.start, period.endExclusive);
+  }
+
+  void _refreshDay() {
+    if (_salesDay != ReportPeriod.day(_now()).start) _sales = _watchPeriod();
+  }
+
   Timer? _dayTimer;
   MetodoVenta? _filter;
 
@@ -49,7 +60,7 @@ class _TodaySalesScreenState extends State<TodaySalesScreen>
     final nextDay = DateTime(now.year, now.month, now.day + 1);
     _dayTimer = Timer(nextDay.difference(now), () {
       if (!mounted) return;
-      setState(() {});
+      setState(_refreshDay);
       _scheduleNextDay();
     });
   }
@@ -57,7 +68,7 @@ class _TodaySalesScreenState extends State<TodaySalesScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      setState(() {});
+      setState(_refreshDay);
       _scheduleNextDay();
     }
   }
@@ -94,7 +105,7 @@ class _TodaySalesScreenState extends State<TodaySalesScreen>
                       const Text('No se pudieron cargar las ventas de hoy.'),
                       TextButton(
                         onPressed: () =>
-                            setState(() => _sales = _repository.watchSales()),
+                            setState(() => _sales = _watchPeriod()),
                         child: const Text('Reintentar'),
                       ),
                     ],

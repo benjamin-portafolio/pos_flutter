@@ -46,7 +46,7 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
       widget.transfers ?? getIt<TransferSummaryRepository>();
   late final _baselines =
       widget.baselines ?? getIt<AccountBalanceBaselineRepository>();
-  late final _sessions = _repo.watchSessions();
+  late final _sessions = _repo.watchSessionSummaries();
   bool _openingForm = false;
   Future<void> _form(CashSession? session) async {
     if (_openingForm) return;

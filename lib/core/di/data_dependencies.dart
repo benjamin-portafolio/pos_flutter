@@ -1,4 +1,5 @@
 import '../../application/recovery/recovery_admin_client.dart';
+import '../../application/recovery/server_activity_client.dart';
 import '../../data/local/recovery/http_recovery_admin_client.dart';
 import '../../application/proveedores/supplier_order_reader.dart';
 import '../../application/sync/projections/supplier_order_projection_store.dart';
@@ -305,6 +306,7 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
     ),
   );
   getIt.registerFactory<RecoveryAdminClient>(() => HttpRecoveryAdminClient());
+  getIt.registerFactory<ServerActivityClient>(() => HttpRecoveryAdminClient());
   getIt.registerLazySingleton<RecoveryDestinationInspector>(
     () => HttpRecoveryDestinationInspector(),
   );

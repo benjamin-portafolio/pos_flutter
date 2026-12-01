@@ -4,8 +4,10 @@ import 'package:http/http.dart' as http;
 import '../../../application/config/app_config.dart';
 import '../../../application/recovery/recovery_admin_client.dart';
 import '../../../application/recovery/recovery_destination_policy.dart';
+import '../../../application/recovery/server_activity_client.dart';
 
-class HttpRecoveryAdminClient implements RecoveryAdminClient {
+class HttpRecoveryAdminClient
+    implements RecoveryAdminClient, ServerActivityClient {
   HttpRecoveryAdminClient({http.Client Function()? clientFactory})
     : _clientFactory = clientFactory ?? http.Client.new;
   final http.Client Function() _clientFactory;
@@ -159,6 +161,146 @@ class HttpRecoveryAdminClient implements RecoveryAdminClient {
     }
   });
 
+  Future<Map<String, Object?>> _activityRequest(
+    http.Client client,
+    Uri uri,
+    String credential,
+    String path, {
+    Map<String, Object?>? snapshot,
+    Map<String, String>? query,
+  }) async {
+    final identity =
+        snapshot ?? await _request(client, uri.resolve('/sync/health'));
+    _identity(identity);
+    if (snapshot == null &&
+        (identity['recovery_protocol'] != 1 ||
+            identity['sync_protocol'] != 2)) {
+      throw const FormatException(
+        'El servidor no es compatible con esta administración.',
+      );
+    }
+    final result = await _request(
+      client,
+      uri.resolve(path).replace(queryParameters: query),
+      headers: _headers(credential, identity),
+    );
+    _identity(result);
+    if (result['protocol_version'] != 1 ||
+        result['server_instance_id'] != identity['server_instance_id'] ||
+        result['generation_id'] != identity['generation_id']) {
+      throw const FormatException(
+        'La identidad del servidor cambió. Vuelve a consultar.',
+      );
+    }
+    return result;
+  }
+
+  @override
+  Future<Map<String, Object?>> listEvents({
+    required AppMode mode,
+    required String destination,
+    required String credential,
+    Map<String, Object?>? snapshot,
+    String? before,
+  }) => _using(mode, destination, credential, (client, uri) async {
+    if (before != null && (snapshot == null || !_sequence(before))) {
+      throw const FormatException(
+        'Cursor de historial incompatible. Vuelve a consultar.',
+      );
+    }
+    final result = await _activityRequest(
+      client,
+      uri,
+      credential,
+      '/recovery-admin/events',
+      snapshot: snapshot,
+      query: before == null ? null : {'before': before},
+    );
+    final rows = result['events'];
+    final next = result['next_before'];
+    if (rows is! List ||
+        rows.length > 30 ||
+        (next != null && (next is! String || !_sequence(next)))) {
+      throw const FormatException('Historial administrativo incompatible.');
+    }
+    String? previous = before;
+    for (final row in rows) {
+      if (row is! Map<String, Object?> ||
+          row['event_id'] is! String ||
+          !_uuid.hasMatch(row['event_id'] as String) ||
+          row['server_sequence'] is! String ||
+          !_sequence(row['server_sequence'] as String) ||
+          [
+            'aggregate_type',
+            'aggregate_id',
+            'event_type',
+            'device_id',
+            'user_id',
+          ].any((key) => row[key] is! String) ||
+          ![
+            'pending',
+            'synced',
+            'rejected',
+            'conflict',
+          ].contains(row['sync_status']) ||
+          ['created_at_local', 'created_at_server'].any(
+            (key) =>
+                row[key] is! String ||
+                DateTime.tryParse(row[key] as String) == null,
+          ) ||
+          (row['rejection_reason'] != null &&
+              row['rejection_reason'] is! String)) {
+        throw const FormatException('Evento administrativo incompatible.');
+      }
+      final sequence = row['server_sequence'] as String;
+      if (previous != null &&
+          BigInt.parse(sequence) >= BigInt.parse(previous)) {
+        throw const FormatException(
+          'El historial no respeta el orden del servidor.',
+        );
+      }
+      previous = sequence;
+    }
+    if (next != null && (rows.isEmpty || next != previous)) {
+      throw const FormatException('Paginación administrativa incompatible.');
+    }
+    return result;
+  });
+
+  static bool _sequence(String value) =>
+      RegExp(r'^(0|[1-9][0-9]{0,18})$').hasMatch(value) &&
+      BigInt.parse(value) <= BigInt.parse('9223372036854775807');
+
+  @override
+  Future<Map<String, Object?>> eventDetails({
+    required AppMode mode,
+    required String destination,
+    required String credential,
+    required Map<String, Object?> snapshot,
+    required String eventId,
+  }) => _using(mode, destination, credential, (client, uri) async {
+    if (!_uuid.hasMatch(eventId)) {
+      throw const FormatException('Evento inválido.');
+    }
+    final result = await _activityRequest(
+      client,
+      uri,
+      credential,
+      '/recovery-admin/events/$eventId',
+      snapshot: snapshot,
+    );
+    final event = result['event'];
+    if (event is! Map<String, Object?> ||
+        event['event_id'] != eventId ||
+        event['payload_omitted'] is! bool ||
+        (event['payload_omitted'] == true
+            ? event['payload'] != null
+            : event['payload'] is! Map<String, Object?>)) {
+      throw const FormatException('Detalle administrativo incompatible.');
+    }
+    return event;
+  });
+
   Future<Map<String, Object?>> _request(
     http.Client client,
     Uri uri, {
@@ -193,7 +335,17 @@ class HttpRecoveryAdminClient implements RecoveryAdminClient {
     }
     if (response.statusCode == 503) {
       throw const FormatException(
-        'La administración de recuperación no está configurada en el servidor.',
+        'La administración no está configurada en el servidor.',
+      );
+    }
+    if (response.statusCode == 404) {
+      throw const FormatException(
+        'Recurso administrativo no encontrado. Actualiza el servidor o vuelve a consultar el historial.',
+      );
+    }
+    if (response.statusCode == 423) {
+      throw const FormatException(
+        'El servidor se está recuperando. Consulta el historial cuando termine.',
       );
     }
     if (response.statusCode == 409) {

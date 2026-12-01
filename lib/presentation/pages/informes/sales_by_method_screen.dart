@@ -39,9 +39,18 @@ class _SalesByMethodScreenState extends State<SalesByMethodScreen> {
   late ReportPeriod _period = widget.initialPeriod;
   late Stream<List<ConfirmedSale>> _sales =
       widget.sales ??
-      (widget.repository ?? getIt<ConfirmedSaleRepository>()).watchSales();
+      (widget.repository ?? getIt<ConfirmedSaleRepository>())
+          .watchSalesInPeriod(_period.start, _period.endExclusive);
 
   DateTime _now() => widget.now?.call() ?? DateTime.now();
+
+  void _setPeriod(ReportPeriod period) => setState(() {
+    _period = period;
+    _sales =
+        widget.sales ??
+        (widget.repository ?? getIt<ConfirmedSaleRepository>())
+            .watchSalesInPeriod(period.start, period.endExclusive);
+  });
 
   Future<void> _selectPeriod() async {
     final selected = await Navigator.of(context).push<ReportPeriod>(
@@ -51,7 +60,7 @@ class _SalesByMethodScreenState extends State<SalesByMethodScreen> {
       ),
     );
     if (!mounted || selected == null) return;
-    setState(() => _period = selected);
+    _setPeriod(selected);
   }
 
   void _openCategory(VentasPorMetodoCategoria category, ReportPeriod period) {
@@ -82,7 +91,7 @@ class _SalesByMethodScreenState extends State<SalesByMethodScreen> {
               children: [
                 IconButton(
                   tooltip: 'Período anterior',
-                  onPressed: () => setState(() => _period = _period.shift(-1)),
+                  onPressed: () => _setPeriod(_period.shift(-1)),
                   icon: const Icon(Icons.arrow_back),
                 ),
                 Expanded(
@@ -94,7 +103,7 @@ class _SalesByMethodScreenState extends State<SalesByMethodScreen> {
                 ),
                 IconButton(
                   tooltip: 'Período siguiente',
-                  onPressed: () => setState(() => _period = _period.shift(1)),
+                  onPressed: () => _setPeriod(_period.shift(1)),
                   icon: const Icon(Icons.arrow_forward),
                 ),
               ],
@@ -119,7 +128,10 @@ class _SalesByMethodScreenState extends State<SalesByMethodScreen> {
                               widget.sales ??
                               (widget.repository ??
                                       getIt<ConfirmedSaleRepository>())
-                                  .watchSales(),
+                                  .watchSalesInPeriod(
+                                    _period.start,
+                                    _period.endExclusive,
+                                  ),
                         ),
                         child: const Text('Reintentar'),
                       ),
