@@ -1,0 +1,49 @@
+{
+  "verified_date": "2026-12-01",
+  "flutter_head": "2f8c9c4",
+  "nestjs_head": "0e9440a",
+  "dart_analyze": "No issues found!",
+  "focused_regression": {
+    "passed": 349,
+    "skipped": 0,
+    "failed": 0
+  },
+  "flutter_test": {
+    "passed": 3802,
+    "skipped": 41,
+    "failed": 1,
+    "duration_seconds": 261
+  },
+  "failure": {
+    "file": "test/presentation/pages/caja/physical_barcode_assignment_test.dart",
+    "line": 756,
+    "case": "segundo plano conserva asignación y exige reanudar antes de agregar",
+    "expected_items": 1,
+    "actual_items": 2,
+    "note": "Coincide con el caso documentado previamente; no se modificó ni omitió."
+  },
+  "connected_postgresql": {
+    "verification": "SELECT only; no operational reservations, writes or migrations",
+    "database": "pos_nest",
+    "migration": "CreateBarcodeAllocation1796083200000",
+    "migration_installed": true,
+    "technical_tables": [
+      "barcode_allocator",
+      "barcode_blocks",
+      "barcode_claims",
+      "barcode_issues"
+    ],
+    "product_variants.barcode_source": {
+      "type": "text",
+      "nullable": true
+    },
+    "allocator_frozen": false,
+    "live_endpoint_and_external_fence": "not verified"
+  },
+  "schema_changes": false,
+  "new_tests": {
+    "file": "test/application/import/articulo_import_barcode_generation_test.dart",
+    "cases": 49,
+    "real_ui_cases": 2
+  }
+}

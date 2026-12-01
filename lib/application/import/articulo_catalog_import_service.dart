@@ -88,6 +88,7 @@ class ArticuloImportVariante {
     this.nombre,
     this.precioCosteMinor,
     this.codigoBarras,
+    this.generarCodigoBarras = false,
     this.seguimientoExistencias = false,
     this.existenciasAtomic = 0,
   });
@@ -103,6 +104,10 @@ class ArticuloImportVariante {
   final CambioExplicito<int?> offerPrice;
   final int? precioCosteMinor;
   final String? codigoBarras;
+
+  /// Intención de alta; se resuelve solo después de confirmar, antes del lote.
+  /// Nunca se transporta GENERAR como código al dominio o a los eventos.
+  final bool generarCodigoBarras;
   final bool seguimientoExistencias;
 
   /// Saldo inicial en átomos de la unidad del recurso. Siempre 0 cuando la
@@ -178,6 +183,12 @@ class ArticuloImportReporte {
   int get filasNuevas => productos.fold<int>(
     0,
     (total, producto) => total + producto.variantes.length,
+  );
+
+  int get codigosPorGenerar => productos.fold(
+    0,
+    (total, producto) =>
+        total + producto.variantes.where((v) => v.generarCodigoBarras).length,
   );
 
   int get filasConCambios =>

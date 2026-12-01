@@ -17,7 +17,11 @@ class BulkImportProgress extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            progreso.terminado ? 'Carga finalizada' : 'Importando artículos',
+            progreso.detenido
+                ? 'Carga detenida'
+                : progreso.terminado
+                ? 'Carga finalizada'
+                : 'Importando artículos',
           ),
           const SizedBox(height: 8),
           LinearProgressIndicator(
@@ -35,10 +39,13 @@ class BulkImportProgress extends StatelessWidget {
           Text('Artículos eliminados: ${progreso.productosEliminados}'),
           Text('Artículos omitidos: ${progreso.productosOmitidos}'),
           Text('Artículos fallidos: ${progreso.productosFallidos}'),
+          if (progreso.detenido)
+            Text('Artículos sin procesar: ${progreso.productosPendientes}'),
           for (final fallo in progreso.lotesFallidos) ...[
             const SizedBox(height: 8),
             Text(
-              'Lote ${fallo.numero}: ${fallo.productos.length} artículos revertidos. '
+              'Lote ${fallo.numero}: ${fallo.productos.length} artículos '
+              '${progreso.detenido ? 'sin guardar' : 'revertidos'}. '
               'Líneas: ${fallo.lineas.join(', ')}. ${fallo.motivo}',
             ),
             Text('Artículos: ${fallo.productos.join(', ')}'),

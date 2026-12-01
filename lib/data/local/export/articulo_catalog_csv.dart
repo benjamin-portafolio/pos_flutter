@@ -238,7 +238,10 @@ abstract final class ArticuloCatalogCsv {
       'existencias' =>
         'En altas es obligatoria con seguimiento. En existentes es informativa: vacía o cantidad válida, nunca ajusta el saldo ni se compara como cambio.',
       'codigo_barras' =>
-        'Texto de hasta 32 dígitos; conserva ceros iniciales. Vacío retira el código en actualizaciones.',
+        'Texto de hasta 32 dígitos; conserva ceros iniciales. GENERAR solo en altas nuevas: '
+            'asigna un código por variante después de confirmar. Revisar o cancelar antes '
+            'de confirmar no consume códigos; fallar al guardar no los devuelve. '
+            'Vacío retira el código en actualizaciones.',
       _ => nota.descripcion,
     },
   );
@@ -473,7 +476,10 @@ const _notas = <_NotaColumna>[
   _NotaColumna(
     columna: 'codigo_barras',
     obligatoria: 'no',
-    valoresPermitidos: 'de 1 a 32 dígitos',
-    descripcion: 'Solo números. Opcional.',
+    valoresPermitidos: 'de 1 a 32 dígitos o GENERAR en altas',
+    descripcion:
+        'Opcional. GENERAR asigna un código por variante nueva después de confirmar; '
+        'no se admite al actualizar o eliminar. Revisar o cancelar antes de confirmar '
+        'no consume códigos. Si falla el guardado, los consumidos no se devuelven.',
   ),
 ];

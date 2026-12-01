@@ -1,3 +1,4 @@
+import '../barcodes/barcode_generation_service.dart';
 import '../edicion_masiva/cambio_explicito.dart';
 import '../commands/articulos/crear_articulo_command.dart';
 import '../commands/articulos/crear_articulo_variante_command.dart';
@@ -21,12 +22,15 @@ class ArticuloImportBatchService {
   ArticuloImportBatchService({
     required ProductoCommandService productoCommandService,
     required UnidadInventarioRepository unidadInventarioRepository,
+    BarcodeGenerationService? barcodeGenerationService,
   }) : _productos = productoCommandService,
-       _unidades = unidadInventarioRepository;
+       _unidades = unidadInventarioRepository,
+       _generador = barcodeGenerationService;
 
   static const productosPorLote = 50;
   final ProductoCommandService _productos;
   final UnidadInventarioRepository _unidades;
+  final BarcodeGenerationService? _generador;
   static const _cantidades = InventoryQuantityCodec();
 
   Future<ArticuloImportProgreso> importar(
@@ -59,7 +63,12 @@ class ArticuloImportBatchService {
     var sinCambios = omitidos.length;
     var fallidos = 0;
     final errores = <ArticuloImportLoteFallido>[];
+    final codigosGenerados = <ArticuloImportVariante, String>{};
+    var detenido = false;
+    var productosPendientes = 0;
     ArticuloImportProgreso progreso() => ArticuloImportProgreso(
+      detenido: detenido,
+      productosPendientes: productosPendientes,
       lotesTotales: totalLotes,
       productosTotales: pendientes.length,
       lotesProcesados: procesados,
@@ -79,7 +88,25 @@ class ArticuloImportBatchService {
     ) {
       final fin = (inicio + productosPorLote).clamp(0, pendientes.length);
       final lote = pendientes.sublist(inicio, fin);
+      var generando = true;
       try {
+        // Fuera de la transacción de producto: el consumo no se revierte si
+        // falla el guardado. Esperar cada llamada evita compartir _inFlight.
+        for (final producto in lote) {
+          for (final variante
+              in producto.alta?.variantes ?? const <ArticuloImportVariante>[]) {
+            if (variante.generarCodigoBarras &&
+                !codigosGenerados.containsKey(variante)) {
+              codigosGenerados[variante] =
+                  await (_generador ??
+                          (throw StateError(
+                            'El generador de códigos no está disponible.',
+                          )))
+                      .generate();
+            }
+          }
+        }
+        generando = false;
         final resultado = await _productos.importarArticulosLote(
           eliminaciones: [
             for (final producto in lote)
@@ -95,7 +122,8 @@ class ArticuloImportBatchService {
           ],
           altas: [
             for (final producto in lote)
-              if (producto.alta case final alta?) _command(alta, unidades),
+              if (producto.alta case final alta?)
+                _command(alta, unidades, codigosGenerados),
           ],
           actualizaciones: [
             for (final producto in lote)
@@ -128,12 +156,21 @@ class ArticuloImportBatchService {
                 if (producto.eliminacion case final eliminacion?)
                   eliminacion.actual.id,
             ]),
-            motivo: _motivo(error),
+            motivo: generando
+                ? 'No se pudo generar el código: ${_motivoGeneracion(error)} '
+                      'No se guardó este lote y se detuvieron los restantes. '
+                      'Los códigos ya consumidos no se devuelven.'
+                : _motivo(error),
           ),
         );
+        if (generando) {
+          detenido = true;
+          productosPendientes = pendientes.length - fin;
+        }
       }
       procesados++;
       onProgress(progreso());
+      if (detenido) break;
     }
     return progreso();
   }
@@ -168,6 +205,7 @@ class ArticuloImportBatchService {
   CrearArticuloCommand _command(
     ArticuloImportProducto producto,
     Map<String, UnidadInventario> unidades,
+    Map<ArticuloImportVariante, String> codigosGenerados,
   ) => CrearArticuloCommand.conVariantes(
     nombre: producto.nombre,
     categoriaId: producto.categoriaId,
@@ -193,7 +231,13 @@ class ArticuloImportBatchService {
           costoEstandar: variante.precioCosteMinor == null
               ? null
               : _dinero(variante.precioCosteMinor!),
-          codigoBarras: variante.codigoBarras,
+          codigoBarras: variante.generarCodigoBarras
+              ? codigosGenerados[variante] ??
+                    (throw StateError(
+                      'Falta el código generado de la variante.',
+                    ))
+              : variante.codigoBarras,
+          barcodeSource: variante.generarCodigoBarras ? 'generated' : null,
           inventoryUnitId: variante.seguimientoExistencias
               ? producto.unidadInventarioId
               : null,
@@ -209,6 +253,12 @@ class ArticuloImportBatchService {
         ),
     ],
   );
+
+  String _motivoGeneracion(Object error) => switch (error) {
+    FormatException() => error.message,
+    StateError() => error.message,
+    _ => error.toString(),
+  };
 
   String _motivo(Object error) => switch (error) {
     FormatException() => error.message,

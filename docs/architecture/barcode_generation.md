@@ -20,10 +20,49 @@ código en snapshots y eventos.
 El registro de emisión acredita generated. Escanear nuevamente el mismo generado
 conserva su origen. Editar manualmente consulta la procedencia del nuevo valor;
 una captura externa queda manual, asignación mediante lector queda scanned.
-Leer en Caja un código ya asignado no escribe su origen. CSV nuevo usa manual;
-editar/importar el mismo código conserva su origen y reconoce emisiones registradas.
+Leer en Caja un código ya asignado no escribe su origen. CSV numérico nuevo usa
+manual; GENERAR en altas resuelve una emisión generated. Editar/importar el mismo
+código conserva su origen y reconoce emisiones registradas.
 Pull y recuperación transportan ambos datos y acreditan las emisiones oficiales.
 Un escritor antiguo no puede degradar silenciosamente un generado a unknown.
+
+## GENERAR en la carga masiva CSV
+
+`codigo_barras` admite GENERAR en altas nuevas, normalizado con NFKC, espacios
+exteriores y mayúsculas/minúsculas, en todos los formatos CSV admitidos. No cambia
+encabezados ni el significado de códigos numéricos y vacíos. Actualizaciones,
+eliminación de producto y retiro de variante rechazan la intención por línea;
+se conserva la exclusión de toda la actualización si una fila es inválida.
+
+El parser representa la intención con `generarCodigoBarras` y deja `codigoBarras`
+null; la palabra nunca llega al dominio ni a eventos/proyecciones. La revisión y
+el diálogo muestran cuántas variantes válidas recibirán código. Leer, releer y
+cancelar antes de confirmar no consumen ni reservan. No genera para filas excluidas.
+
+Después de confirmar, `ArticuloImportBatchService` llama secuencialmente al mismo
+`BarcodeGenerationService` antes de iniciar la transacción de cada lote. Las
+llamadas no se paralelizan porque el generador comparte su operación en curso.
+Una asociación en memoria conserva código/variante durante esa ejecución; la UI
+bloquea doble confirmación y no regenera al reconstruirse. El command service
+acredita `barcode_source=generated` con el registro de emisión existente.
+
+Se conservan máximo 500 filas, agrupación y lotes de 50 productos. Una falla de
+guardado revierte todo el lote y permite los siguientes; el consumo anterior,
+fuera de esa transacción, no se devuelve. Una falla de generación impide guardar
+el lote completo, incluidas filas manuales, y detiene los restantes. El reporte
+conserva lotes completados, lote fallido, motivo y productos sin procesar; la UI
+muestra «Carga detenida». Una nueva carga es otra ejecución y puede consumir otros
+códigos. Las reservas individuales inciertas mantienen su request id y su protección
+actual: no hay reserva alternativa ni fallback offline.
+
+Standalone retorna por generación SQLite sin conectividad ni HTTP; server_sync
+usa singles online y bloques acreditados offline con sus errores existentes.
+Guardar conserva comandos, eventos, refs declaradas/validadas en ambos modos,
+not_required/cero event_refs en standalone y referencias persistidas en server_sync.
+Exportar lee el catálogo guardado: contiene números definitivos, nunca GENERAR.
+No hay cambios de esquema, impresión, nuevo endpoint ni asignador adicional.
+
+Verificación y estado operativo: [CSV](../testing/csv_import_verification.md).
 
 ## Formato y asignación
 
@@ -117,7 +156,12 @@ desconocidos y sidecars. Agrega origen, cinco tablas técnicas, backfill y trigg
 Las tablas de asignación no son proyecciones: no usan CommonFields ni refs propios.
 PostgreSQL registra CreateBarcodeAllocation1796083200000 para aplicación explícita;
 agrega columna, cuatro tablas, exclusión, constraints, trigger y nueva huella de
-recuperación. down se rechaza para no borrar reservas. No se migró la base operativa.
+recuperación. down se rechaza para no borrar reservas. La implementación original
+no migró la base operativa. En la revisión CSV del 2026-12-01, la conexión
+`pos_nest` ya registra `CreateBarcodeAllocation1796083200000`, las cuatro tablas
+técnicas y `product_variants.barcode_source text NULL`; allocator.frozen=false.
+Esta tarea solo hizo consultas SELECT. Esa evidencia acredita la instalación en
+la base conectada, no el despliegue del endpoint ni su archivo externo persistente.
 La migración concede SELECT/INSERT/UPDATE sobre las tablas técnicas a los roles
 que ya tienen esos tres permisos sobre variantes; no concede DELETE ni acceso
 a PUBLIC. Configurar el archivo externo persistente antes de arrancar el servicio.

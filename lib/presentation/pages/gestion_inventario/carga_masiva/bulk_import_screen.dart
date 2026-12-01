@@ -266,7 +266,8 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Se guardarán $cantidad productos en $lotes lotes. Cada lote '
-                  'se guarda completo; si falla, se revierte y los demás continúan.'
+                  'se guarda completo; si falla el guardado, se revierte y los demás continúan. '
+                  'Si falla la generación de códigos, la carga se detiene antes de guardar ese lote.'
                   '${reporte.hayErrores ? '\nLas filas con problemas se omitirán. '
                             'Una fila inválida excluye toda la actualización del producto.' : ''}',
                 ),
@@ -418,6 +419,10 @@ class _ReglasDelArchivo extends StatelessWidget {
               'obligatoria, y 0 es válido.\n'
               '• La categoría se busca por nombre y debe existir: no se crean '
               'al importar.\n'
+              '• En codigo_barras escribe GENERAR para asignar un código por '
+              'variante nueva al confirmar. No se admite al editar o eliminar. '
+              'Revisar o cancelar antes de confirmar no consume códigos. Los '
+              'consumidos no se devuelven si falla el guardado.\n'
               '• Máximo 500 filas por archivo.\n'
               '• Proveedor actual: escribe el nombre de un proveedor ya asociado '
               'a la variante con cotización válida. Los nombres ambiguos se '

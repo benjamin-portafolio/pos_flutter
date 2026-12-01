@@ -6,6 +6,8 @@ class ArticuloImportProgreso {
     required this.lotesTotales,
     required this.productosTotales,
     this.lotesProcesados = 0,
+    this.detenido = false,
+    this.productosPendientes = 0,
     this.productosImportados = 0,
     this.productosCreados = 0,
     this.productosActualizados = 0,
@@ -15,6 +17,9 @@ class ArticuloImportProgreso {
     this.lotesFallidos = const [],
   });
 
+  /// Una falla de generación termina la ejecución sin intentar otros lotes.
+  final bool detenido;
+  final int productosPendientes;
   final int lotesTotales;
 
   /// Productos ejecutables confirmados; las omisiones iniciales no consumen lote.
@@ -30,5 +35,5 @@ class ArticuloImportProgreso {
   final int productosFallidos;
   final List<ArticuloImportLoteFallido> lotesFallidos;
 
-  bool get terminado => lotesProcesados == lotesTotales;
+  bool get terminado => detenido || lotesProcesados == lotesTotales;
 }

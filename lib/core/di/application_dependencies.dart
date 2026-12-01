@@ -934,6 +934,7 @@ void registerApplicationDependencies(
   getIt.registerLazySingleton<ArticuloImportBatchService>(
     () => ArticuloImportBatchService(
       productoCommandService: getIt<ProductoCommandService>(),
+      barcodeGenerationService: getIt<BarcodeGenerationService>(),
       unidadInventarioRepository: getIt<UnidadInventarioRepository>(),
     ),
   );

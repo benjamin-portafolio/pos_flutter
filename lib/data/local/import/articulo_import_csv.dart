@@ -447,6 +447,13 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
           ? campos[14].trim().toLowerCase()
           : '';
       final recurso = conVariantes ? campos[15].trim() : '';
+      if (_solicitaGeneracion(campos[conIds ? 11 : 9]) &&
+          (existente || accion == 'si' || accionVariante == 'si')) {
+        error(
+          'codigo_barras',
+          'GENERAR solo se admite en altas nuevas, no en actualizaciones ni eliminaciones.',
+        );
+      }
       if (!{'', 'si', 'no'}.contains(accionVariante)) {
         error('eliminar_variante', 'Escribe si, no o deja la celda vacía.');
       }
@@ -1012,6 +1019,7 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
       seguimiento: seguimiento!,
       existenciasAtomic: existencias ?? 0,
       codigoBarras: codigoBarras,
+      generarCodigoBarras: !existente && _solicitaGeneracion(campos[9]),
     );
   }
 
@@ -1296,9 +1304,12 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
     }
   }
 
+  static bool _solicitaGeneracion(String valor) =>
+      unorm.nfkc(valor).trim().toUpperCase() == 'GENERAR';
+
   String? _codigoBarras(String valor, List<ArticuloImportError> errores) {
     final normalizado = unorm.nfkc(valor).trim();
-    if (normalizado.isEmpty) return null;
+    if (normalizado.isEmpty || _solicitaGeneracion(normalizado)) return null;
     if (!_soloDigitos.hasMatch(normalizado) || normalizado.length > 32) {
       errores.add(
         ArticuloImportError(
@@ -1418,6 +1429,7 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
             precioVentaMinor: fila.precioVentaMinor,
             precioCosteMinor: fila.precioCosteMinor,
             codigoBarras: fila.codigoBarras,
+            generarCodigoBarras: fila.generarCodigoBarras,
             seguimientoExistencias: fila.seguimiento,
             existenciasAtomic: fila.existenciasAtomic,
           ),
@@ -1505,6 +1517,7 @@ class _Fila {
     this.nombreVariante,
     this.precioCosteMinor,
     this.codigoBarras,
+    this.generarCodigoBarras = false,
     this.offerPrice = const CambioExplicito.conservar(),
     this.variantId,
   });
@@ -1525,5 +1538,6 @@ class _Fila {
   final bool seguimiento;
   final int existenciasAtomic;
   final String? codigoBarras;
+  final bool generarCodigoBarras;
   bool rechazada = false;
 }

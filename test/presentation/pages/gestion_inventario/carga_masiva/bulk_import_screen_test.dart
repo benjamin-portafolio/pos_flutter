@@ -1,3 +1,4 @@
+import 'package:pos_flutter/presentation/pages/gestion_inventario/carga_masiva/bulk_import_progress.dart';
 import 'package:pos_flutter/application/import/articulo_import_eliminacion.dart';
 import 'package:pos_flutter/application/import/articulo_import_preparation_service.dart';
 import 'package:pos_flutter/application/import/articulo_import_catalog_reader.dart';
@@ -64,6 +65,10 @@ void main() {
           },
         ),
       ),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('pick_bulk_import_file_button')),
+      100,
     );
   }
 
@@ -175,6 +180,10 @@ void main() {
     expect(
       find.text('No se pudo descargar la plantilla. Inténtalo de nuevo.'),
       findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('download_template_button')),
+      -100,
     );
     final boton = tester.widget<OutlinedButton>(
       find.byKey(const Key('download_template_button')),
@@ -353,6 +362,7 @@ void main() {
     WidgetTester tester,
     _FakeBatchService servicio, {
     bool conError = false,
+    String barcode = '',
   }) async {
     await pump(
       tester,
@@ -360,7 +370,7 @@ void main() {
       archivoElegido: archivo(
         'carga.csv',
         csv([
-          fila(['', 'Café', 'unidad', '', '', '45.50', '', 'no', '0', '']),
+          fila(['', 'Café', 'unidad', '', '', '45.50', '', 'no', '0', barcode]),
           if (conError)
             fila(['', 'Inválido', 'unidad', '', '', '0', '', 'no', '0', '']),
         ]),
@@ -379,8 +389,20 @@ void main() {
     tester,
   ) async {
     final servicio = _FakeBatchService();
-    await revisar(tester, servicio);
+    await revisar(tester, servicio, barcode: ' generar ');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('bulk_import_valid_count')),
+      -100,
+    );
+    expect(
+      find.textContaining('Códigos por generar: 1 variantes válidas.'),
+      findsOneWidget,
+    );
     expect(servicio.llamadas, 0);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('confirm_bulk_import_button')),
+      100,
+    );
     await tester.tap(find.byKey(const Key('confirm_bulk_import_button')));
     await tester.pumpAndSettle();
     expect(find.text('Confirmar carga masiva'), findsOneWidget);
@@ -399,7 +421,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final servicio = _FakeBatchService(gate: Completer<void>());
-    await revisar(tester, servicio);
+    await revisar(tester, servicio, barcode: 'GENERAR');
     await tester.tap(find.byKey(const Key('confirm_bulk_import_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('accept_bulk_import_dialog')));
@@ -407,6 +429,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(servicio.llamadas, 1);
     expect(servicio.productos.single.nombre, 'Café');
+    expect(
+      servicio.productos.single.variantes.single.generarCodigoBarras,
+      isTrue,
+    );
+    expect(servicio.productos.single.variantes.single.codigoBarras, isNull);
     expect(find.text('Lotes: 0/1'), findsOneWidget);
     expect(find.text('Artículos importados: 0/1'), findsOneWidget);
     expect(find.text('Artículos fallidos: 0'), findsOneWidget);
@@ -511,6 +538,33 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Artículos: Café'), findsOneWidget);
+  });
+
+  testWidgets('generación fallida muestra carga detenida y lotes pendientes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BulkImportProgress(
+            progreso: ArticuloImportProgreso(
+              lotesTotales: 3,
+              productosTotales: 105,
+              lotesProcesados: 2,
+              productosImportados: 50,
+              productosCreados: 50,
+              productosFallidos: 50,
+              productosPendientes: 5,
+              detenido: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Carga detenida'), findsOneWidget);
+    expect(find.text('Artículos importados: 50/105'), findsOneWidget);
+    expect(find.text('Artículos sin procesar: 5'), findsOneWidget);
+    expect(find.text('Lotes: 2/3'), findsOneWidget);
   });
 
   testWidgets('archivo de catálogo existente no ofrece una nueva alta', (

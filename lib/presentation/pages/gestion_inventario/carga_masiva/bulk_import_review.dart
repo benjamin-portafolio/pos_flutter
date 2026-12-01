@@ -45,6 +45,7 @@ class BulkImportReview extends StatelessWidget {
       const SizedBox(height: 8),
       Text(
         'Nuevos: ${reporte.productos.length} productos · ${reporte.filasNuevas} filas.\n'
+        'Códigos por generar: ${reporte.codigosPorGenerar} variantes válidas.\n'
         'Con cambios: ${reporte.productosConCambios.length} productos · ${reporte.filasConCambios} filas.\n'
         'Eliminaciones: ${reporte.eliminaciones.length} productos completos.\n'
         'Sin cambios: ${reporte.productosSinCambios.length} productos · ${reporte.filasSinCambios} filas.\n'
@@ -57,6 +58,13 @@ class BulkImportReview extends StatelessWidget {
         'producto puede tener filas válidas y excluidas.',
         style: TextStyle(fontSize: 12),
       ),
+      if (reporte.codigosPorGenerar > 0)
+        const Text(
+          'Los códigos se generan al confirmar. Revisar o cancelar antes de '
+          'confirmar no consume códigos. Los consumidos no se devuelven '
+          'si falla el guardado.',
+          style: TextStyle(fontSize: 12),
+        ),
       if (reporte.erroresEstructurales)
         const Text(
           'El archivo tiene errores estructurales y no se puede importar. '

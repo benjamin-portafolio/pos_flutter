@@ -1,8 +1,87 @@
 # Verificación de importación CSV
 
-Actualización: 2026-11-10.
+Actualización: 2026-12-01. Las secciones de oferta/eliminación
+conservan evidencia histórica; el formato público vigente es el
+[simplificado de 16 columnas](csv_simplificado_verificacion.md).
 
-## Formato actual: oferta y eliminación
+## Generación CSV — 2026-12-01
+
+`codigo_barras=GENERAR` permite altas con códigos generados en los siete contratos
+exactos admitidos (10, 12, oferta legada, oferta/eliminación, variantes, reposición
+v2 y simplificado). Se conservan separadores coma/punto y coma, códigos numéricos,
+vacíos, límite 500 filas y lotes de 50 productos. No hay nuevos encabezados,
+migraciones ni modificaciones NestJS. Contrato detallado:
+[generación](../architecture/barcode_generation.md#generar-en-la-carga-masiva-csv).
+
+Ejemplo en el formato público:
+
+```csv
+product_id,variant_id,categoria,nombre_articulo,tipo_venta,unidad_venta,nombre_variante,precio_venta,precio_oferta,precio_coste,seguimiento_existencias,existencias,existencias_objetivo,codigo_barras,proveedor_actual,eliminar_variante
+,,,Camiseta,unidad,,Chica,25,,,no,,,GENERAR,,
+,,,Camiseta,unidad,,Grande,30,,,no,,,generar,,
+```
+
+La revisión anuncia dos variantes por generar sin consumir códigos. Solo confirmar
+inicia generación secuencial antes de la transacción; se guarda con los comandos
+y eventos existentes y origen generated acreditado. Cancelar antes de confirmar
+no escribe; fallar después de consumir no devuelve números. Actualizaciones y
+eliminaciones con GENERAR se rechazan por línea. No genera para filas excluidas.
+La falla de generación conserva el avance ya guardado y detiene los lotes restantes;
+no relaja reintentos inciertos ni consume un bloque como fallback. Exportar devuelve
+los códigos definitivos.
+
+Cobertura nueva: `test/application/import/articulo_import_barcode_generation_test.dart`
+(49 casos), incluidos dos recorridos de pantalla con el generador real, más
+revisión/cancelación/doble confirmación y estado detenido en
+`bulk_import_screen_test.dart`. Ensaya generación y procedencia reales con SQLite
+independiente, archivo de consumo temporal, comandos/eventos/proyecciones reales
+y gateway/conectividad simulados. Incluye ambos modos, siete formatos/dos
+separadores, múltiples variantes, archivos mixtos, exclusión, ediciones/retiros,
+500/501 filas, exportación y reimportación, rollback completo sin devolver emisiones,
+fallo de emisión después de un lote completo, offline sin bloque/con bloque y
+respuesta incierta con reintento del mismo UUID. En standalone acredita cero
+consultas/suscripciones de conectividad, cero HTTP, not_required, refs declaradas
+y ninguna fila event_refs.
+
+Comandos de verificación desde pos_flutter:
+
+```sh
+dart analyze
+flutter test test/application/import test/data/local/import test/data/local/export test/presentation/pages/gestion_inventario/carga_masiva test/application/barcodes test/presentation/pages/gestion_inventario/inventory_management_screen_test.dart --reporter expanded
+flutter test --reporter expanded
+```
+
+Regresión del alcance: **349 pruebas aprobadas**, sin fallos ni omisiones.
+`dart analyze`: sin incidencias. La ejecución global completa terminó en 4:21 con
+**3802 aprobadas, 41 omitidas y 1 fallo**; no se declara suite verde. El fallo es
+`physical_barcode_assignment_test.dart:756`, «segundo plano conserva asignación y
+exige reanudar antes de agregar»: espera una partida y obtiene dos. Coincide con
+el caso [documentado previamente](barcode_generation.md#suite-completa-flutter);
+no se modificó ni omitió. Las omisiones no acreditan las integraciones que requieren
+su entorno propio.
+
+Evidencia conservada: [resultados y dependencias](evidence/csv_barcode_generation/resultados.json),
+[análisis](evidence/csv_barcode_generation/dart-analyze.log),
+[regresión comprimida](evidence/csv_barcode_generation/regression.log.gz) y
+[suite global comprimida](evidence/csv_barcode_generation/flutter-test.log.gz).
+
+Dependencias verificadas: Flutter HEAD `2f8c9c4` conserva el generador y su registro
+de emisión; NestJS HEAD `0e9440a` declara `POST /sync/barcodes/reserve` y la migración
+anterior. SELECT sobre la base conectada `pos_nest` ya acredita
+`CreateBarcodeAllocation1796083200000`, las cuatro tablas técnicas, columna
+`product_variants.barcode_source` (text nullable) y asignador sin congelar. Esto
+actualiza la observación anterior de migración pendiente. No se ejecutaron
+migraciones, reservas ni escrituras en esa base. El ER conserva la captura histórica
+de la implementación anterior: esta ampliación no cambia estructuras.
+
+Para operar online se requiere desplegar el endpoint anterior contra la base
+migrada y conservar `POS_BARCODE_FENCE_FILE` persistente/escribible/exclusivo. Su
+ubicación en el servidor activo y un roundtrip real de reserva no se acreditan con
+estas pruebas; no se llamó al endpoint operativo para consumir códigos de ensayo.
+Server_sync offline necesita un bloque anterior acreditado; standalone no depende
+del servidor. No se acreditan impresión ni hardware físico.
+
+## Histórico: oferta y eliminación
 
 ```csv
 product_id,variant_id,categoria,nombre_articulo,tipo_venta,unidad_venta,nombre_variante,precio_venta,precio_coste,seguimiento_existencias,existencias,codigo_barras,precio_oferta,eliminar_producto
