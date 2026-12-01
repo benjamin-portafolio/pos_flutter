@@ -1,3 +1,5 @@
+import 'barcode_schema.dart';
+import 'recognized_schema_v13.dart';
 import 'supplier_order_schema.dart';
 import 'recognized_schema_v10.dart';
 import 'recognized_schema_v11.dart';
@@ -217,42 +219,7 @@ bool hasRecognizedSharedCashSchema(Database db) {
     for (final route in [0, 1, 2, 3]) {
       final expected = sqlite3.openInMemory();
       try {
-        if (route >= 2) {
-          for (final ddl in [
-            ...recognizedFreshV11Sql,
-            ...offerPricingTriggers,
-            ...recoveryRevisionTriggers,
-            ...supplierOrderTriggers,
-          ]) {
-            // Fresh Drift puts this column before device_id; migrated databases append it.
-            expected.execute(
-              route == 3 && ddl.startsWith('CREATE TABLE "cash_sessions"')
-                  ? ddl.replaceFirst(
-                      '"device_id" TEXT NOT NULL',
-                      '"shared_state" TEXT NULL, "device_id" TEXT NOT NULL',
-                    )
-                  : ddl,
-            );
-          }
-        } else {
-          for (final ddl
-              in (route == 1 ? recognizedFreshV10Sql : recognizedSchemaV8Sql)) {
-            expected.execute(ddl);
-          }
-          if (route == 0) {
-            _addOfferSchema(expected);
-            expected.execute(recoveryStateDdl);
-          } else {
-            for (final ddl in offerPricingTriggers) {
-              expected.execute(ddl);
-            }
-          }
-          for (final ddl in recoveryRevisionTriggers) {
-            expected.execute(ddl);
-          }
-          _addSupplierOrderSchema(expected);
-        }
-        if (route != 3) expected.execute(sharedCashColumnDdl);
+        _createSharedSchema(expected, route);
         _sharedFingerprints.add(_fingerprint(expected));
       } finally {
         expected.close();
@@ -262,6 +229,88 @@ bool hasRecognizedSharedCashSchema(Database db) {
   return _sharedFingerprints.any(
     (expected) => _same(_fingerprint(db), expected),
   );
+}
+
+void _createSharedSchema(Database expected, int route) {
+  if (route >= 2) {
+    for (final ddl in [
+      ...recognizedFreshV11Sql,
+      ...offerPricingTriggers,
+      ...recoveryRevisionTriggers,
+      ...supplierOrderTriggers,
+    ]) {
+      // Fresh Drift puts this column before device_id; migrated databases append it.
+      expected.execute(
+        route == 3 && ddl.startsWith('CREATE TABLE "cash_sessions"')
+            ? ddl.replaceFirst(
+                '"device_id" TEXT NOT NULL',
+                '"shared_state" TEXT NULL, "device_id" TEXT NOT NULL',
+              )
+            : ddl,
+      );
+    }
+  } else {
+    for (final ddl
+        in (route == 1 ? recognizedFreshV10Sql : recognizedSchemaV8Sql)) {
+      expected.execute(ddl);
+    }
+    if (route == 0) {
+      _addOfferSchema(expected);
+      expected.execute(recoveryStateDdl);
+    } else {
+      for (final ddl in offerPricingTriggers) {
+        expected.execute(ddl);
+      }
+    }
+    for (final ddl in recoveryRevisionTriggers) {
+      expected.execute(ddl);
+    }
+    _addSupplierOrderSchema(expected);
+  }
+  if (route != 3) expected.execute(sharedCashColumnDdl);
+}
+
+void _addBarcodeSchema(Database db) {
+  db.execute(barcodeSourceColumn);
+  db.execute(
+    "UPDATE product_variants SET barcode_source='unknown' WHERE barcode IS NOT NULL",
+  );
+  for (final sql in barcodeTables) {
+    db.execute(sql);
+  }
+  db.execute(
+    'INSERT INTO barcode_local_claims SELECT barcode,id FROM product_variants WHERE barcode IS NOT NULL',
+  );
+  db.execute(barcodeHistoryClaims);
+  for (final sql in barcodeTriggers) {
+    db.execute(sql);
+  }
+}
+
+final _barcodeFingerprints = <Map<String, String>>[];
+bool hasRecognizedBarcodeSchema(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 13) {
+    return false;
+  }
+  if (_barcodeFingerprints.isEmpty) {
+    for (final route in [0, 1, 2, 3, 4]) {
+      final expected = sqlite3.openInMemory();
+      try {
+        if (route == 4) {
+          for (final sql in recognizedFreshV13Sql) {
+            expected.execute(sql);
+          }
+        } else {
+          _createSharedSchema(expected, route);
+          _addBarcodeSchema(expected);
+        }
+        _barcodeFingerprints.add(_fingerprint(expected));
+      } finally {
+        expected.close();
+      }
+    }
+  }
+  return _barcodeFingerprints.any((f) => _same(_fingerprint(db), f));
 }
 
 void _addSupplierOrderSchema(Database db) {
@@ -298,7 +347,8 @@ Future<void> prepareAppDatabase(
       current =
           hasRecognizedOfferSchema(inspection) ||
           hasRecognizedSupplierOrderSchema(inspection) ||
-          hasRecognizedSharedCashSchema(inspection);
+          hasRecognizedSharedCashSchema(inspection) ||
+          hasRecognizedBarcodeSchema(inspection);
       legacy =
           inspection.select('PRAGMA user_version').single['user_version'] ==
               8 &&
@@ -313,7 +363,7 @@ Future<void> prepareAppDatabase(
     final probe = sqlite3.open(file.path, mode: OpenMode.readOnly);
     final version = probe.select('PRAGMA user_version').single['user_version'];
     probe.close();
-    if (version == 12) return;
+    if (version == 13) return;
   }
   if (!legacy && !current) {
     throw StateError(
@@ -324,7 +374,8 @@ Future<void> prepareAppDatabase(
   try {
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (!(hasRecognizedSharedCashSchema(db) ||
+      if (!(hasRecognizedBarcodeSchema(db) ||
+          hasRecognizedSharedCashSchema(db) ||
           hasRecognizedSupplierOrderSchema(db) ||
           hasRecognizedOfferSchema(db) ||
           (db.select('PRAGMA user_version').single['user_version'] == 8 &&
@@ -333,7 +384,7 @@ Future<void> prepareAppDatabase(
       }
       _validate(db);
       final version = db.select('PRAGMA user_version').single['user_version'];
-      if (version == 12) {
+      if (version == 13) {
         db.execute('COMMIT');
         return;
       }
@@ -348,11 +399,12 @@ Future<void> prepareAppDatabase(
         }
         _addSupplierOrderSchema(db);
       }
-      db.execute(sharedCashColumnDdl);
+      if (version < 12) db.execute(sharedCashColumnDdl);
+      _addBarcodeSchema(db);
       afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 12');
+      db.execute('PRAGMA user_version = 13');
       _validate(db);
-      if (!hasRecognizedSharedCashSchema(db)) {
+      if (!hasRecognizedBarcodeSchema(db)) {
         throw StateError('Esquema migrado inesperado.');
       }
       db.execute('COMMIT');

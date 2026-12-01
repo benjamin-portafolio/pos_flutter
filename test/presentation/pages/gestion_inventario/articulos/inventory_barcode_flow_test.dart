@@ -372,7 +372,7 @@ void main() {
 
   for (final mode in AppMode.values) {
     flowTest(
-      'CSV sin barcode: asigna, reabre y reemplaza conservando coincidencias compartidas en ${mode.name}',
+      'CSV sin barcode: asigna, reabre y rechaza nueva colisión en ${mode.name}',
       (tester) async {
         final directory = await tester.runAsync(
           () => Directory.systemTemp.createTemp('pos_inventory_barcode_'),
@@ -422,7 +422,6 @@ void main() {
           );
         });
         final selectedId = f.variant('Café', 'Grande');
-        final otherId = f.variant('Café', 'Chico');
 
         Future<void> confirm(
           String rawCode,
@@ -459,6 +458,7 @@ void main() {
               'events',
               'event_refs',
               'product_update_undo',
+              'barcode_local_claims',
             }.contains(t),
           )) {
             expect(after[table], before[table], reason: table);
@@ -475,6 +475,14 @@ void main() {
               .singleWhere((v) => v['variant_id'] == selectedId);
           expect(changed['barcode'], normalizedCode);
           changed['barcode'] = previous;
+          final old = (expected['variants'] as List)
+              .cast<Map<String, Object?>>()
+              .singleWhere((v) => v['variant_id'] == selectedId);
+          if (old.containsKey('barcode_source')) {
+            changed['barcode_source'] = old['barcode_source'];
+          } else {
+            changed.remove('barcode_source');
+          }
           actual['dependencies'] = expected['dependencies'];
           expect(actual, expected);
           final stored = (await tester.runAsync(
@@ -532,13 +540,19 @@ void main() {
         await settle(tester);
         expect(await tester.runAsync(f.state), saved);
 
-        // Compartir está permitido. Reemplazar Grande debe conservar Chico.
-        await tester.runAsync(() => f.assignDirect('Café', 'Chico', '00042'));
-        await matches('00042', {selectedId, otherId});
+        final beforeCollision = await tester.runAsync(f.state);
+        await tester.runAsync(
+          () => expectLater(
+            f.assignDirect('Café', 'Chico', '00042'),
+            throwsA(anything),
+          ),
+        );
+        expect(await tester.runAsync(f.state), beforeCollision);
+        await matches('00042', {selectedId});
         await confirm('00043', '00043', previous: '00042');
         await reopen();
         await matches('00043', {selectedId});
-        await matches('00042', {otherId});
+        await matches('00042', {});
         await matches('43', {});
       },
     );

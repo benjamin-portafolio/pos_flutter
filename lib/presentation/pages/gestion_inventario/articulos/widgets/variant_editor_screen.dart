@@ -1,3 +1,6 @@
+import 'package:get_it/get_it.dart';
+import '../../../../../application/barcodes/barcode_generation_service.dart';
+import '../../../../../application/barcodes/barcode_provenance_store.dart';
 import 'current_supplier_selector.dart';
 import 'dart:async';
 
@@ -36,6 +39,8 @@ class VariantEditorScreen extends StatefulWidget {
   const VariantEditorScreen({
     required this.initialValue,
     this.onSave,
+    this.onGenerateBarcode,
+    this.barcodeProvenance,
     this.preview = false,
     required this.canDelete,
     this.isLastVariant = false,
@@ -57,6 +62,8 @@ class VariantEditorScreen extends StatefulWidget {
   /// Si se proporciona, confirma la operación local antes de cerrar. Sin este
   /// callback el editor conserva su comportamiento de borrador del artículo.
   final Future<void> Function(ArticuloFormVarianteResult result)? onSave;
+  final Future<String> Function()? onGenerateBarcode;
+  final BarcodeProvenanceStore? barcodeProvenance;
   final bool preview;
   final bool canDelete;
   final bool isLastVariant;
@@ -90,6 +97,7 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _barcodeController;
+  late String _lastBarcodeText;
   late final TextEditingController _priceController;
   late final TextEditingController _offerController;
   late final String _initialOfferText;
@@ -109,6 +117,20 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
   StreamSubscription<RecursoInventarioListado?>? _linkedResourceSubscription;
   RecursoInventarioListado? _linkedResource;
   bool _saving = false;
+  bool _barcodeBusy = false;
+  bool _settingBarcode = false;
+  String? _barcodeSource;
+  String? _resolvedBarcode;
+  BarcodeProvenanceStore? get _provenance =>
+      widget.barcodeProvenance ??
+      (GetIt.I.isRegistered<BarcodeProvenanceStore>()
+          ? GetIt.I<BarcodeProvenanceStore>()
+          : null);
+  Future<String> Function()? get _generator =>
+      widget.onGenerateBarcode ??
+      (GetIt.I.isRegistered<BarcodeGenerationService>()
+          ? GetIt.I<BarcodeGenerationService>().generate
+          : null);
   bool _canPop = false;
 
   @override
@@ -120,6 +142,11 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
     _barcodeController = TextEditingController(
       text: initial?.codigoBarras ?? '',
     );
+    _lastBarcodeText = _barcodeController.text;
+    _barcodeSource = initial?.codigoBarras == null
+        ? null
+        : initial?.barcodeSource ?? 'unknown';
+    _resolvedBarcode = initial?.codigoBarras;
     _priceController = TextEditingController(text: initial?.precioVenta ?? '');
     _initialOfferText = initial?.offerPrice.establecer == true
         ? initial!.offerPrice.valor ?? ''
@@ -205,8 +232,11 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_saving || _canPop,
-    child: AbsorbPointer(absorbing: _saving, child: _buildEditor(context)),
+    canPop: !(_saving || _barcodeBusy) || _canPop,
+    child: AbsorbPointer(
+      absorbing: _saving || _barcodeBusy,
+      child: _buildEditor(context),
+    ),
   );
 
   Widget _buildEditor(BuildContext context) {
@@ -397,6 +427,24 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
+                          Flexible(
+                            child: FilledButton.tonal(
+                              key: const Key('generate_barcode_button'),
+                              onPressed:
+                                  widget.preview ||
+                                      _barcodeBusy ||
+                                      _barcodeController.text.isNotEmpty ||
+                                      _generator == null
+                                  ? null
+                                  : _generateBarcode,
+                              child: const Text(
+                                'GENERAR',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           // Flexible para que en pantallas angostas el botón
                           // en vez de desbordar la fila con el campo.
                           Flexible(
@@ -414,6 +462,23 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                           ),
                         ],
                       ),
+                      Text(
+                        'Origen: ${switch (_barcodeSource) {
+                          'generated' => 'Generado por el POS',
+                          'scanned' => 'Escaneado',
+                          'manual' => 'Captura manual',
+                          'unknown' => 'Desconocido',
+                          _ => 'Sin código',
+                        }}',
+                        key: const Key('variant_barcode_source'),
+                      ),
+                      if (_barcodeController.text.isNotEmpty && !widget.preview)
+                        TextButton(
+                          onPressed: _barcodeBusy || _generator == null
+                              ? null
+                              : () => _generateBarcode(replace: true),
+                          child: const Text('REEMPLAZAR POR CÓDIGO GENERADO'),
+                        ),
                       if (_barcodeError != null) ...[
                         const SizedBox(height: 8),
                         Text(
@@ -843,7 +908,7 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
   }
 
   Future<void> _save() async {
-    if (widget.preview || _saving) return;
+    if (widget.preview || _saving || _barcodeBusy) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_recipeEnabled && _recipeComponents.isEmpty) {
       setState(() {
@@ -851,6 +916,19 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
       });
       return;
     }
+    setState(() => _saving = true);
+    try {
+      await _resolveSource(_barcodeSource);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _barcodeError = error.toString();
+          _saving = false;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
     final name = NombreVariante.fromInput(_nameController.text);
     final value = ArticuloFormVarianteResult.conProveedores(
       id: widget.initialValue?.id,
@@ -861,6 +939,7 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
           ? null
           : _costController.text.trim().replaceAll(',', '.'),
       codigoBarras: CodigoBarras.fromInput(_barcodeController.text).value,
+      barcodeSource: _barcodeSource,
       inventoryUnitId: _trackingInventory ? widget.inventoryUnit.id : null,
       offerPriceMinor: widget.initialValue?.offerPriceMinor,
       offerPrice: _offerChange,
@@ -899,6 +978,12 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
     );
     final onSave = widget.onSave;
     if (onSave == null) {
+      setState(() {
+        _saving = false;
+        _canPop = true;
+      });
+      await Future<void>.delayed(Duration.zero);
+      if (!mounted) return;
       Navigator.of(context).pop(VariantEditorResult.saved(value));
       return;
     }
@@ -1040,37 +1125,141 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
 
   void _refreshCalculatedValues() => setState(() {});
 
-  void _clearBarcodeError() {
-    if (_barcodeError == null) return;
-    setState(() => _barcodeError = null);
-  }
+  String _barcodeMessage(Object error) => switch (error) {
+    ArgumentError() => error.message?.toString() ?? 'Código inválido.',
+    StateError() => error.message,
+    FormatException() => error.message,
+    _ => 'No se pudo generar o validar el código. Intenta de nuevo.',
+  };
 
-  /// Abre la pantalla de escaneo y aplica el valor devuelto al campo.
-  ///
-  /// El valor NO se persiste acá: solo se setea el controller y lo guarda
-  /// `_save()`, igual que una captura manual, para que el camino de guardado
-  /// sea uno solo. `null` significa que el usuario canceló con el `X`.
-  Future<void> _openBarcodeScanner() async {
-    final barcode = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => const BarcodeScannerScreen(),
-      ),
-    );
-    if (barcode == null || !mounted) return;
-    // El value object decide ANTES de aceptar el valor: un lector puede
-    // devolver algo que no es dígito, y ese error tiene que verse en el
-    // formulario en vez de tragarse el código en silencio.
+  void _clearBarcodeError() {
+    // Selection/focus changes are not a new capture or a provenance change.
+    if (_lastBarcodeText == _barcodeController.text) return;
+    _lastBarcodeText = _barcodeController.text;
+    if (_settingBarcode) return;
+    final code = _barcodeController.text.trim();
+    setState(() {
+      _barcodeError = null;
+      _barcodeSource = code.isEmpty ? null : 'manual';
+    });
     try {
-      CodigoBarras.fromInput(barcode);
-    } on ArgumentError catch (error) {
-      setState(() {
-        _barcodeError =
-            error.message?.toString() ?? 'Código de barras inválido.';
-      });
+      CodigoBarras.fromInput(code);
+    } on ArgumentError {
       return;
     }
-    _barcodeController.text = barcode;
+    unawaited(
+      _resolveSource(_barcodeSource).catchError((Object error) {
+        if (mounted && _barcodeController.text.trim() == code) {
+          setState(() => _barcodeError = _barcodeMessage(error));
+        }
+      }),
+    );
+  }
+
+  Future<void> _resolveSource(String? source) async {
+    final code = CodigoBarras.fromInput(_barcodeController.text).value;
+    final resolved =
+        await _provenance?.resolve(
+          code,
+          source,
+          previousCode: widget.initialValue?.codigoBarras,
+          previousSource:
+              widget.initialValue?.barcodeSource ??
+              (widget.initialValue?.codigoBarras == null ? null : 'unknown'),
+        ) ??
+        (code == null
+            ? null
+            : code == _resolvedBarcode && _barcodeSource == 'generated'
+            ? 'generated'
+            : source ?? 'unknown');
+    if (!mounted ||
+        CodigoBarras.fromInput(_barcodeController.text).value != code) {
+      return;
+    }
+    setState(() {
+      _barcodeSource = resolved;
+      _resolvedBarcode = code;
+    });
+  }
+
+  Future<bool> _confirmBarcodeReplacement() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('¿Reemplazar código de barras?'),
+          content: const Text(
+            'El código anterior dejará de identificar esta variante. Los códigos generados consumidos no se reutilizan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('CANCELAR'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('REEMPLAZAR'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _generateBarcode({bool replace = false}) async {
+    if (_barcodeBusy || _saving || _generator == null) return;
+    setState(() => _barcodeBusy = true);
+    try {
+      if (_barcodeController.text.isNotEmpty &&
+          (!replace || !await _confirmBarcodeReplacement())) {
+        return;
+      }
+      final code = await _generator!();
+      if (!mounted) return;
+      _settingBarcode = true;
+      _barcodeController.text = code;
+      _settingBarcode = false;
+      setState(() {
+        _barcodeSource = 'generated';
+        _resolvedBarcode = code;
+        _barcodeError = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _barcodeError = _barcodeMessage(error));
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
+  }
+
+  Future<void> _openBarcodeScanner() async {
+    if (_barcodeBusy || _saving) return;
+    setState(() => _barcodeBusy = true);
+    try {
+      final barcode = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => const BarcodeScannerScreen(),
+        ),
+      );
+      if (barcode == null || !mounted) return;
+      final code = CodigoBarras.fromInput(barcode).value;
+      if (code == null) return;
+      if (_barcodeController.text.isNotEmpty &&
+          _barcodeController.text != code &&
+          !await _confirmBarcodeReplacement()) {
+        return;
+      }
+      if (!mounted) return;
+      final same = code == _resolvedBarcode;
+      _settingBarcode = true;
+      _barcodeController.text = code;
+      _settingBarcode = false;
+      await _resolveSource(
+        same && _barcodeSource == 'generated' ? 'generated' : 'scanned',
+      );
+    } catch (error) {
+      if (mounted) setState(() => _barcodeError = _barcodeMessage(error));
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
   }
 
   String get _estimatedMargin {

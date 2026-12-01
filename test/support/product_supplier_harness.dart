@@ -1,3 +1,4 @@
+import 'package:pos_flutter/data/local/barcodes/drift_barcode_provenance_store.dart';
 import 'package:pos_flutter/application/commands/local_command_context.dart';
 import 'package:pos_flutter/application/sync/payloads/proveedor_creado_payload.dart';
 import 'package:pos_flutter/application/sync/payloads/proveedor_actualizado_payload.dart';
@@ -76,6 +77,7 @@ class ProductSupplierHarness {
     history: tracking.history,
   );
   late final commands = ProductoCommandService(
+    barcodeProvenance: DriftBarcodeProvenanceStore(db),
     eventStore: events,
     commandContext: tracking.context,
     categoriaProjectionStore: tracking.categories,

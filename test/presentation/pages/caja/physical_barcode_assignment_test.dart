@@ -506,7 +506,7 @@ void main() {
   }
 
   assignmentTest(
-    'reemplazo explícito y código compartido conservan la variante elegida',
+    'colisión concurrente conserva el código anterior y no agrega la variante',
     (tester) async {
       await open(tester);
       await send(tester, '00042');
@@ -520,20 +520,20 @@ void main() {
         (await tester.runAsync(
           () => f.products.buscarVariantesPorCodigoBarras('002'),
         ))!,
-        isEmpty,
+        hasLength(1),
       );
       expect(
         (await tester.runAsync(
           () => f.products.buscarVariantesPorCodigoBarras('00042'),
         ))!,
-        hasLength(2),
+        hasLength(1),
       );
       final sale = (await tester.runAsync(
         () => drafts.watchCurrentDraft().first,
       ))!;
       expect(
         sale.items.map((v) => v.variantId),
-        contains(f.variant('Café', 'Grande')),
+        isNot(contains(f.variant('Café', 'Grande'))),
       );
       expect(
         sale.items.map((v) => v.variantId),

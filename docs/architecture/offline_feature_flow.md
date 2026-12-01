@@ -186,13 +186,13 @@ y devuelve el código como `String`; cancelar devuelve `null` y conserva el
 campo. El editor valida y llena el formulario, sin persistir hasta guardar por
 el flujo habitual. La cámara se libera al cerrar o pasar a segundo plano,
 incluido el cierre con un permiso pendiente. Android conserva el detector
-incluido para leer sin conexión. El botón `GENERAR` no se implementa: no fue
-solicitado.
+incluido para leer sin conexión. El botón `GENERAR` reserva/consume un código mediante `BarcodeGenerationService`;
+guardar conserva el mismo flujo de comandos y eventos. Ver [generación y procedencia](barcode_generation.md).
 La normalización es responsabilidad del value object `CodigoBarras`
 (`domain/articulos/codigo_barras.dart`), que recorta, aplica NFKC y rechaza
 todo lo que no sean dígitos; la UI no reimplementa esa regla ni convierte el
-valor a entero en ningún punto. El formulario no valida duplicados porque no
-existe índice único.
+valor a entero en ningún punto. El registro histórico de ocupación bloquea nuevas colisiones y conserva
+los duplicados anteriores sin eliminarlos. El origen viaja junto con el código.
 
 Gestión del inventario incorpora «Escanear código de barras» sobre `+`, solo en
 Artículos. `InventoryBarcodeFlowScreen` reutiliza el lector de una lectura y la

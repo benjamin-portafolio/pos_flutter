@@ -1,3 +1,4 @@
+import 'legacy_barcode_fixture.dart';
 import 'package:pos_flutter/application/commands/articulos/asignar_codigo_barras_variante_command.dart';
 import 'package:pos_flutter/application/commands/articulos/crear_articulo_command.dart';
 import 'package:pos_flutter/application/commands/articulos/crear_articulo_variante_command.dart';
@@ -41,77 +42,79 @@ class InventoryBarcodeFixture {
   ).variantesActivas.singleWhere((v) => v.nombre == name).varianteId;
 
   Future<void> seed() async {
-    for (final entry in [
-      (
-        'Café',
-        [
-          const CrearArticuloVarianteCommand(
-            costoEstandar: null,
-            nombre: 'Chico',
-            precioVenta: '10',
-            codigoBarras: '001',
-          ),
-          const CrearArticuloVarianteCommand(
-            costoEstandar: null,
-            nombre: 'Grande',
-            precioVenta: '15',
-            codigoBarras: '002',
-          ),
-        ],
-      ),
-      (
-        'Té',
-        [
-          const CrearArticuloVarianteCommand(
-            costoEstandar: null,
-            nombre: null,
-            precioVenta: '8',
-            codigoBarras: '003',
-          ),
-        ],
-      ),
-      (
-        'Leche',
-        [
-          const CrearArticuloVarianteCommand(
-            costoEstandar: null,
-            nombre: 'Entera',
-            precioVenta: '20',
-            codigoBarras: '003',
-          ),
-          const CrearArticuloVarianteCommand(
-            costoEstandar: null,
-            nombre: 'Light',
-            precioVenta: '22',
-            inventoryUnitId: InventoryUnitIds.piece,
-            initialStockQuantity: '4',
-          ),
-        ],
-      ),
-      (
-        'Agua',
-        [
-          const CrearArticuloVarianteCommand(
-            nombre: null,
-            costoEstandar: null,
-            precioVenta: '5',
-          ),
-        ],
-      ),
-    ]) {
-      await h.commands.crearArticulo(
-        CrearArticuloCommand.conVariantes(
-          nombre: entry.$1,
-          saleConfiguration: const UnitSaleConfiguration(),
-          variantes: entry.$2,
+    return seedLegacyBarcodeFixture(h.db, () async {
+      for (final entry in [
+        (
+          'Café',
+          [
+            const CrearArticuloVarianteCommand(
+              costoEstandar: null,
+              nombre: 'Chico',
+              precioVenta: '10',
+              codigoBarras: '001',
+            ),
+            const CrearArticuloVarianteCommand(
+              costoEstandar: null,
+              nombre: 'Grande',
+              precioVenta: '15',
+              codigoBarras: '002',
+            ),
+          ],
         ),
+        (
+          'Té',
+          [
+            const CrearArticuloVarianteCommand(
+              costoEstandar: null,
+              nombre: null,
+              precioVenta: '8',
+              codigoBarras: '003',
+            ),
+          ],
+        ),
+        (
+          'Leche',
+          [
+            const CrearArticuloVarianteCommand(
+              costoEstandar: null,
+              nombre: 'Entera',
+              precioVenta: '20',
+              codigoBarras: '003',
+            ),
+            const CrearArticuloVarianteCommand(
+              costoEstandar: null,
+              nombre: 'Light',
+              precioVenta: '22',
+              inventoryUnitId: InventoryUnitIds.piece,
+              initialStockQuantity: '4',
+            ),
+          ],
+        ),
+        (
+          'Agua',
+          [
+            const CrearArticuloVarianteCommand(
+              nombre: null,
+              costoEstandar: null,
+              precioVenta: '5',
+            ),
+          ],
+        ),
+      ]) {
+        await h.commands.crearArticulo(
+          CrearArticuloCommand.conVariantes(
+            nombre: entry.$1,
+            saleConfiguration: const UnitSaleConfiguration(),
+            variantes: entry.$2,
+          ),
+        );
+      }
+      articles = await h.repository.watchArticulos().first;
+      await h.tracking.drafts.agregar(
+        AgregarProductoBorradorCommand(variantId: variant('Café', 'Chico')),
       );
-    }
-    articles = await h.repository.watchArticulos().first;
-    await h.tracking.drafts.agregar(
-      AgregarProductoBorradorCommand(variantId: variant('Café', 'Chico')),
-    );
-    initialEvents = (await h.db.select(h.db.events).get()).length;
+      initialEvents = (await h.db.select(h.db.events).get()).length;
+    });
   }
 
   Future<void> assignDirect(String product, String? name, String code) async {

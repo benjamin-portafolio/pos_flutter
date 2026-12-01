@@ -440,6 +440,7 @@ Future<void> _variante(
           name: Value(nombre),
           nameKey: Value(nombre?.toLowerCase()),
           barcode: Value(barcode),
+          barcodeSource: Value(barcode == null ? null : 'unknown'),
           salePriceMinor: price,
           sortOrder: sortOrder,
         ),

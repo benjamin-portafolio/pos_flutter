@@ -517,7 +517,10 @@ void main() {
     await tester.runAsync(
       () => h.db.productoDao.actualizarVariante(
         QuotationHarness.directId,
-        const ProductVariantsCompanion(barcode: Value('001')),
+        const ProductVariantsCompanion(
+          barcode: Value('001'),
+          barcodeSource: Value('unknown'),
+        ),
       ),
     );
     await tester.tap(toggle);
@@ -549,7 +552,10 @@ void main() {
     await tester.runAsync(
       () => h.db.productoDao.actualizarVariante(
         QuotationHarness.directId,
-        const ProductVariantsCompanion(barcode: Value('001')),
+        const ProductVariantsCompanion(
+          barcode: Value('001'),
+          barcodeSource: Value('unknown'),
+        ),
       ),
     );
     await tester.tap(toggle);

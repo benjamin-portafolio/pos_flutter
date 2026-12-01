@@ -417,6 +417,12 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(
+      () => f.db.customStatement(
+        'INSERT INTO barcode_local_claims VALUES(?,?)',
+        ['003', 'M'],
+      ),
+    );
+    await tester.runAsync(
       () => (f.db.update(f.db.productVariants)..where((v) => v.id.equals('M')))
           .write(const ProductVariantsCompanion(barcode: Value('003'))),
     );

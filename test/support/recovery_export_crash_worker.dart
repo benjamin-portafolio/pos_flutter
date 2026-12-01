@@ -35,15 +35,21 @@ void main() {
       "INSERT INTO sync_checkpoints(checkpoint_id,last_full_pull_server_sequence,last_full_pull_at) VALUES ('full_pull',7,1794153600)",
     );
     final before = <String, Object?>{
-      for (final t in h.db.allTables)
-        t.actualTableName:
-            (await h.db
-                    .customSelect(
-                      'SELECT * FROM "${t.actualTableName}" ORDER BY rowid',
-                    )
-                    .get())
-                .map((r) => r.data)
-                .toList(),
+      for (final t
+          in await h.db
+              .customSelect(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+              )
+              .get())
+        t.read<String>(
+          'name',
+        ): (await h.db
+                .customSelect(
+                  'SELECT * FROM "${t.read<String>('name')}" ORDER BY rowid',
+                )
+                .get())
+            .map((r) => r.data)
+            .toList(),
     };
     final s = await DriftRecoverySnapshotSource(h.db).capture(
       privateDirectory: Directory('$root/captures'),

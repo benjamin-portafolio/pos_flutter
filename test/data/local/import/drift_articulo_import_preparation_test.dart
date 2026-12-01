@@ -46,6 +46,10 @@ void main() {
       ('W', 'Grande', 1, true),
       ('X', 'Retirada', 2, false),
     ]) {
+      await db.customStatement(
+        'INSERT OR IGNORE INTO barcode_local_claims VALUES(?,?)',
+        ['00123', id],
+      );
       await db
           .into(db.productVariants)
           .insert(
@@ -55,6 +59,7 @@ void main() {
               name: Value(nombre),
               nameKey: Value(nombre.toLowerCase()),
               barcode: const Value('00123'),
+              barcodeSource: const Value('unknown'),
               salePriceMinor: 2500,
               sortOrder: orden,
               active: Value(activo),
@@ -178,6 +183,12 @@ void main() {
   test(
     '500 omitidos en catálogo de 10000: siete lecturas y cero escrituras',
     () async {
+      for (var i = 0; i < 500; i++) {
+        await db.customStatement(
+          'INSERT INTO barcode_local_claims VALUES(?,?)',
+          ['00123', 'v-$i'],
+        );
+      }
       await db.batch((b) {
         b.insertAll(db.products, [
           for (var i = 0; i < 9998; i++)
@@ -195,6 +206,7 @@ void main() {
               salePriceMinor: 2500,
               sortOrder: 0,
               barcode: const Value('00123'),
+              barcodeSource: const Value('unknown'),
             ),
         ]);
       });
@@ -224,6 +236,10 @@ void main() {
   test(
     'clasificación mixta distingue cuatro conjuntos y productos de filas',
     () async {
+      await db.customStatement('INSERT INTO barcode_local_claims VALUES(?,?)', [
+        '00123',
+        'R-V',
+      ]);
       await db
           .into(db.products)
           .insert(ProductsCompanion.insert(id: 'R', name: 'Otro'));
@@ -236,6 +252,7 @@ void main() {
               salePriceMinor: 2500,
               sortOrder: 0,
               barcode: const Value('00123'),
+              barcodeSource: const Value('unknown'),
             ),
           );
       final r = await service.preparar(

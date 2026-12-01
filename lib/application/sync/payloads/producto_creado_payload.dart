@@ -1,3 +1,4 @@
+import '../../../domain/articulos/barcode_source.dart';
 import 'supplier_replenishment_patch.dart';
 import 'producto_proveedor_precio.dart';
 import 'producto_proveedor_dependencia.dart';
@@ -124,6 +125,7 @@ class ProductoCreadoPayload {
           id: v.id,
           nombre: v.nombre,
           codigoBarras: v.codigoBarras,
+          barcodeSource: v.barcodeSource,
           precioVentaMenor: v.precioVentaMenor,
           costoEstandarMenor: v.costoEstandarMenor,
           inventoryItemId: v.inventoryItemId,
@@ -154,6 +156,7 @@ class ProductoCreadoPayload {
           id: v.id,
           nombre: v.nombre,
           codigoBarras: v.codigoBarras,
+          barcodeSource: v.barcodeSource,
           precioVentaMenor: v.precioVentaMenor,
           costoEstandarMenor: v.costoEstandarMenor,
           inventoryItemId: v.inventoryItemId,
@@ -383,6 +386,7 @@ class ProductoCreadoVariante {
     required this.nombre,
     required this.nameKey,
     required this.codigoBarras,
+    required this.barcodeSource,
     required this.precioVentaMenor,
     required this.costoEstandarMenor,
     required this.inventoryItemId,
@@ -402,6 +406,7 @@ class ProductoCreadoVariante {
     required int precioVentaMenor,
     required int? costoEstandarMenor,
     String? codigoBarras,
+    String? barcodeSource,
     String? inventoryItemId,
     int? minimumStockAtomic,
     SupplierReplenishmentPatch replenishment =
@@ -441,6 +446,10 @@ class ProductoCreadoVariante {
       nombre: normalizedName.value,
       nameKey: normalizedName.nameKey,
       codigoBarras: CodigoBarras.fromInput(codigoBarras).value,
+      barcodeSource: normalizeBarcodeSource(
+        CodigoBarras.fromInput(codigoBarras).value,
+        barcodeSource,
+      ),
       precioVentaMenor: PrecioVenta.fromUnidadMenor(
         precioVentaMenor,
       ).unidadMenor,
@@ -468,6 +477,7 @@ class ProductoCreadoVariante {
   /// Código de barras opcional, solo dígitos. Se mantiene como texto para
   /// conservar los ceros a la izquierda.
   final String? codigoBarras;
+  final String? barcodeSource;
   final int precioVentaMenor;
   final int? costoEstandarMenor;
   final String? inventoryItemId;
@@ -495,6 +505,7 @@ class ProductoCreadoVariante {
           nombre: nombre,
           nameKey: nameKey,
           codigoBarras: codigoBarras,
+          barcodeSource: barcodeSource,
           precioVentaMenor: precioVentaMenor,
           costoEstandarMenor: costoEstandarMenor,
           inventoryItemId: inventoryItemId,
@@ -560,6 +571,10 @@ class ProductoCreadoVariante {
               ),
         knowsOfferPrice: json.containsKey('offer_price_minor'),
         codigoBarras: rawBarcode as String?,
+        barcodeSource: normalizeBarcodeSource(
+          CodigoBarras.fromInput(rawBarcode).value,
+          json['barcode_source'],
+        ),
         inventoryItemId: _optionalNonEmptyString(
           json['inventory_item_id'],
           '$fieldName.inventory_item_id',
@@ -581,6 +596,7 @@ class ProductoCreadoVariante {
     'name': nombre,
     'sku': null,
     'barcode': codigoBarras,
+    if (codigoBarras != null) 'barcode_source': barcodeSource,
     'sale_price_minor': precioVentaMenor,
     'standard_cost_minor': costoEstandarMenor,
     if (knowsMinimumStock) 'minimum_stock_atomic': minimumStockAtomic,

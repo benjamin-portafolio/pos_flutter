@@ -30,6 +30,7 @@ class ArticuloFormVarianteResult {
     required this.precioVenta,
     required this.costoEstandar,
     this.codigoBarras,
+    this.barcodeSource,
     this.inventoryUnitId,
     this.existenciaInicial,
     this.recipeComponents = const [],
@@ -50,6 +51,7 @@ class ArticuloFormVarianteResult {
     required this.precioVenta,
     required this.costoEstandar,
     this.codigoBarras,
+    this.barcodeSource,
     this.inventoryUnitId,
     this.existenciaInicial,
     this.recipeComponents = const [],
@@ -75,6 +77,7 @@ class ArticuloFormVarianteResult {
   /// Código de barras capturado. Dato de entrada del comando, no un campo de
   /// pantalla: la captura se agrega en la sesión de UI.
   final String? codigoBarras;
+  final String? barcodeSource;
   final String? inventoryUnitId;
   final String? existenciaInicial;
 
@@ -110,6 +113,7 @@ class ArticuloFormVarianteResult {
     bool clearCostoEstandar = false,
     String? codigoBarras,
     bool clearCodigoBarras = false,
+    String? barcodeSource,
     String? inventoryUnitId,
     bool clearInventoryUnitId = false,
     String? existenciaInicial,
@@ -130,6 +134,9 @@ class ArticuloFormVarianteResult {
       costoEstandar: clearCostoEstandar
           ? null
           : costoEstandar ?? this.costoEstandar,
+      barcodeSource: clearCodigoBarras
+          ? null
+          : barcodeSource ?? this.barcodeSource,
       codigoBarras: clearCodigoBarras
           ? null
           : codigoBarras ?? this.codigoBarras,

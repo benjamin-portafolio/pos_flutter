@@ -76,6 +76,7 @@ class ProductoVarianteProjection extends SyncProjection {
     this.nombre,
     this.nameKey,
     this.codigoBarras,
+    this.barcodeSource,
     required this.precioVentaMenor,
     this.costoEstandarMenor,
     this.minimumStockAtomic,
@@ -97,6 +98,7 @@ class ProductoVarianteProjection extends SyncProjection {
 
   /// Código de barras opcional, solo dígitos, conservado como texto.
   final String? codigoBarras;
+  final String? barcodeSource;
   final int precioVentaMenor;
   final int? costoEstandarMenor;
 

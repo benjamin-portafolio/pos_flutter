@@ -99,6 +99,7 @@ class ProductoEventHandler {
           nombre: variant.nombre,
           nameKey: variant.nameKey,
           codigoBarras: variant.codigoBarras,
+          barcodeSource: variant.barcodeSource,
           precioVentaMenor: variant.precioVentaMenor,
           costoEstandarMenor: variant.costoEstandarMenor,
           inventoryItemId: variant.inventoryItemId,

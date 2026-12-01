@@ -9,6 +9,7 @@ class VarianteDetalle {
     required this.inventoryItemId,
     required this.componentesReceta,
     this.codigoBarras,
+    this.barcodeSource,
     this.offerPriceMinor,
     this.minimumStockAtomic,
     this.currentSupplierId,
@@ -34,6 +35,7 @@ class VarianteDetalle {
 
   /// Código de barras opcional, solo dígitos, conservado como texto.
   final String? codigoBarras;
+  final String? barcodeSource;
 
   /// Consumo atómico por identificador del recurso de inventario.
   final Map<String, int> componentesReceta;

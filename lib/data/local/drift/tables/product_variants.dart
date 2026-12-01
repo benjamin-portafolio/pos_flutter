@@ -68,6 +68,9 @@ class ProductVariants extends Table with CommonFields {
   /// Posición consecutiva entre variantes activas; las inactivas conservan su posición histórica.
   IntColumn get sortOrder => integer()();
 
+  /// Emission/capture provenance, null only without barcode; legacy is unknown.
+  TextColumn get barcodeSource => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 

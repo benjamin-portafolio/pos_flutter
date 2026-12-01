@@ -34,6 +34,7 @@ class ArticuloPreviewForm {
                   ? null
                   : money(variant.costoEstandarMenor!),
               codigoBarras: variant.codigoBarras,
+              barcodeSource: variant.barcodeSource,
               offerPriceMinor: variant.offerPriceMinor,
               currentSupplierId: variant.currentSupplierId,
               targetStockAtomic: variant.targetStockAtomic,

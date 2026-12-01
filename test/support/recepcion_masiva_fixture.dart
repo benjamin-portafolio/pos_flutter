@@ -1,3 +1,4 @@
+import 'legacy_barcode_fixture.dart';
 import 'package:pos_flutter/application/commands/articulos/crear_articulo_command.dart';
 import 'package:pos_flutter/application/commands/articulos/crear_articulo_variante_command.dart';
 import 'package:pos_flutter/application/commands/edicion_masiva/edicion_masiva_command_service.dart';
@@ -19,51 +20,53 @@ Future<List<FilaCatalogoMasivo>> seedRecepcion(
   String nombre = 'Recepción',
   bool medido = false,
 }) async {
-  await h.commands.crearArticulo(
-    CrearArticuloCommand.conVariantes(
-      nombre: nombre,
-      saleConfiguration: medido
-          ? MeasuredSaleConfiguration(
-              saleUnitId: InventoryUnitIds.gram,
-              priceReferenceQuantityAtomic: 1,
-            )
-          : const UnitSaleConfiguration(),
-      variantes: [
-        CrearArticuloVarianteCommand(
-          nombre: 'Piezas',
-          precioVenta: '20',
-          costoEstandar: '10',
-          codigoBarras: '00123',
-          inventoryUnitId: medido
-              ? InventoryUnitIds.kilogram
-              : InventoryUnitIds.piece,
-          initialStockQuantity: '5',
-          minimumStock: const CambioExplicito.establecer('5'),
-        ),
-        CrearArticuloVarianteCommand(
-          nombre: 'Peso',
-          precioVenta: '30',
-          costoEstandar: null,
-          inventoryUnitId: medido
-              ? InventoryUnitIds.kilogram
-              : InventoryUnitIds.piece,
-          initialStockQuantity: medido ? '0.5' : '500',
-        ),
-        CrearArticuloVarianteCommand(
-          nombre: 'Sin seguimiento',
-          precioVenta: '40',
-          costoEstandar: '0',
-        ),
-      ],
-    ),
-  );
-  final product = (await h.db.select(h.db.products).get()).singleWhere(
-    (p) => p.name == nombre,
-  );
-  return (await DriftCatalogoEdicionMasiva(
-      h.db,
-    ).buscar()).where((f) => f.clave.productId == product.id).toList()
-    ..sort((a, b) => a.nombreVariante!.compareTo(b.nombreVariante!));
+  return seedLegacyBarcodeFixture(h.db, () async {
+    await h.commands.crearArticulo(
+      CrearArticuloCommand.conVariantes(
+        nombre: nombre,
+        saleConfiguration: medido
+            ? MeasuredSaleConfiguration(
+                saleUnitId: InventoryUnitIds.gram,
+                priceReferenceQuantityAtomic: 1,
+              )
+            : const UnitSaleConfiguration(),
+        variantes: [
+          CrearArticuloVarianteCommand(
+            nombre: 'Piezas',
+            precioVenta: '20',
+            costoEstandar: '10',
+            codigoBarras: '00123',
+            inventoryUnitId: medido
+                ? InventoryUnitIds.kilogram
+                : InventoryUnitIds.piece,
+            initialStockQuantity: '5',
+            minimumStock: const CambioExplicito.establecer('5'),
+          ),
+          CrearArticuloVarianteCommand(
+            nombre: 'Peso',
+            precioVenta: '30',
+            costoEstandar: null,
+            inventoryUnitId: medido
+                ? InventoryUnitIds.kilogram
+                : InventoryUnitIds.piece,
+            initialStockQuantity: medido ? '0.5' : '500',
+          ),
+          CrearArticuloVarianteCommand(
+            nombre: 'Sin seguimiento',
+            precioVenta: '40',
+            costoEstandar: '0',
+          ),
+        ],
+      ),
+    );
+    final product = (await h.db.select(h.db.products).get()).singleWhere(
+      (p) => p.name == nombre,
+    );
+    return (await DriftCatalogoEdicionMasiva(
+        h.db,
+      ).buscar()).where((f) => f.clave.productId == product.id).toList()
+      ..sort((a, b) => a.nombreVariante!.compareTo(b.nombreVariante!));
+  });
 }
 
 CambioVarianteMasiva cambioRecepcion(

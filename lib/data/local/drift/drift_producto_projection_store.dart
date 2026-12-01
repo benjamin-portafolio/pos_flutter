@@ -1,3 +1,4 @@
+import '../../../domain/articulos/barcode_source.dart';
 import '../../../application/sync/projections/replenishment_projection_store.dart';
 import '../../../application/sync/payloads/supplier_replenishment_patch.dart';
 import 'dart:convert';
@@ -23,6 +24,24 @@ class DriftProductoProjectionStore
     : _productoDao = productoDao;
 
   final drift.ProductoDao _productoDao;
+
+  Future<void> _creditRemoteIssue(
+    String? code,
+    String? source,
+    String id,
+    int? sequence,
+  ) async {
+    if (code == null || sequence == null) return;
+    await _productoDao.attachedDatabase.customStatement(
+      'INSERT OR IGNORE INTO barcode_local_claims VALUES(?,?)',
+      [code, id],
+    );
+    if (source != 'generated') return;
+    await _productoDao.attachedDatabase.customStatement(
+      'INSERT OR IGNORE INTO barcode_local_issues(barcode,installation_id,first_variant_id) VALUES(?,?,?)',
+      [code, 'synced', id],
+    );
+  }
 
   @override
   Future<String> consumptionConfigurationKey(String variantId) async {
@@ -61,6 +80,7 @@ class DriftProductoProjectionStore
           precioVentaMenor: variant.precioVentaMenor,
           costoEstandarMenor: variant.costoEstandarMenor,
           codigoBarras: variant.codigoBarras,
+          barcodeSource: variant.barcodeSource,
           inventoryItemId: variant.inventoryItemId,
           replenishment: variant.replenishment,
           minimumStockAtomic: variant.minimumStockAtomic,
@@ -284,6 +304,12 @@ class DriftProductoProjectionStore
     }
     await _productoDao.prepararActualizacionVariantes(product.id, keptIds);
     for (final v in state.variantes) {
+      await _creditRemoteIssue(
+        v.codigoBarras,
+        v.barcodeSource,
+        v.id,
+        event.serverSequence,
+      );
       final existing = await findVariantById(v.id);
       if (existing == null) {
         await insertVariant(
@@ -293,6 +319,7 @@ class DriftProductoProjectionStore
             nombre: v.nombre,
             nameKey: v.nameKey,
             codigoBarras: v.codigoBarras,
+            barcodeSource: v.barcodeSource,
             precioVentaMenor: v.precioVentaMenor,
             costoEstandarMenor: v.costoEstandarMenor,
             inventoryItemId: v.inventoryItemId,
@@ -320,6 +347,7 @@ class DriftProductoProjectionStore
             name: Value(v.nombre),
             nameKey: Value(v.nameKey),
             barcode: Value(v.codigoBarras),
+            barcodeSource: Value(v.barcodeSource),
             salePriceMinor: Value(v.precioVentaMenor),
             standardCostMinor: Value(v.costoEstandarMenor),
             inventoryItemId: Value(v.inventoryItemId),
@@ -431,6 +459,12 @@ class DriftProductoProjectionStore
 
   @override
   Future<void> insertVariant(ProductoVarianteProjection projection) async {
+    await _creditRemoteIssue(
+      projection.codigoBarras,
+      projection.barcodeSource,
+      projection.id,
+      projection.lastServerSequence,
+    );
     await _productoDao.insertarVariante(
       drift.ProductVariantsCompanion.insert(
         id: projection.id,
@@ -438,6 +472,12 @@ class DriftProductoProjectionStore
         name: Value(projection.nombre),
         nameKey: Value(projection.nameKey),
         barcode: Value(projection.codigoBarras),
+        barcodeSource: Value(
+          normalizeBarcodeSource(
+            projection.codigoBarras,
+            projection.barcodeSource,
+          ),
+        ),
         salePriceMinor: projection.precioVentaMenor,
         standardCostMinor: Value(projection.costoEstandarMenor),
         inventoryItemId: Value(projection.inventoryItemId),
@@ -576,6 +616,7 @@ class DriftProductoProjectionStore
       nombre: row.name,
       nameKey: row.nameKey,
       codigoBarras: row.barcode,
+      barcodeSource: row.barcodeSource,
       precioVentaMenor: row.salePriceMinor,
       costoEstandarMenor: row.standardCostMinor,
       inventoryItemId: row.inventoryItemId,

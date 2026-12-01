@@ -486,7 +486,7 @@ String _file(List<String> rows) =>
     '${ArticuloCsvContract.columnasConIdsAnteriores.join(',')}\n${rows.join('\n')}\n';
 String _row(_Target t, {String price = '10'}) =>
     '${t.id},${t.variantId},,${t.name},unidad,,,$price,,no,9999,';
-String _newRow(String name) => ',,,$name,unidad,,,10,,si,3,001';
+String _newRow(String name) => ',,,$name,unidad,,,10,,si,3,';
 
 ActualizarArticuloCsvCommand _update(_Target t, {int price = 1100}) =>
     ActualizarArticuloCsvCommand(

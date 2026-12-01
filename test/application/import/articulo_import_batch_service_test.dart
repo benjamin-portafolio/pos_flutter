@@ -444,7 +444,7 @@ void main() {
 
 String _csv(int filas) =>
     '${ArticuloCatalogCsv.columnasAnteriores.join(ArticuloCatalogCsv.separador)}\n'
-    '${List.generate(filas, (i) => ',Artículo $i,fraccion,kg,,18.01,10,si,1.250,00123').join('\n')}\n';
+    '${List.generate(filas, (i) => ',Artículo $i,fraccion,kg,,18.01,10,si,1.250,00${i.toString().padLeft(6, '0')}').join('\n')}\n';
 
 class _RecordingStore
     implements

@@ -49,20 +49,29 @@ void main() {
     bool active = true,
     int order = 0,
     String? name,
-  }) => db
-      .into(db.productVariants)
-      .insert(
-        ProductVariantsCompanion.insert(
-          id: id,
-          productId: productId,
-          name: Value(name),
-          nameKey: Value(name?.toLowerCase()),
-          barcode: Value(barcode),
-          active: Value(active),
-          salePriceMinor: 12345,
-          sortOrder: order,
-        ),
+  }) async {
+    if (barcode != null) {
+      await db.customStatement(
+        'INSERT OR IGNORE INTO barcode_local_claims VALUES(?,?)',
+        [barcode, id],
       );
+    }
+    await db
+        .into(db.productVariants)
+        .insert(
+          ProductVariantsCompanion.insert(
+            id: id,
+            productId: productId,
+            name: Value(name),
+            nameKey: Value(name?.toLowerCase()),
+            barcode: Value(barcode),
+            barcodeSource: Value(barcode == null ? null : 'unknown'),
+            active: Value(active),
+            salePriceMinor: 12345,
+            sortOrder: order,
+          ),
+        );
+  }
 
   test(
     'cero/uno: igualdad exacta, NFKC y ceros conservados; consulta sin eventos',

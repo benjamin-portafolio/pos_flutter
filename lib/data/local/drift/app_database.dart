@@ -1,3 +1,4 @@
+import 'barcode_schema.dart';
 import 'supplier_order_schema.dart';
 import 'tables/supplier_orders.dart';
 import 'tables/supplier_order_items.dart';
@@ -170,12 +171,15 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+      for (final sql in [...barcodeTables, ...barcodeTriggers]) {
+        await customStatement(sql);
+      }
       for (final sql in supplierOrderTriggers) {
         await customStatement(sql);
       }

@@ -71,6 +71,10 @@ void main() {
       await db
           .into(db.products)
           .insert(ProductsCompanion.insert(id: entry.key, name: entry.key));
+      await db.customStatement('INSERT INTO barcode_local_claims VALUES(?,?)', [
+        entry.value,
+        entry.key,
+      ]);
       await db
           .into(db.productVariants)
           .insert(
@@ -81,6 +85,7 @@ void main() {
               id: entry.key,
               productId: entry.key,
               barcode: Value(entry.value),
+              barcodeSource: const Value('unknown'),
               salePriceMinor: 100,
               sortOrder: 0,
             ),

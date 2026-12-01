@@ -15,6 +15,7 @@ extension ArticuloFormCommand on ArticuloFormResult {
             precioVenta: variant.precioVenta,
             costoEstandar: variant.costoEstandar,
             codigoBarras: variant.codigoBarras,
+            barcodeSource: variant.barcodeSource,
             proveedores: variant.proveedores,
             inventoryUnitId: variant.inventoryUnitId,
             initialStockQuantity: variant.existenciaInicial,

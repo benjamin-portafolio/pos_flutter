@@ -1,3 +1,4 @@
+import '../../../support/legacy_barcode_fixture.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -307,6 +308,10 @@ void main() {
       (tester) async {
         await tester.runAsync(() async {
           fixture.config.update(AppConfig.initial.copyWith(mode: mode));
+          await fixture.db.customStatement(
+            'INSERT INTO barcode_local_claims VALUES(?,?)',
+            ['003', 'M'],
+          );
           await (fixture.db.update(fixture.db.productVariants)
                 ..where((v) => v.id.equals('M')))
               .write(const ProductVariantsCompanion(barcode: Value('003')));
@@ -948,6 +953,7 @@ void main() {
                   id: 'bad-ref',
                   productId: ' ',
                   barcode: const Value('005'),
+                  barcodeSource: const Value('unknown'),
                   salePriceMinor: 100,
                   sortOrder: 0,
                 ),
@@ -1364,43 +1370,48 @@ class _Fixture {
   );
 
   Future<void> seed() async {
-    for (final data in [
-      ('A', 'Galletas', null, '001', 100),
-      ('B', 'Leche', 'Entera', '002', 250),
-      ('C', 'Pan', 'Chico', '003', 300),
-      ('D', 'Bolillo', 'Grande', '003', 400),
-      ('M', 'Café a granel', 'Medio', '004', 20000),
-    ]) {
-      await db
-          .into(db.products)
-          .insert(
-            ProductsCompanion.insert(
-              id: 'product-${data.$1}',
-              name: data.$2,
-              saleMode: Value(data.$1 == 'M' ? 'measured' : 'unit'),
-              saleUnitId: Value(
-                data.$1 == 'M' ? InventoryUnitIds.kilogram : null,
+    return seedLegacyBarcodeFixture(db, () async {
+      for (final data in [
+        ('A', 'Galletas', null, '001', 100),
+        ('B', 'Leche', 'Entera', '002', 250),
+        ('C', 'Pan', 'Chico', '003', 300),
+        ('D', 'Bolillo', 'Grande', '003', 400),
+        ('M', 'Café a granel', 'Medio', '004', 20000),
+      ]) {
+        await db
+            .into(db.products)
+            .insert(
+              ProductsCompanion.insert(
+                id: 'product-${data.$1}',
+                name: data.$2,
+                saleMode: Value(data.$1 == 'M' ? 'measured' : 'unit'),
+                saleUnitId: Value(
+                  data.$1 == 'M' ? InventoryUnitIds.kilogram : null,
+                ),
+                priceReferenceQuantityAtomic: Value(
+                  data.$1 == 'M' ? 1000 : null,
+                ),
               ),
-              priceReferenceQuantityAtomic: Value(data.$1 == 'M' ? 1000 : null),
-            ),
-          );
-      await db
-          .into(db.productVariants)
-          .insert(
-            ProductVariantsCompanion.insert(
-              createdEventId: const Value(
-                '00000000-0000-4000-8000-000000000006',
+            );
+        await db
+            .into(db.productVariants)
+            .insert(
+              ProductVariantsCompanion.insert(
+                createdEventId: const Value(
+                  '00000000-0000-4000-8000-000000000006',
+                ),
+                id: data.$1,
+                productId: 'product-${data.$1}',
+                name: Value(data.$3),
+                nameKey: Value(data.$3?.toLowerCase()),
+                barcode: Value(data.$4),
+                barcodeSource: const Value('unknown'),
+                salePriceMinor: data.$5,
+                sortOrder: 0,
               ),
-              id: data.$1,
-              productId: 'product-${data.$1}',
-              name: Value(data.$3),
-              nameKey: Value(data.$3?.toLowerCase()),
-              barcode: Value(data.$4),
-              salePriceMinor: data.$5,
-              sortOrder: 0,
-            ),
-          );
-    }
+            );
+      }
+    });
   }
 }
 

@@ -1,3 +1,10 @@
+import '../../application/sync/models/sync_availability_snapshot.dart';
+import '../../application/barcodes/barcode_generation_service.dart';
+import '../../application/barcodes/barcode_provenance_store.dart';
+import '../../data/local/barcodes/drift_barcode_provenance_store.dart';
+import '../../data/local/barcodes/drift_barcode_allocation_store.dart';
+import '../../data/local/barcodes/barcode_consumption_fence.dart';
+import '../../data/local/barcodes/http_barcode_reservation_gateway.dart';
 import '../../application/sync/sync_activity.dart';
 import '../../application/sync/sync_status_controller.dart';
 import '../../data/local/drift/drift_sync_status_store.dart';
@@ -862,8 +869,36 @@ void registerApplicationDependencies(
       store: getIt<SyncCapabilityStore>(),
     ),
   );
+  getIt.registerLazySingleton<BarcodeProvenanceStore>(
+    () => DriftBarcodeProvenanceStore(getIt<AppDatabase>()),
+  );
+  getIt.registerLazySingleton<BarcodeGenerationService>(
+    () => BarcodeGenerationService(
+      config: getIt<AppConfigController>(),
+      connectivity: getIt<DeviceWifiConnectivity>(),
+      knownOffline: () =>
+          getIt<SyncStatusController>().availability.status ==
+          SyncAvailabilityStatus.unavailable,
+      store: DriftBarcodeAllocationStore(
+        db: getIt<AppDatabase>(),
+        installationId: getIt<LocalCommandContext>().deviceId,
+        fence: BarcodeConsumptionFence.forApp(),
+      ),
+      remote: HttpBarcodeReservationGateway(
+        endpoint: getIt<SyncEndpointConfig>(),
+        installationId: getIt<LocalCommandContext>().deviceId,
+        client: GuardedSyncClient(
+          getIt<SyncNetworkGate>(),
+          http.Client(),
+          installation: getIt<SyncInstallation>(),
+        ),
+      ),
+    ),
+    dispose: (service) => service.dispose(),
+  );
   getIt.registerLazySingleton<ProductoCommandService>(
     () => ProductoCommandService(
+      barcodeProvenance: getIt<BarcodeProvenanceStore>(),
       requireReplenishment: () =>
           getIt<SupplierReplenishmentAvailability>().requireCompatible(),
       requireOfferPricing: () =>

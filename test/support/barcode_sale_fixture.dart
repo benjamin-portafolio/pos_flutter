@@ -1,3 +1,4 @@
+import 'legacy_barcode_fixture.dart';
 import 'package:pos_flutter/application/sync/handlers/tarifa_venta_borrador_cambiada_event_handler.dart';
 import 'package:pos_flutter/application/sync/payloads/tarifa_venta_borrador_cambiada_payload.dart';
 import 'package:pos_flutter/presentation/pages/articulos/sale_quantity_form_result.dart';
@@ -83,40 +84,43 @@ class BarcodeSaleFixture {
   );
 
   Future<void> seed() async {
-    for (final data in [
-      ('A', '001'),
-      ('B', '002'),
-      ('C', '003'),
-      ('D', '003'),
-      ('M', '004'),
-    ]) {
-      final measured = data.$1 == 'M';
-      await db
-          .into(db.products)
-          .insert(
-            ProductsCompanion.insert(
-              id: 'product-${data.$1}',
-              name: data.$1,
-              saleMode: Value(measured ? 'measured' : 'unit'),
-              saleUnitId: Value(measured ? InventoryUnitIds.kilogram : null),
-              priceReferenceQuantityAtomic: Value(measured ? 1000 : null),
-            ),
-          );
-      await db
-          .into(db.productVariants)
-          .insert(
-            ProductVariantsCompanion.insert(
-              createdEventId: const Value(
-                '00000000-0000-4000-8000-000000000006',
+    return seedLegacyBarcodeFixture(db, () async {
+      for (final data in [
+        ('A', '001'),
+        ('B', '002'),
+        ('C', '003'),
+        ('D', '003'),
+        ('M', '004'),
+      ]) {
+        final measured = data.$1 == 'M';
+        await db
+            .into(db.products)
+            .insert(
+              ProductsCompanion.insert(
+                id: 'product-${data.$1}',
+                name: data.$1,
+                saleMode: Value(measured ? 'measured' : 'unit'),
+                saleUnitId: Value(measured ? InventoryUnitIds.kilogram : null),
+                priceReferenceQuantityAtomic: Value(measured ? 1000 : null),
               ),
-              id: data.$1,
-              productId: 'product-${data.$1}',
-              barcode: Value(data.$2),
-              salePriceMinor: measured ? 20000 : 100,
-              sortOrder: 0,
-            ),
-          );
-    }
+            );
+        await db
+            .into(db.productVariants)
+            .insert(
+              ProductVariantsCompanion.insert(
+                createdEventId: const Value(
+                  '00000000-0000-4000-8000-000000000006',
+                ),
+                id: data.$1,
+                productId: 'product-${data.$1}',
+                barcode: Value(data.$2),
+                barcodeSource: const Value('unknown'),
+                salePriceMinor: measured ? 20000 : 100,
+                sortOrder: 0,
+              ),
+            );
+      }
+    });
   }
 
   Future<SaleDraft?> get draft => drafts.watchCurrentDraft().first;

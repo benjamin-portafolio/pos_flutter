@@ -8,6 +8,7 @@ class CrearArticuloVarianteCommand {
     required this.precioVenta,
     required this.costoEstandar,
     this.codigoBarras,
+    this.barcodeSource,
     this.inventoryUnitId,
     this.initialStockQuantity,
     this.existingInventoryItemId,
@@ -26,6 +27,7 @@ class CrearArticuloVarianteCommand {
     required this.precioVenta,
     required this.costoEstandar,
     this.codigoBarras,
+    this.barcodeSource,
     this.inventoryUnitId,
     this.initialStockQuantity,
     this.existingInventoryItemId,
@@ -46,6 +48,7 @@ class CrearArticuloVarianteCommand {
 
   /// Código de barras capturado; vacío significa variante sin código.
   final String? codigoBarras;
+  final String? barcodeSource;
 
   /// Conservar por defecto; establecer cantidad en la unidad de inventario;
   /// establecer(null) retira explícitamente el mínimo. Requiere vínculo activo

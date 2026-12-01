@@ -59,10 +59,214 @@ void main() {
     expect(_input(tester).keyboardType, TextInputType.number);
   });
 
-  testWidgets('no se implementó GENERAR: no existe ese botón', (tester) async {
+  testWidgets('GENERAR está visible y requiere servicio de generación', (
+    tester,
+  ) async {
     await _pumpEditor(tester);
 
-    expect(find.text('GENERAR'), findsNothing);
+    expect(find.text('GENERAR'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const Key('generate_barcode_button')),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets(
+    'generar bloquea doble pulsación y guarda código/origen conservando el precio',
+    (tester) async {
+      final pending = Completer<String>();
+      var calls = 0;
+      VariantEditorResult? saved;
+      await _pumpEditor(
+        tester,
+        generate: () {
+          calls++;
+          return pending.future;
+        },
+        onSaved: (r) => saved = r,
+      );
+      await tester.enterText(
+        find.byKey(const Key('variant_sale_price_field')),
+        '10',
+      );
+      await tester.tap(find.byKey(const Key('generate_barcode_button')));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const Key('generate_barcode_button')),
+        warnIfMissed: false,
+      );
+      expect(calls, 1);
+      pending.complete('29000000000000000000000000000001');
+      await tester.pumpAndSettle();
+      expect(find.text('Origen: Generado por el POS'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('generate_barcode_button')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key('save_variant_button')));
+      await tester.pumpAndSettle();
+      expect(saved?.value?.barcodeSource, 'generated');
+      expect(saved?.value?.codigoBarras, '29000000000000000000000000000001');
+      expect(saved?.value?.precioVenta, '10');
+    },
+  );
+  testWidgets('fallo al generar conserva otros campos y permite reintentar', (
+    tester,
+  ) async {
+    var calls = 0;
+    await _pumpEditor(
+      tester,
+      generate: () async {
+        calls++;
+        if (calls == 1) throw StateError('Sin códigos offline');
+        return '123';
+      },
+    );
+    await tester.enterText(
+      find.byKey(const Key('variant_sale_price_field')),
+      '10',
+    );
+    await tester.tap(find.byKey(const Key('generate_barcode_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin códigos offline'), findsOneWidget);
+    expect(_field(tester).controller!.text, isEmpty);
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const Key('variant_sale_price_field')),
+          )
+          .controller!
+          .text,
+      '10',
+    );
+    await tester.tap(find.byKey(const Key('generate_barcode_button')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+  });
+  testWidgets(
+    'reemplazar requiere confirmación explícita y cancelar no consume',
+    (tester) async {
+      var calls = 0;
+      await _pumpEditor(
+        tester,
+        initial: const ArticuloFormVarianteResult(
+          nombre: null,
+          precioVenta: '10',
+          costoEstandar: null,
+          codigoBarras: '001',
+        ),
+        generate: () async {
+          calls++;
+          return '123';
+        },
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('generate_barcode_button')),
+            )
+            .onPressed,
+        isNull,
+      );
+      final replace = find.text('REEMPLAZAR POR CÓDIGO GENERADO');
+      await tester.ensureVisible(replace);
+      await tester.tap(replace);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('CANCELAR'));
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(_field(tester).controller!.text, '001');
+      await tester.tap(replace);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('REEMPLAZAR'));
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(_field(tester).controller!.text, '123');
+    },
+  );
+  testWidgets(
+    'escanear el mismo generado conserva origen; edición manual lo cambia',
+    (tester) async {
+      VariantEditorResult? saved;
+      await _pumpEditor(
+        tester,
+        initial: const ArticuloFormVarianteResult(
+          nombre: null,
+          precioVenta: '10',
+          costoEstandar: null,
+          codigoBarras: '123',
+          barcodeSource: 'generated',
+        ),
+        onSaved: (r) => saved = r,
+      );
+      await tester.tap(find.byKey(const Key('scan_barcode_button')));
+      await tester.pumpAndSettle();
+      camera.captures.add(
+        const BarcodeCapture(barcodes: [Barcode(rawValue: '123')]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Origen: Generado por el POS'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('variant_barcode_field')),
+        '456',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Origen: Captura manual'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('save_variant_button')));
+      await tester.pumpAndSettle();
+      expect(saved?.value?.barcodeSource, 'manual');
+    },
+  );
+  testWidgets(
+    'cancelar descarta la asignación del formulario después de generar',
+    (tester) async {
+      VariantEditorResult? saved;
+      var consumed = 0;
+      await _pumpEditor(
+        tester,
+        generate: () async {
+          consumed++;
+          return '123';
+        },
+        onSaved: (r) => saved = r,
+      );
+      await tester.tap(find.byKey(const Key('generate_barcode_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('close_variant_editor_button')));
+      await tester.pumpAndSettle();
+      expect(saved, isNull);
+      expect(consumed, 1);
+    },
+  );
+
+  testWidgets('mover el cursor no cambia la procedencia del generado', (
+    tester,
+  ) async {
+    await _pumpEditor(
+      tester,
+      initial: const ArticuloFormVarianteResult(
+        nombre: null,
+        precioVenta: '10',
+        costoEstandar: null,
+        codigoBarras: '123',
+        barcodeSource: 'generated',
+      ),
+    );
+    await tester.tap(find.byKey(const Key('variant_barcode_field')));
+    await tester.pumpAndSettle();
+    _field(tester).controller!.selection = const TextSelection.collapsed(
+      offset: 1,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Origen: Generado por el POS'), findsOneWidget);
   });
 
   testWidgets('ESCANEAR navega a la pantalla de escaneo', (tester) async {
@@ -461,6 +665,7 @@ Future<void> _pumpEditor(
   WidgetTester tester, {
   ArticuloFormVarianteResult? initial,
   bool preview = false,
+  Future<String> Function()? generate,
   ValueChanged<VariantEditorResult?>? onSaved,
 }) async {
   await tester.pumpWidget(
@@ -482,6 +687,7 @@ Future<void> _pumpEditor(
                     MaterialPageRoute(
                       builder: (_) => VariantEditorScreen(
                         initialValue: initial,
+                        onGenerateBarcode: generate,
                         preview: preview,
                         canDelete: false,
                         existingNameKeys: const {},

@@ -1,3 +1,4 @@
+import '../drift/barcode_schema.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
@@ -204,6 +205,9 @@ class SqliteBaselineBootstrapInstaller implements BaselineBootstrapInstaller {
           'sale_delivery_incidents',
           'inventory_item_discards',
         ]) {
+          if (entity == 'product_variants') {
+            await db.customStatement(barcodeHistoryClaims);
+          }
           var after = '';
           while (true) {
             final page = await db
@@ -222,6 +226,18 @@ class SqliteBaselineBootstrapInstaller implements BaselineBootstrapInstaller {
                 final local = Map<String, Object?>.of(mapped.values);
                 if (entity == 'product_variants') {
                   local['current_supplier_id'] = null;
+                  if (local['barcode'] != null) {
+                    await db.customStatement(
+                      'INSERT OR IGNORE INTO barcode_local_claims VALUES(?,?)',
+                      [local['barcode'], local['id']],
+                    );
+                  }
+                  if (local['barcode_source'] == 'generated') {
+                    await db.customStatement(
+                      'INSERT INTO barcode_local_issues(barcode,installation_id,first_variant_id) VALUES(?,?,?)',
+                      [local['barcode'], 'synced', local['id']],
+                    );
+                  }
                 }
                 if (entity == 'units') {
                   final actual = await db

@@ -12,11 +12,13 @@ class VarianteListado {
     required this.orden,
     this.inventario,
     this.codigoBarras,
+    this.barcodeSource,
   });
   final String varianteId;
 
   /// Código textual para búsqueda; conserva ceros iniciales.
   final String? codigoBarras;
+  final String? barcodeSource;
   final String? nombre;
   final int precioVentaMenor;
   final int? costoEstandarMenor;

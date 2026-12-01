@@ -98,6 +98,7 @@ class _ArticleFormScreenState extends State<ArticleFormScreen> {
             precioVenta: '',
             costoEstandar: null,
             codigoBarras: code,
+            barcodeSource: 'scanned',
           ),
         ];
       }
@@ -876,6 +877,7 @@ class _ArticleFormScreenState extends State<ArticleFormScreen> {
           a.precioVenta != b.precioVenta ||
           a.costoEstandar != b.costoEstandar ||
           a.codigoBarras != b.codigoBarras ||
+          a.barcodeSource != b.barcodeSource ||
           a.offerPrice.establecer != b.offerPrice.establecer ||
           (a.offerPrice.establecer &&
               a.offerPrice.valor != b.offerPrice.valor) ||

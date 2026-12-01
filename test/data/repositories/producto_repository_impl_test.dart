@@ -25,7 +25,12 @@ void main() {
   test(
     'filtra por proveedores sin duplicar ni recortar variantes y reacciona a vínculos',
     () async {
-      await _insertCategory(db, id: 'category', name: 'Bebidas', colorKey: 'blue');
+      await _insertCategory(
+        db,
+        id: 'category',
+        name: 'Bebidas',
+        colorKey: 'blue',
+      );
       for (final id in ['a', 'b']) {
         await db
             .into(db.suppliers)
@@ -194,32 +199,35 @@ void main() {
     },
   );
 
-  test('el detalle trae el código de barras como texto y null si no hay', () async {
-    await _insertProduct(db, id: 'selected', name: 'Café');
-    await _insertVariant(
-      db,
-      id: 'large',
-      productId: 'selected',
-      price: 6075,
-      sortOrder: 0,
-      // Cero inicial: llega desde SQLite, no se reconstruye como número.
-      barcode: '012345678905',
-    );
-    await _insertVariant(
-      db,
-      id: 'small',
-      productId: 'selected',
-      price: 4550,
-      sortOrder: 1,
-    );
+  test(
+    'el detalle trae el código de barras como texto y null si no hay',
+    () async {
+      await _insertProduct(db, id: 'selected', name: 'Café');
+      await _insertVariant(
+        db,
+        id: 'large',
+        productId: 'selected',
+        price: 6075,
+        sortOrder: 0,
+        // Cero inicial: llega desde SQLite, no se reconstruye como número.
+        barcode: '012345678905',
+      );
+      await _insertVariant(
+        db,
+        id: 'small',
+        productId: 'selected',
+        price: 4550,
+        sortOrder: 1,
+      );
 
-    final detail = await repository.obtenerDetalle('selected');
+      final detail = await repository.obtenerDetalle('selected');
 
-    expect(
-      detail!.variantes.map((v) => v.codigoBarras),
-      ['012345678905', null],
-    );
-  });
+      expect(detail!.variantes.map((v) => v.codigoBarras), [
+        '012345678905',
+        null,
+      ]);
+    },
+  );
 
   test(
     'agrupa un solo join, filtra activos y ordena productos y variantes',
@@ -753,6 +761,7 @@ Future<void> _insertVariant(
           name: Value(name),
           nameKey: Value(nameKey),
           barcode: Value(barcode),
+          barcodeSource: Value(barcode == null ? null : 'unknown'),
           salePriceMinor: price,
           standardCostMinor: Value(standardCost),
           sortOrder: sortOrder,

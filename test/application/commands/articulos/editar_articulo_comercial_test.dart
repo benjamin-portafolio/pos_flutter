@@ -1,3 +1,4 @@
+import '../../../support/legacy_barcode_fixture.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/commands/articulos/crear_articulo_command.dart';
@@ -129,97 +130,109 @@ void main() {
         },
       );
 
-      test('M08/M09 costo sin proveedor y venta sola conservan parejas', () async {
-        final f = await _complejo(h);
-        final t = f.target;
-        final v = t.state.variantes;
-        final result = await h.commands.editarArticuloComercial(
-          _command(t, [
-            _cambio(t, v[0], venta: 2800),
-            _cambio(t, v[1], costo: 700),
-          ]),
-        );
-        expect(result.emitido, isTrue);
-        final after = ProductoActualizadoPayload.fromJson(
-          h.appends.last.event.payload,
-        ).after;
-        // Venta sola: nada de costo ni de relaciones cambia.
-        expect(after.variantes[0].precioVentaMenor, 2800);
-        expect(after.variantes[0].costoEstandarMenor, v[0].costoEstandarMenor);
-        expect(
-          ProductoProveedorPrecio.sameList(
-            after.variantes[0].proveedores,
-            v[0].proveedores,
-          ),
-          isTrue,
-        );
-        // Costo sin proveedor: cambia el estándar y se conservan precios/fechas.
-        expect(after.variantes[1].costoEstandarMenor, 700);
-        expect(
-          ProductoProveedorPrecio.sameList(
-            after.variantes[1].proveedores,
-            v[1].proveedores,
-          ),
-          isTrue,
-        );
-      });
-
-      test('M13 estándar igual con pareja distinta o nueva no es no-op', () async {
-        final f = await _complejo(h);
-        final t = f.target;
-        final v = t.state.variantes;
-        // Estándar idéntico, pero el precio de la pareja cambia.
-        final result = await h.commands.editarArticuloComercial(
-          _command(t, [
-            _cambio(
-              t,
-              v[0],
-              costo: v[0].costoEstandarMenor,
-              pareja: ProveedorVariante(
-                proveedorId: f.proveedorA,
-                precioInformadoMenor: 4242,
-                fechaInformadaMs: 1800000000000,
-              ),
+      test(
+        'M08/M09 costo sin proveedor y venta sola conservan parejas',
+        () async {
+          final f = await _complejo(h);
+          final t = f.target;
+          final v = t.state.variantes;
+          final result = await h.commands.editarArticuloComercial(
+            _command(t, [
+              _cambio(t, v[0], venta: 2800),
+              _cambio(t, v[1], costo: 700),
+            ]),
+          );
+          expect(result.emitido, isTrue);
+          final after = ProductoActualizadoPayload.fromJson(
+            h.appends.last.event.payload,
+          ).after;
+          // Venta sola: nada de costo ni de relaciones cambia.
+          expect(after.variantes[0].precioVentaMenor, 2800);
+          expect(
+            after.variantes[0].costoEstandarMenor,
+            v[0].costoEstandarMenor,
+          );
+          expect(
+            ProductoProveedorPrecio.sameList(
+              after.variantes[0].proveedores,
+              v[0].proveedores,
             ),
-          ]),
-        );
-        expect(result.emitido, isTrue);
-        final after = ProductoActualizadoPayload.fromJson(
-          h.appends.last.event.payload,
-        ).after;
-        expect(after.variantes[0].costoEstandarMenor, v[0].costoEstandarMenor);
-        final parejas = {
-          for (final s in after.variantes[0].proveedores!) s.supplierId: s,
-        };
-        expect(parejas[f.proveedorA]!.quotedPriceMinor, 4242);
-        expect(parejas[f.proveedorB]!.quotedPriceMinor, 0);
-
-        // Pareja inexistente en la variante: se incorpora sin tocar el estándar.
-        final t2 = await _leer(h, t.id);
-        final result2 = await h.commands.editarArticuloComercial(
-          _command(t2, [
-            _cambio(
-              t2,
-              t2.state.variantes[1],
-              pareja: ProveedorVariante(
-                proveedorId: f.proveedorA,
-                precioInformadoMenor: 1200,
-                fechaInformadaMs: 1800000001000,
-              ),
+            isTrue,
+          );
+          // Costo sin proveedor: cambia el estándar y se conservan precios/fechas.
+          expect(after.variantes[1].costoEstandarMenor, 700);
+          expect(
+            ProductoProveedorPrecio.sameList(
+              after.variantes[1].proveedores,
+              v[1].proveedores,
             ),
-          ]),
-        );
-        expect(result2.emitido, isTrue);
-        final after2 = ProductoActualizadoPayload.fromJson(
-          h.appends.last.event.payload,
-        ).after;
-        final receta = {
-          for (final s in after2.variantes[1].proveedores!) s.supplierId: s,
-        };
-        expect(receta[f.proveedorB]!.quotedPriceMinor, 1500);
-        expect(receta[f.proveedorA]!.quotedPriceMinor, 1200);
-        expect(after2.variantes[1].costoEstandarMenor, isNull);
-      });
+            isTrue,
+          );
+        },
+      );
+
+      test(
+        'M13 estándar igual con pareja distinta o nueva no es no-op',
+        () async {
+          final f = await _complejo(h);
+          final t = f.target;
+          final v = t.state.variantes;
+          // Estándar idéntico, pero el precio de la pareja cambia.
+          final result = await h.commands.editarArticuloComercial(
+            _command(t, [
+              _cambio(
+                t,
+                v[0],
+                costo: v[0].costoEstandarMenor,
+                pareja: ProveedorVariante(
+                  proveedorId: f.proveedorA,
+                  precioInformadoMenor: 4242,
+                  fechaInformadaMs: 1800000000000,
+                ),
+              ),
+            ]),
+          );
+          expect(result.emitido, isTrue);
+          final after = ProductoActualizadoPayload.fromJson(
+            h.appends.last.event.payload,
+          ).after;
+          expect(
+            after.variantes[0].costoEstandarMenor,
+            v[0].costoEstandarMenor,
+          );
+          final parejas = {
+            for (final s in after.variantes[0].proveedores!) s.supplierId: s,
+          };
+          expect(parejas[f.proveedorA]!.quotedPriceMinor, 4242);
+          expect(parejas[f.proveedorB]!.quotedPriceMinor, 0);
+
+          // Pareja inexistente en la variante: se incorpora sin tocar el estándar.
+          final t2 = await _leer(h, t.id);
+          final result2 = await h.commands.editarArticuloComercial(
+            _command(t2, [
+              _cambio(
+                t2,
+                t2.state.variantes[1],
+                pareja: ProveedorVariante(
+                  proveedorId: f.proveedorA,
+                  precioInformadoMenor: 1200,
+                  fechaInformadaMs: 1800000001000,
+                ),
+              ),
+            ]),
+          );
+          expect(result2.emitido, isTrue);
+          final after2 = ProductoActualizadoPayload.fromJson(
+            h.appends.last.event.payload,
+          ).after;
+          final receta = {
+            for (final s in after2.variantes[1].proveedores!) s.supplierId: s,
+          };
+          expect(receta[f.proveedorB]!.quotedPriceMinor, 1500);
+          expect(receta[f.proveedorA]!.quotedPriceMinor, 1200);
+          expect(after2.variantes[1].costoEstandarMenor, isNull);
+        },
+      );
 
       test('M14 precio idéntico conserva fecha; nuevo usa fecha UTC', () async {
         final f = await _complejo(h);
@@ -367,7 +380,9 @@ void main() {
         // Poblado: editar venta no toca parejas.
         final f = await _complejo(h);
         await h.commands.editarArticuloComercial(
-          _command(f.target, [_cambio(f.target, f.target.state.variantes[0], venta: 2100)]),
+          _command(f.target, [
+            _cambio(f.target, f.target.state.variantes[0], venta: 2100),
+          ]),
         );
         final poblado = ProductoActualizadoPayload.fromJson(
           h.appends.last.event.payload,
@@ -397,9 +412,7 @@ void main() {
             eventType: ProductoCreadoPayload.eventType,
             payload: legacyPayload.toJson(),
           ),
-          refs: [
-            LocalEventRef.affects(refType: 'product', refId: legacyId),
-          ],
+          refs: [LocalEventRef.affects(refType: 'product', refId: legacyId)],
         );
         final legacy = await _leer(h, legacyId);
         expect(legacy.state.variantes.first.proveedores, isNull);
@@ -517,28 +530,24 @@ void main() {
           final base = await _leer(h, t.id);
           var productId = base.id;
           var variantId = base.state.variantes.first.id;
-          var cambios = [_cambio(base, base.state.variantes.first, venta: 2222)];
+          var cambios = [
+            _cambio(base, base.state.variantes.first, venta: 2222),
+          ];
           var baseRevision = base.baseRevision;
           switch (caso) {
             case 'producto ausente':
               productId = 'ausente';
             case 'producto inactivo':
-              await (h.db.update(
-                h.db.products,
-              )..where((p) => p.id.equals(base.id))).write(
-                const ProductsCompanion(active: Value(false)),
-              );
+              await (h.db.update(h.db.products)
+                    ..where((p) => p.id.equals(base.id)))
+                  .write(const ProductsCompanion(active: Value(false)));
             case 'variante ausente':
               variantId = 'ausente';
-              cambios = [
-                _cambioManual(base, variantId, venta: 2222),
-              ];
+              cambios = [_cambioManual(base, variantId, venta: 2222)];
             case 'variante inactiva':
-              await (h.db.update(
-                h.db.productVariants,
-              )..where((x) => x.id.equals(variantId))).write(
-                const ProductVariantsCompanion(active: Value(false)),
-              );
+              await (h.db.update(h.db.productVariants)
+                    ..where((x) => x.id.equals(variantId)))
+                  .write(const ProductVariantsCompanion(active: Value(false)));
             case 'variante ajena':
               variantId = otro.state.variantes.first.id;
               cambios = [_cambioManual(base, variantId, venta: 2222)];
@@ -617,102 +626,113 @@ void main() {
         expect(actual.lastEventId, vigente.lastEventId);
       });
 
-      test('refs declaradas por modo y persistidas solo en server_sync', () async {
-        final f = await _complejo(h);
-        final t = f.target;
-        final v = t.state.variantes;
-        await h.commands.editarArticuloComercial(
-          _command(t, [
-            _cambio(t, v[0], venta: 2700),
-            _cambio(t, v[1], costo: 333),
-          ]),
-        );
-        final event = h.appends.last.event;
-        final declared = h.appends.last.refs.map(_refKey).toSet();
-        expect(declared, contains('product:${t.id}:affects'));
-        expect(
-          declared.where((r) => r.startsWith('product_variant:')),
-          hasLength(v.length),
-        );
-        expect(
-          declared.where((r) => r.startsWith('variant_suppliers:')),
-          hasLength(v.length),
-        );
-        expect(
-          declared.where((r) => r.startsWith('supplier:')),
-          hasLength(2),
-        );
-        expect(
-          declared.where((r) => r.startsWith('inventory_item:')),
-          hasLength(2),
-        );
-        final refs = (await h.db.select(h.db.eventRefs).get())
-            .where((r) => r.eventId == event.eventId)
-            .map((r) => '${r.refType}:${r.refId}:${r.relationship}')
-            .toSet();
-        expect(refs, mode == AppMode.standalone ? <String>{} : declared);
-        final persisted = (await h.tracking.history.eventById(event.eventId))!;
-        expect(
-          persisted.deliveryStatus,
-          mode == AppMode.standalone ? 'not_required' : 'pending',
-        );
-        expect(
-          ProductoActualizadoPayload.fromJson(event.payload)
-              .after
-              .dependenciasInventario
-              .every(
-                (d) => (d.dependsOnEventId != null) == (mode == AppMode.serverSync),
-              ),
-          isTrue,
-        );
-        expect(
-          ProductoActualizadoPayload.fromJson(event.payload)
-              .after
-              .dependenciasProveedores
-              .every(
-                (d) => (d.dependsOnEventId != null) == (mode == AppMode.serverSync),
-              ),
-          isTrue,
-        );
-      });
-
-      if (mode == AppMode.serverSync) {
-        test('M42 conserva base pendiente y la promueve al aceptarse', () async {
+      test(
+        'refs declaradas por modo y persistidas solo en server_sync',
+        () async {
           final f = await _complejo(h);
           final t = f.target;
-          await (h.db.update(
-            h.db.events,
-          )..where((e) => e.eventId.equals(t.base))).write(
-            const EventsCompanion(
-              deliveryStatus: Value('delivered'),
-              serverSequence: Value(7),
-            ),
-          );
-          await (h.db.update(h.db.products)..where((p) => p.id.equals(t.id)))
-              .write(const ProductsCompanion(lastServerSequence: Value(7)));
+          final v = t.state.variantes;
           await h.commands.editarArticuloComercial(
-            _command(t, [_cambio(t, t.state.variantes[0], venta: 2550)]),
+            _command(t, [
+              _cambio(t, v[0], venta: 2700),
+              _cambio(t, v[1], costo: 333),
+            ]),
           );
-          expect(h.appends.last.event.baseServerSequence, 7);
-          final pendiente = h.appends.last.event.eventId;
-          final t2 = await _leer(h, t.id);
-          await h.commands.editarArticuloComercial(
-            _command(t2, [_cambio(t2, t2.state.variantes[0], venta: 2560)]),
-          );
-          final segundo = h.appends.last.event;
-          expect(segundo.baseServerSequence, isNull);
-          expect(segundo.baseVersion, 2);
+          final event = h.appends.last.event;
+          final declared = h.appends.last.refs.map(_refKey).toSet();
+          expect(declared, contains('product:${t.id}:affects'));
           expect(
-            ProductoActualizadoPayload.fromJson(segundo.payload)
-                .dependencyEventIds,
-            contains(pendiente),
+            declared.where((r) => r.startsWith('product_variant:')),
+            hasLength(v.length),
           );
-        });
+          expect(
+            declared.where((r) => r.startsWith('variant_suppliers:')),
+            hasLength(v.length),
+          );
+          expect(
+            declared.where((r) => r.startsWith('supplier:')),
+            hasLength(2),
+          );
+          expect(
+            declared.where((r) => r.startsWith('inventory_item:')),
+            hasLength(2),
+          );
+          final refs = (await h.db.select(h.db.eventRefs).get())
+              .where((r) => r.eventId == event.eventId)
+              .map((r) => '${r.refType}:${r.refId}:${r.relationship}')
+              .toSet();
+          expect(refs, mode == AppMode.standalone ? <String>{} : declared);
+          final persisted = (await h.tracking.history.eventById(
+            event.eventId,
+          ))!;
+          expect(
+            persisted.deliveryStatus,
+            mode == AppMode.standalone ? 'not_required' : 'pending',
+          );
+          expect(
+            ProductoActualizadoPayload.fromJson(
+              event.payload,
+            ).after.dependenciasInventario.every(
+              (d) =>
+                  (d.dependsOnEventId != null) == (mode == AppMode.serverSync),
+            ),
+            isTrue,
+          );
+          expect(
+            ProductoActualizadoPayload.fromJson(
+              event.payload,
+            ).after.dependenciasProveedores.every(
+              (d) =>
+                  (d.dependsOnEventId != null) == (mode == AppMode.serverSync),
+            ),
+            isTrue,
+          );
+        },
+      );
+
+      if (mode == AppMode.serverSync) {
+        test(
+          'M42 conserva base pendiente y la promueve al aceptarse',
+          () async {
+            final f = await _complejo(h);
+            final t = f.target;
+            await (h.db.update(
+              h.db.events,
+            )..where((e) => e.eventId.equals(t.base))).write(
+              const EventsCompanion(
+                deliveryStatus: Value('delivered'),
+                serverSequence: Value(7),
+              ),
+            );
+            await (h.db.update(h.db.products)..where((p) => p.id.equals(t.id)))
+                .write(const ProductsCompanion(lastServerSequence: Value(7)));
+            await h.commands.editarArticuloComercial(
+              _command(t, [_cambio(t, t.state.variantes[0], venta: 2550)]),
+            );
+            expect(h.appends.last.event.baseServerSequence, 7);
+            final pendiente = h.appends.last.event.eventId;
+            final t2 = await _leer(h, t.id);
+            await h.commands.editarArticuloComercial(
+              _command(t2, [_cambio(t2, t2.state.variantes[0], venta: 2560)]),
+            );
+            final segundo = h.appends.last.event;
+            expect(segundo.baseServerSequence, isNull);
+            expect(segundo.baseVersion, 2);
+            expect(
+              ProductoActualizadoPayload.fromJson(
+                segundo.payload,
+              ).dependencyEventIds,
+              contains(pendiente),
+            );
+          },
+        );
       } else {
         test('M41 standalone no inicia transporte ni persiste refs', () async {
           final f = await _complejo(h);
           await h.commands.editarArticuloComercial(
-            _command(f.target, [_cambio(f.target, f.target.state.variantes[0], venta: 2450)]),
+            _command(f.target, [
+              _cambio(f.target, f.target.state.variantes[0], venta: 2450),
+            ]),
           );
           expect(await h.db.select(h.db.eventRefs).get(), isEmpty);
           expect(await h.db.eventDao.obtenerEventosPendientes(), isEmpty);
@@ -823,13 +843,15 @@ Future<_Target> _leer(ProductSupplierHarness h, String id) async {
 }
 
 Future<_Target> _crear(ProductSupplierHarness h) async {
-  await h.commands.crearArticulo(
-    CrearArticuloCommand.conVariantes(
-      nombre: 'Otro',
-      variantes: [_variante('Ajena')],
-    ),
-  );
-  return _leer(h, h.appends.last.event.aggregateId);
+  return seedLegacyBarcodeFixture(h.db, () async {
+    await h.commands.crearArticulo(
+      CrearArticuloCommand.conVariantes(
+        nombre: 'Otro',
+        variantes: [_variante('Ajena')],
+      ),
+    );
+    return _leer(h, h.appends.last.event.aggregateId);
+  });
 }
 
 Future<_Fixture> _complejo(

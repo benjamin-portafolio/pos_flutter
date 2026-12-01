@@ -142,6 +142,7 @@ void main() {
                             {
                               'current_supplier_id',
                               'target_stock_atomic',
+                              'barcode_source',
                             }.contains(e.key)),
                   ),
                 ),
@@ -205,6 +206,7 @@ void main() {
                                 {
                                   'current_supplier_id',
                                   'target_stock_atomic',
+                                  'barcode_source',
                                 }.contains(e.key)),
                       ),
                     ),
@@ -313,6 +315,7 @@ void main() {
                               {
                                 'current_supplier_id',
                                 'target_stock_atomic',
+                                'barcode_source',
                               }.contains(e.key)),
                     ),
                   ),
@@ -326,7 +329,7 @@ void main() {
           raw.select('SELECT name FROM products').single['name'],
           'Confirmado en WAL',
         );
-        expect(raw.select('PRAGMA user_version').single.values.single, 12);
+        expect(raw.select('PRAGMA user_version').single.values.single, 13);
       } finally {
         raw.close();
       }
@@ -391,6 +394,7 @@ void main() {
                               {
                                 'current_supplier_id',
                                 'target_stock_atomic',
+                                'barcode_source',
                               }.contains(e.key)),
                     ),
                   ),

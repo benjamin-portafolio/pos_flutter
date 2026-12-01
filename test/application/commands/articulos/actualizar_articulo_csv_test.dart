@@ -1,3 +1,4 @@
+import '../../../support/legacy_barcode_fixture.dart';
 import 'package:pos_flutter/application/edicion_masiva/cambio_explicito.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -114,8 +115,13 @@ void main() {
               'sale_price_minor',
               'standard_cost_minor',
               'barcode',
+              'barcode_source',
             ]) {
-              restoredVariants[i][field] = previousVariants[i][field];
+              if (previousVariants[i].containsKey(field)) {
+                restoredVariants[i][field] = previousVariants[i][field];
+              } else {
+                restoredVariants[i].remove(field);
+              }
             }
           }
           expect(restored, previous);
@@ -557,7 +563,7 @@ void main() {
       });
 
       test(
-        'barcode compartido no impone unicidad ni modifica la omitida',
+        'barcode duplicado histórico conserva sus propietarios sin modificar la omitida',
         () async {
           final target = await _create(
             h,
@@ -851,19 +857,21 @@ Future<_Target> _create(
   ProductSupplierHarness h, {
   CrearArticuloCommand? command,
 }) async {
-  await h.commands.crearArticulo(
-    command ??
-        CrearArticuloCommand.conVariantes(
-          nombre: 'Simple',
-          variantes: [_variant('Unica')],
-        ),
-  );
-  final event = h.appends.last.event;
-  return (
-    id: event.aggregateId,
-    base: event.eventId,
-    state: await h.tracking.products.snapshot(event.aggregateId),
-  );
+  return seedLegacyBarcodeFixture(h.db, () async {
+    await h.commands.crearArticulo(
+      command ??
+          CrearArticuloCommand.conVariantes(
+            nombre: 'Simple',
+            variantes: [_variant('Unica')],
+          ),
+    );
+    final event = h.appends.last.event;
+    return (
+      id: event.aggregateId,
+      base: event.eventId,
+      state: await h.tracking.products.snapshot(event.aggregateId),
+    );
+  });
 }
 
 ActualizarArticuloVarianteCsvCommand _change(
@@ -914,120 +922,122 @@ Future<_Target> _complex(
   ProductSupplierHarness h, {
   required bool measured,
 }) async {
-  final a = await h.supplier('Proveedor A');
-  final b = await h.supplier('Proveedor B');
-  await h.db
-      .into(h.db.categories)
-      .insert(
-        CategoriesCompanion.insert(
-          id: 'category',
-          name: 'Preparados',
-          sortOrder: 0,
-          lastServerSequence: const Value(5),
-        ),
-      );
-  await h.tracking.inventoryCommands.crearRecurso(
-    const CrearRecursoInventarioCommand(
-      nombre: 'Ingrediente',
-      defaultUnitId: InventoryUnitIds.piece,
-      quantityDeltaAtomic: 50,
-    ),
-  );
-  final ingredient = (await h.db.select(h.db.inventoryItems).get()).single.id;
-  var target = await _create(
-    h,
-    command: CrearArticuloCommand.conVariantes(
-      nombre: 'Producto completo',
-      categoriaId: 'category',
-      saleConfiguration: measured
-          ? MeasuredSaleConfiguration(
-              saleUnitId: InventoryUnitIds.kilogram,
-              priceReferenceQuantityAtomic: 1000,
-            )
-          : const UnitSaleConfiguration(),
-      variantes: [
-        CrearArticuloVarianteCommand.conProveedores(
-          nombre: 'Directa',
-          precioVenta: '24.56',
-          costoEstandar: '3.14',
-          codigoBarras: '009',
-          inventoryUnitId: measured
-              ? InventoryUnitIds.kilogram
-              : InventoryUnitIds.piece,
-          initialStockQuantity: '4',
-          minimumStock: CambioExplicito.establecer(measured ? '1.5' : '5'),
-          proveedores: [
-            ProveedorVariante(
-              proveedorId: a,
-              precioInformadoMenor: 1299,
-              fechaInformadaMs: 1791331200000,
-            ),
-            ProveedorVariante(
-              proveedorId: b,
-              precioInformadoMenor: 0,
-              fechaInformadaMs: 1791244800000,
-            ),
-          ],
-        ),
-        CrearArticuloVarianteCommand.conProveedores(
-          nombre: 'Receta',
-          precioVenta: '19.25',
-          costoEstandar: null,
-          codigoBarras: '0088',
-          recipeComponents: [
-            CrearArticuloRecipeComponentCommand(
-              inventoryItemId: ingredient,
-              quantity: '2',
-            ),
-          ],
-          proveedores: [
-            ProveedorVariante(
-              proveedorId: b,
-              precioInformadoMenor: 1500,
-              fechaInformadaMs: 1791158400000,
-            ),
-          ],
-        ),
-        _variant('Omitida'),
-        _variant('Histórica'),
-      ],
-    ),
-  );
-  if (measured) {
-    // Historical/imported valid persisted configuration: the current creation
-    // command only allows the unit factor (1000), while CSV edits must retain
-    // an existing reference of 250 exactly. Seed projection + original payload
-    // coherently before any operation under test.
-    await (h.db.update(
-      h.db.products,
-    )..where((p) => p.id.equals(target.id))).write(
-      const ProductsCompanion(priceReferenceQuantityAtomic: Value(250)),
+  return seedLegacyBarcodeFixture(h.db, () async {
+    final a = await h.supplier('Proveedor A');
+    final b = await h.supplier('Proveedor B');
+    await h.db
+        .into(h.db.categories)
+        .insert(
+          CategoriesCompanion.insert(
+            id: 'category',
+            name: 'Preparados',
+            sortOrder: 0,
+            lastServerSequence: const Value(5),
+          ),
+        );
+    await h.tracking.inventoryCommands.crearRecurso(
+      const CrearRecursoInventarioCommand(
+        nombre: 'Ingrediente',
+        defaultUnitId: InventoryUnitIds.piece,
+        quantityDeltaAtomic: 50,
+      ),
     );
-    final event = (await h.tracking.history.eventById(target.base))!;
-    final json = event.payload;
-    final product = json['product'] as Map<String, Object?>;
-    final sale = product['sale_configuration'] as Map<String, Object?>;
-    sale['price_reference_quantity_atomic'] = 250;
-    await (h.db.update(h.db.events)
-          ..where((e) => e.eventId.equals(target.base)))
-        .write(EventsCompanion(payload: Value(jsonEncode(json))));
-  }
-  await (h.db.update(h.db.productVariants)
-        ..where((v) => v.id.equals(target.state.variantes.last.id)))
-      .write(const ProductVariantsCompanion(active: Value(false)));
-  await h.tracking.drafts.agregar(
-    AgregarProductoBorradorCommand(
-      variantId: target.state.variantes[2].id,
-      measuredQuantity: measured ? '0.5' : null,
-      expectedUnitId: measured ? InventoryUnitIds.kilogram : null,
-    ),
-  );
-  target = (
-    id: target.id,
-    base: target.base,
-    state: await h.tracking.products.snapshot(target.id),
-  );
-  return target;
+    final ingredient = (await h.db.select(h.db.inventoryItems).get()).single.id;
+    var target = await _create(
+      h,
+      command: CrearArticuloCommand.conVariantes(
+        nombre: 'Producto completo',
+        categoriaId: 'category',
+        saleConfiguration: measured
+            ? MeasuredSaleConfiguration(
+                saleUnitId: InventoryUnitIds.kilogram,
+                priceReferenceQuantityAtomic: 1000,
+              )
+            : const UnitSaleConfiguration(),
+        variantes: [
+          CrearArticuloVarianteCommand.conProveedores(
+            nombre: 'Directa',
+            precioVenta: '24.56',
+            costoEstandar: '3.14',
+            codigoBarras: '009',
+            inventoryUnitId: measured
+                ? InventoryUnitIds.kilogram
+                : InventoryUnitIds.piece,
+            initialStockQuantity: '4',
+            minimumStock: CambioExplicito.establecer(measured ? '1.5' : '5'),
+            proveedores: [
+              ProveedorVariante(
+                proveedorId: a,
+                precioInformadoMenor: 1299,
+                fechaInformadaMs: 1791331200000,
+              ),
+              ProveedorVariante(
+                proveedorId: b,
+                precioInformadoMenor: 0,
+                fechaInformadaMs: 1791244800000,
+              ),
+            ],
+          ),
+          CrearArticuloVarianteCommand.conProveedores(
+            nombre: 'Receta',
+            precioVenta: '19.25',
+            costoEstandar: null,
+            codigoBarras: '0088',
+            recipeComponents: [
+              CrearArticuloRecipeComponentCommand(
+                inventoryItemId: ingredient,
+                quantity: '2',
+              ),
+            ],
+            proveedores: [
+              ProveedorVariante(
+                proveedorId: b,
+                precioInformadoMenor: 1500,
+                fechaInformadaMs: 1791158400000,
+              ),
+            ],
+          ),
+          _variant('Omitida'),
+          _variant('Histórica'),
+        ],
+      ),
+    );
+    if (measured) {
+      // Historical/imported valid persisted configuration: the current creation
+      // command only allows the unit factor (1000), while CSV edits must retain
+      // an existing reference of 250 exactly. Seed projection + original payload
+      // coherently before any operation under test.
+      await (h.db.update(
+        h.db.products,
+      )..where((p) => p.id.equals(target.id))).write(
+        const ProductsCompanion(priceReferenceQuantityAtomic: Value(250)),
+      );
+      final event = (await h.tracking.history.eventById(target.base))!;
+      final json = event.payload;
+      final product = json['product'] as Map<String, Object?>;
+      final sale = product['sale_configuration'] as Map<String, Object?>;
+      sale['price_reference_quantity_atomic'] = 250;
+      await (h.db.update(h.db.events)
+            ..where((e) => e.eventId.equals(target.base)))
+          .write(EventsCompanion(payload: Value(jsonEncode(json))));
+    }
+    await (h.db.update(h.db.productVariants)
+          ..where((v) => v.id.equals(target.state.variantes.last.id)))
+        .write(const ProductVariantsCompanion(active: Value(false)));
+    await h.tracking.drafts.agregar(
+      AgregarProductoBorradorCommand(
+        variantId: target.state.variantes[2].id,
+        measuredQuantity: measured ? '0.5' : null,
+        expectedUnitId: measured ? InventoryUnitIds.kilogram : null,
+      ),
+    );
+    target = (
+      id: target.id,
+      base: target.base,
+      state: await h.tracking.products.snapshot(target.id),
+    );
+    return target;
+  });
 }
 
 class _ReopenAudit extends QueryInterceptor {

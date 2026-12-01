@@ -48,7 +48,12 @@ class RecoveryBootstrapRowMapper {
       ];
     }
     if (entity == 'product_variants') {
-      row = {'current_supplier_id': null, 'target_stock_atomic': null, ...row};
+      row = {
+        'current_supplier_id': null,
+        'target_stock_atomic': null,
+        'barcode_source': row['barcode'] == null ? null : 'unknown',
+        ...row,
+      };
     }
     if (entity == 'cash_sessions') {
       // Los datasets publicados antes de cajas compartidas son inmutables.

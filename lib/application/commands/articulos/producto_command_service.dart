@@ -1,3 +1,4 @@
+import '../../barcodes/barcode_provenance_store.dart';
 import '../../sync/payloads/supplier_replenishment_patch.dart';
 import '../../edicion_masiva/cambio_explicito.dart';
 import '../../../domain/articulos/proveedor_variante.dart';
@@ -50,6 +51,7 @@ import 'recurso_recuperacion_resultado.dart';
 
 class ProductoCommandService {
   ProductoCommandService({
+    BarcodeProvenanceStore? barcodeProvenance,
     Future<void> Function()? requireOfferPricing,
     Future<void> Function()? requireReplenishment,
     required LocalEventStore eventStore,
@@ -62,7 +64,8 @@ class ProductoCommandService {
     ProveedorProjectionStore? proveedorProjectionStore,
     VariantInventoryMemoryStore? variantInventoryMemoryStore,
     VariantInventoryTrackingStore? variantInventoryTrackingStore,
-  }) : _requireReplenishment = requireReplenishment,
+  }) : _barcodeProvenance = barcodeProvenance,
+       _requireReplenishment = requireReplenishment,
        _requireOfferPricingCallback = requireOfferPricing,
        _proveedorProjectionStore = proveedorProjectionStore,
        _productoProjectionStore = productoProjectionStore,
@@ -75,6 +78,7 @@ class ProductoCommandService {
        _variantInventoryMemoryStore = variantInventoryMemoryStore,
        _variantInventoryTrackingStore = variantInventoryTrackingStore;
 
+  final BarcodeProvenanceStore? _barcodeProvenance;
   final ProveedorProjectionStore? _proveedorProjectionStore;
   final ProductoProjectionStore? _productoProjectionStore;
 
@@ -199,6 +203,14 @@ class ProductoCommandService {
             id: v.id,
             nombre: v.nombre,
             codigoBarras: codigo,
+            barcodeSource:
+                await _barcodeProvenance?.resolve(
+                  codigo,
+                  'scanned',
+                  previousCode: selected.codigoBarras,
+                  previousSource: selected.barcodeSource,
+                ) ??
+                'scanned',
             precioVentaMenor: v.precioVentaMenor,
             offerPriceMinor: v.offerPriceMinor,
             knowsOfferPrice: v.knowsOfferPrice,
@@ -466,6 +478,17 @@ class ProductoCommandService {
       id: actual.id,
       nombre: cambio.nombre,
       codigoBarras: cambio.codigoBarras,
+      barcodeSource: CodigoBarras.fromInput(cambio.codigoBarras).value == null
+          ? null
+          : await _barcodeProvenance?.resolve(
+                  cambio.codigoBarras,
+                  'manual',
+                  previousCode: actual.codigoBarras,
+                  previousSource: actual.barcodeSource,
+                ) ??
+                (cambio.codigoBarras == actual.codigoBarras
+                    ? actual.barcodeSource
+                    : 'manual'),
       precioVentaMenor: cambio.precioVentaMinor,
       offerPriceMinor: cambio.offerPrice.establecer
           ? cambio.offerPrice.valor
@@ -619,6 +642,7 @@ class ProductoCommandService {
       id: actual.id,
       nombre: actual.nombre,
       codigoBarras: actual.codigoBarras,
+      barcodeSource: actual.barcodeSource,
       precioVentaMenor: cambio.venta.establecer
           ? cambio.venta.valor
           : actual.precioVentaMenor,
@@ -1098,6 +1122,15 @@ class ProductoCommandService {
             captured.costoEstandar,
           )?.unidadMenor,
           codigoBarras: CodigoBarras.fromInput(captured.codigoBarras).value,
+          knowsBarcodeSource: captured.barcodeSource != null,
+          barcodeSource:
+              CodigoBarras.fromInput(captured.codigoBarras).value == null
+              ? null
+              : await _barcodeProvenance?.resolve(
+                      CodigoBarras.fromInput(captured.codigoBarras).value,
+                      captured.barcodeSource,
+                    ) ??
+                    captured.barcodeSource,
           inventory: directInventory,
           offerPrice: captured.offerPrice.establecer
               ? CambioExplicito.establecer(
@@ -1349,6 +1382,21 @@ class ProductoCommandService {
           precioVentaMenor: normalizedVariants[index].precioVentaMenor,
           costoEstandarMenor: normalizedVariants[index].costoEstandarMenor,
           codigoBarras: normalizedVariants[index].codigoBarras,
+          barcodeSource: normalizedVariants[index].codigoBarras == null
+              ? null
+              : (!normalizedVariants[index].knowsBarcodeSource
+                        ? before?.variantes
+                              .where(
+                                (v) =>
+                                    v.id == variantIds[index] &&
+                                    v.codigoBarras ==
+                                        normalizedVariants[index].codigoBarras,
+                              )
+                              .firstOrNull
+                              ?.barcodeSource
+                        : null) ??
+                    normalizedVariants[index].barcodeSource ??
+                    'manual',
           replenishment: SupplierReplenishmentPatch.values(
             supplierId: normalizedVariants[index].currentSupplier.establecer
                 ? normalizedVariants[index].currentSupplier.valor
@@ -1925,6 +1973,8 @@ class _NormalizedVariant {
     required this.precioVentaMenor,
     required this.costoEstandarMenor,
     required this.codigoBarras,
+    required this.barcodeSource,
+    required this.knowsBarcodeSource,
     required this.inventory,
     required this.recipeComponents,
     required this.offerPrice,
@@ -1940,6 +1990,8 @@ class _NormalizedVariant {
   final int precioVentaMenor;
   final int? costoEstandarMenor;
   final String? codigoBarras;
+  final String? barcodeSource;
+  final bool knowsBarcodeSource;
   final _NormalizedInventory? inventory;
   final CambioExplicito<int?> offerPrice;
   final CambioExplicito<String?> currentSupplier;

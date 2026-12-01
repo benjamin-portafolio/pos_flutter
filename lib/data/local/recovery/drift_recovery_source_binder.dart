@@ -273,6 +273,12 @@ class DriftRecoverySourceBinder implements RecoverySourceBinder {
           await db.customStatement(
             'UPDATE main.product_variants SET current_supplier_id=NULL',
           );
+          await db.customStatement(
+            'INSERT OR IGNORE INTO main.barcode_local_claims SELECT * FROM recovery_baseline.barcode_local_claims',
+          );
+          await db.customStatement(
+            'INSERT OR IGNORE INTO main.barcode_local_issues(barcode,installation_id,first_variant_id) SELECT barcode,installation_id,first_variant_id FROM recovery_baseline.barcode_local_issues',
+          );
           for (final table in [
             ...recoveryRevisionTables,
             ...supplierOrderTableNames,
