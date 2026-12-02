@@ -117,62 +117,75 @@ class ThermalTicketRenderer {
       List<String> cells,
       List<double> fractions, {
       bool bold = false,
+      double size = 24,
     }) => _Block.text(
       cells,
       fractions.map((f) => content * f).toList(),
       margin,
       bold: bold,
+      size: size,
     );
-    yield _Block.space(12);
+    final narrow = profile.paper == PrinterPaper.mm58 || content < 480;
+    final itemSize = narrow ? 20.0 : 22.0;
+    yield _Block.space(8);
     yield text(ticket.title, bold: true, size: 28);
-    yield text(ticket.identifier);
-    yield text('${ticket.dateLabel}: ${ticket.date}');
-    yield text('Moneda: ${ticket.currency}');
+    yield text(ticket.identifier, size: 20);
+    yield row(
+      ['${ticket.dateLabel}: ${ticket.date}', ticket.currency],
+      [0.84, 0.16],
+      size: 20,
+    );
     for (final detail in ticket.details) {
-      yield text(detail);
+      yield text(detail, size: 20);
+    }
+    if (ticket.summary case final summary?) {
+      yield text(
+        '${summary[0]} · ${summary[1]} productos · ${summary[2]}',
+        size: 20,
+      );
+      // The amount normally appears again in totals; retain it if it differs.
+      if (!ticket.totals.any((total) => total.$2 == summary[3])) {
+        yield text('Monto: ${summary[3]}', size: 20);
+      }
     }
     yield _Block.rule(margin, content);
-    if (ticket.summary case final summary?) {
-      const labels = [
-        'Modo de pago',
-        'Productos diferentes',
-        'Cantidades',
-        'Monto',
-      ];
-      for (var i = 0; i < summary.length; i++) {
-        yield text('${labels[i]}: ${summary[i]}');
-      }
-      yield _Block.rule(margin, content);
-    }
-    final narrow = profile.paper == PrinterPaper.mm58 || content < 480;
-    const columns = [0.35, 0.24, 0.19, 0.22];
-    if (!narrow) {
-      yield row(['Nombre', 'Precio', 'Cant.', 'Importe'], columns, bold: true);
-    }
+    const narrowColumns = [0.27, 0.42, 0.31];
+    const wideColumns = [0.32, 0.20, 0.28, 0.20];
+    yield row(
+      narrow
+          ? ['Cant.', 'P. unit.', 'Importe']
+          : ['Producto', 'Cant.', 'P. unit.', 'Importe'],
+      narrow ? narrowColumns : wideColumns,
+      bold: true,
+      size: itemSize,
+    );
     for (final item in ticket.itemRows) {
       if (narrow) {
         yield text(item[0], bold: true);
-        yield text('Cantidad: ${item[2]}');
-        yield text(
-          item[1] == 'Precio no disponible' ? item[1] : 'Precio: ${item[1]}',
-        );
-        yield text(
-          item[3] == 'Importe no disponible' ? item[3] : 'Importe: ${item[3]}',
-        );
+        yield row([item[2], item[1], item[3]], narrowColumns, size: itemSize);
       } else {
-        yield row(item, columns);
+        yield row(
+          [item[0], item[2], item[1], item[3]],
+          wideColumns,
+          size: itemSize,
+        );
       }
-      yield _Block.rule(margin, content);
     }
+    yield _Block.rule(margin, content);
     for (final total in ticket.totals) {
       // Unavailable values and large amounts retain their entire text.
-      yield row([total.$1, total.$2], [0.56, 0.44], bold: true);
+      yield row(
+        [total.$1 == 'Total general' ? 'TOTAL' : total.$1, total.$2],
+        [0.56, 0.44],
+        bold: true,
+        size: total.$1 == 'Total general' ? 26 : 22,
+      );
     }
     if (ticket.footer case final footer?) {
       yield _Block.rule(margin, content);
       yield text(footer);
     }
-    yield _Block.space(12);
+    yield _Block.space(8);
   }
 }
 
@@ -182,9 +195,9 @@ class _Block {
   factory _Block.space(int height) => _Block(height, (_) {}, () {});
 
   factory _Block.rule(double margin, double width) => _Block(
-    12,
+    8,
     (canvas) => canvas.drawRect(
-      Rect.fromLTWH(margin, 5, width, 1),
+      Rect.fromLTWH(margin, 3, width, 1),
       Paint()..color = const Color(0xFF000000),
     ),
     () {},
@@ -220,11 +233,11 @@ class _Block {
       );
     }
     return _Block(
-      painters.map((p) => p.height.ceil()).reduce(math.max) + 8,
+      painters.map((p) => p.height.ceil()).reduce(math.max) + 4,
       (canvas) {
         var x = margin;
         for (var i = 0; i < painters.length; i++) {
-          painters[i].paint(canvas, Offset(x, 4));
+          painters[i].paint(canvas, Offset(x, 2));
           x += widths[i];
         }
       },

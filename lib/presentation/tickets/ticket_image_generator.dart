@@ -10,19 +10,19 @@ import '../../application/tickets/ticket_document.dart';
 class TicketImageGenerator {
   static const double width = 440;
   static const double _pixelRatio = 2;
-  static const double _margin = 20;
+  static const double _margin = 16;
   static const double _contentWidth = width - _margin * 2;
 
   Future<Uint8List> generate(TicketDocument ticket) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(_pixelRatio);
     canvas.drawPaint(Paint()..color = const Color(0xFFFFFFFF));
-    double y = 28;
+    double y = 16;
 
     void text(String value, {bool bold = false, double size = 15}) {
       final painter = _text(value, _contentWidth, bold: bold, size: size);
       painter.paint(canvas, Offset(_margin, y));
-      y += painter.height + 8;
+      y += painter.height + 4;
       painter.dispose();
     }
 
@@ -34,7 +34,7 @@ class TicketImageGenerator {
           ..color = Color(strong ? 0xFF414141 : 0xFFD2D2D2)
           ..strokeWidth = strong ? 2 : 1,
       );
-      y += 16;
+      y += 8;
     }
 
     void row(
@@ -42,20 +42,21 @@ class TicketImageGenerator {
       List<double> fractions, {
       bool header = false,
       bool bold = false,
+      double size = 15,
     }) {
       final painters = <TextPainter>[];
       for (var i = 0; i < cells.length; i++) {
         painters.add(
           _text(
             cells[i],
-            _contentWidth * fractions[i] - 12,
+            _contentWidth * fractions[i] - 8,
             bold: bold || header,
-            size: header ? 14 : 15,
+            size: header ? 14 : size,
             align: i == cells.length - 1 ? TextAlign.right : TextAlign.left,
           ),
         );
       }
-      final height = painters.map((p) => p.height).reduce(math.max) + 20;
+      final height = painters.map((p) => p.height).reduce(math.max) + 6;
       if (header) {
         canvas.drawRect(
           Rect.fromLTWH(_margin, y, _contentWidth, height),
@@ -64,7 +65,7 @@ class TicketImageGenerator {
       }
       double x = _margin;
       for (var i = 0; i < painters.length; i++) {
-        painters[i].paint(canvas, Offset(x + 6, y + 10));
+        painters[i].paint(canvas, Offset(x + 4, y + 3));
         x += _contentWidth * fractions[i];
         painters[i].dispose();
       }
@@ -73,40 +74,39 @@ class TicketImageGenerator {
 
     text(ticket.title, bold: true, size: 20);
     text(ticket.identifier, size: 13);
-    text('${ticket.dateLabel}: ${ticket.date}', size: 13);
-    text('Moneda: ${ticket.currency}', size: 13);
+    row(
+      ['${ticket.dateLabel}: ${ticket.date}', ticket.currency],
+      [0.84, 0.16],
+      size: 13,
+    );
     for (final detail in ticket.details) {
       text(detail, size: 13);
     }
-    y += 12;
     if (ticket.summary case final summary?) {
-      const paymentWidths = [0.24, 0.10, 0.40, 0.26];
-      row(['Modo de pago', '#I', '#U', 'Monto'], paymentWidths, header: true);
-      row(summary, paymentWidths);
+      text('${summary[0]} · ${summary[1]} productos · ${summary[2]}', size: 13);
+      if (!ticket.totals.any((total) => total.$2 == summary[3])) {
+        text('Monto: ${summary[3]}', size: 13);
+      }
     }
-    y += 20;
-    const itemWidths = [0.39, 0.23, 0.16, 0.22];
-    row(['Nombre', 'Precio', 'Cant.', 'Total'], itemWidths, header: true);
+    rule();
+    const itemWidths = [0.32, 0.20, 0.28, 0.20];
+    row(['Producto', 'Cant.', 'P. unit.', 'Importe'], itemWidths, header: true);
     for (final item in ticket.itemRows) {
-      row(item, itemWidths);
+      row([item[0], item[2], item[1], item[3]], itemWidths);
     }
-    y += 8;
+    y += 4;
     rule(strong: true);
     for (final total in ticket.totals) {
       row(
-        [total.$1, total.$2],
+        [total.$1 == 'Total general' ? 'TOTAL' : total.$1, total.$2],
         [0.60, 0.40],
         bold: total.$1 == 'Total general',
       );
-      if (total.$1 == 'Total general') {
-        y += 6;
-        rule();
-      }
     }
     if (ticket.footer case final footer?) {
       text(footer, size: 14);
     }
-    y += 24;
+    y += 16;
 
     final picture = recorder.endRecording();
     try {
