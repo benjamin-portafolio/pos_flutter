@@ -1,3 +1,9 @@
+import '../../application/barcode_printing/barcode_print_catalog.dart';
+import '../../application/barcode_printing/barcode_print_renderer.dart';
+import '../../application/barcode_printing/barcode_print_output.dart';
+import '../../data/local/barcode_printing/drift_barcode_print_catalog.dart';
+import '../../data/local/barcode_printing/barcode_catalog_pdf.dart';
+import '../../data/local/barcode_printing/system_barcode_print_output.dart';
 import '../../application/sync/models/sync_availability_snapshot.dart';
 import '../../application/barcodes/barcode_generation_service.dart';
 import '../../application/barcodes/barcode_provenance_store.dart';
@@ -868,6 +874,13 @@ void registerApplicationDependencies(
       endpoint: getIt<SyncEndpointConfig>(),
       store: getIt<SyncCapabilityStore>(),
     ),
+  );
+  getIt.registerLazySingleton<BarcodePrintCatalog>(
+    () => DriftBarcodePrintCatalog(getIt<AppDatabase>()),
+  );
+  getIt.registerLazySingleton<BarcodePrintRenderer>(() => BarcodeCatalogPdf());
+  getIt.registerLazySingleton<BarcodePrintOutput>(
+    () => SystemBarcodePrintOutput(),
   );
   getIt.registerLazySingleton<BarcodeProvenanceStore>(
     () => DriftBarcodeProvenanceStore(getIt<AppDatabase>()),

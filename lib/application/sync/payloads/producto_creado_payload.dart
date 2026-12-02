@@ -126,6 +126,7 @@ class ProductoCreadoPayload {
           nombre: v.nombre,
           codigoBarras: v.codigoBarras,
           barcodeSource: v.barcodeSource,
+          barcodeGeneratedAtMs: v.barcodeGeneratedAtMs,
           precioVentaMenor: v.precioVentaMenor,
           costoEstandarMenor: v.costoEstandarMenor,
           inventoryItemId: v.inventoryItemId,
@@ -157,6 +158,7 @@ class ProductoCreadoPayload {
           nombre: v.nombre,
           codigoBarras: v.codigoBarras,
           barcodeSource: v.barcodeSource,
+          barcodeGeneratedAtMs: v.barcodeGeneratedAtMs,
           precioVentaMenor: v.precioVentaMenor,
           costoEstandarMenor: v.costoEstandarMenor,
           inventoryItemId: v.inventoryItemId,
@@ -387,6 +389,7 @@ class ProductoCreadoVariante {
     required this.nameKey,
     required this.codigoBarras,
     required this.barcodeSource,
+    required this.barcodeGeneratedAtMs,
     required this.precioVentaMenor,
     required this.costoEstandarMenor,
     required this.inventoryItemId,
@@ -407,6 +410,7 @@ class ProductoCreadoVariante {
     required int? costoEstandarMenor,
     String? codigoBarras,
     String? barcodeSource,
+    int? barcodeGeneratedAtMs,
     String? inventoryItemId,
     int? minimumStockAtomic,
     SupplierReplenishmentPatch replenishment =
@@ -430,6 +434,13 @@ class ProductoCreadoVariante {
             offerPriceMinor > precioVentaMenor)) {
       throw const FormatException('Oferta inválida o mayor al normal.');
     }
+    if (barcodeGeneratedAtMs != null &&
+        (barcodeGeneratedAtMs < 1 ||
+            barcodeGeneratedAtMs > 9007199254740991 ||
+            codigoBarras == null ||
+            barcodeSource != 'generated')) {
+      throw const FormatException('Fecha de emisión incompatible.');
+    }
     final normalizedName = NombreVariante.fromInput(nombre);
     final validatedComponents = _validateRecipeComponents(componentesReceta);
     final normalizedInventoryItemId = _optionalUuidV4(
@@ -446,6 +457,7 @@ class ProductoCreadoVariante {
       nombre: normalizedName.value,
       nameKey: normalizedName.nameKey,
       codigoBarras: CodigoBarras.fromInput(codigoBarras).value,
+      barcodeGeneratedAtMs: barcodeGeneratedAtMs,
       barcodeSource: normalizeBarcodeSource(
         CodigoBarras.fromInput(codigoBarras).value,
         barcodeSource,
@@ -478,6 +490,7 @@ class ProductoCreadoVariante {
   /// conservar los ceros a la izquierda.
   final String? codigoBarras;
   final String? barcodeSource;
+  final int? barcodeGeneratedAtMs;
   final int precioVentaMenor;
   final int? costoEstandarMenor;
   final String? inventoryItemId;
@@ -506,6 +519,7 @@ class ProductoCreadoVariante {
           nameKey: nameKey,
           codigoBarras: codigoBarras,
           barcodeSource: barcodeSource,
+          barcodeGeneratedAtMs: barcodeGeneratedAtMs,
           precioVentaMenor: precioVentaMenor,
           costoEstandarMenor: costoEstandarMenor,
           inventoryItemId: inventoryItemId,
@@ -571,6 +585,12 @@ class ProductoCreadoVariante {
               ),
         knowsOfferPrice: json.containsKey('offer_price_minor'),
         codigoBarras: rawBarcode as String?,
+        barcodeGeneratedAtMs: json['barcode_generated_at_ms'] == null
+            ? null
+            : _requiredInt(
+                json['barcode_generated_at_ms'],
+                '$fieldName.barcode_generated_at_ms',
+              ),
         barcodeSource: normalizeBarcodeSource(
           CodigoBarras.fromInput(rawBarcode).value,
           json['barcode_source'],
@@ -597,6 +617,8 @@ class ProductoCreadoVariante {
     'sku': null,
     'barcode': codigoBarras,
     if (codigoBarras != null) 'barcode_source': barcodeSource,
+    if (barcodeGeneratedAtMs != null)
+      'barcode_generated_at_ms': barcodeGeneratedAtMs,
     'sale_price_minor': precioVentaMenor,
     'standard_cost_minor': costoEstandarMenor,
     if (knowsMinimumStock) 'minimum_stock_atomic': minimumStockAtomic,

@@ -54,7 +54,11 @@ class BarcodeGenerationService {
 
   Future<String> _single(String request) async {
     try {
-      final response = await remote.reserve(request, 'single');
+      final response = await remote.reserve(
+        request,
+        'single',
+        formatVersion: await store.requestFormat(request),
+      );
       return await store.acceptSingle(request, response);
     } catch (_) {
       _unavailableUntil = DateTime.now().add(const Duration(seconds: 30));
@@ -62,13 +66,26 @@ class BarcodeGenerationService {
     }
   }
 
-  Future<void> _refill() async {
-    if (await store.remaining() > 100) return;
+  Future<void> _refill({bool resolvedLegacy = false}) async {
+    if (await store.remaining() > 10) return;
     final request =
         await store.pendingRequest('block') ??
         await store.createRequest('block');
     try {
-      await store.acceptBlock(request, await remote.reserve(request, 'block'));
+      final format = await store.requestFormat(request);
+      final response = await remote.reserve(
+        request,
+        'block',
+        formatVersion: format,
+      );
+      await store.acceptBlock(request, response);
+      // Resolve an old durable intent first, then obtain a compact block in this
+      // same online generation. Probe at most once after resolving a legacy receipt.
+      if (!resolvedLegacy &&
+          (format == 1 || response['format_version'] == 1) &&
+          await store.remaining() <= 10) {
+        await _refill(resolvedLegacy: true);
+      }
     } catch (_) {
       // This block intent remains pending; no number from an uncertain block is used.
       // A single reservation is independently idempotent and can still succeed.

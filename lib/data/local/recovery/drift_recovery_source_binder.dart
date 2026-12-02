@@ -277,7 +277,7 @@ class DriftRecoverySourceBinder implements RecoverySourceBinder {
             'INSERT OR IGNORE INTO main.barcode_local_claims SELECT * FROM recovery_baseline.barcode_local_claims',
           );
           await db.customStatement(
-            'INSERT OR IGNORE INTO main.barcode_local_issues(barcode,installation_id,first_variant_id) SELECT barcode,installation_id,first_variant_id FROM recovery_baseline.barcode_local_issues',
+            'INSERT OR IGNORE INTO main.barcode_local_issues(barcode,installation_id,first_variant_id,generated_at_ms) SELECT barcode,installation_id,first_variant_id,generated_at_ms FROM recovery_baseline.barcode_local_issues',
           );
           for (final table in [
             ...recoveryRevisionTables,

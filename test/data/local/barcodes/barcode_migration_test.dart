@@ -1,3 +1,5 @@
+import 'package:pos_flutter/data/local/drift/recognized_barcode_date_tables.dart';
+import 'package:pos_flutter/data/local/drift/recognized_schema_v13.dart';
 import 'dart:convert';
 import 'package:pos_flutter/data/local/drift/barcode_schema.dart';
 import 'dart:io';
@@ -122,6 +124,123 @@ void main() {
       final current = sqlite3.open(file.path);
       expect(hasCurrentAppDatabaseSchema(current), isTrue);
       current.close();
+    },
+  );
+  test(
+    'v13 issues remain unknown and survive additive migration and rollback',
+    () async {
+      final source = File('${dir.path}/v13');
+      var old = sqlite3.open(source.path);
+      for (final ddl in recognizedFreshV13Sql) {
+        old.execute(ddl);
+      }
+      old.execute('PRAGMA user_version=13');
+      old.execute(
+        "INSERT INTO barcode_local_issues(barcode,installation_id,first_variant_id) VALUES('00123','old','variant')",
+      );
+      old.execute("INSERT INTO barcode_local_claims VALUES('00123','variant')");
+      old.close();
+      await expectLater(
+        prepareAppDatabase(
+          source,
+          afterAlterForTesting: (_) => throw StateError('abort'),
+        ),
+        throwsStateError,
+      );
+      old = sqlite3.open(source.path);
+      expect(hasRecognizedBarcodeSchema(old), isTrue);
+      expect(
+        old.select('SELECT * FROM barcode_local_issues').single['barcode'],
+        '00123',
+      );
+      old.close();
+      await prepareAppDatabase(source);
+      await prepareAppDatabase(source);
+      final migrated = sqlite3.open(source.path);
+      addTearDown(migrated.close);
+      expect(hasCurrentAppDatabaseSchema(migrated), isTrue);
+      expect(
+        migrated
+            .select('SELECT generated_at_ms FROM barcode_local_issues')
+            .single['generated_at_ms'],
+        isNull,
+      );
+      expect(
+        migrated
+            .select('SELECT * FROM barcode_local_claims')
+            .single['variant_id'],
+        'variant',
+      );
+      expect(
+        migrated.select('PRAGMA integrity_check').single.values.single,
+        'ok',
+      );
+    },
+  );
+  test(
+    'v14 migration preserves long reservations, pending intents, issue date and rollback',
+    () async {
+      final source = File('${dir.path}/v14');
+      var old = sqlite3.open(source.path);
+      for (final ddl in recognizedFreshV13Sql) {
+        final replacement = recognizedBarcodeDateTables.entries
+            .where(
+              (e) =>
+                  ddl.startsWith('CREATE TABLE "${e.key}" ') ||
+                  ddl.startsWith('CREATE TABLE ${e.key} '),
+            )
+            .firstOrNull
+            ?.value;
+        old.execute(replacement ?? ddl);
+      }
+      old.execute('PRAGMA user_version=14');
+      old.execute(
+        "INSERT INTO barcode_local_blocks VALUES('old-block','tablet',1,1000,15)",
+      );
+      old.execute(
+        "INSERT INTO barcode_requests(request_id,installation_id,kind) VALUES('pending','tablet','single')",
+      );
+      old.execute(
+        "INSERT INTO barcode_local_issues(barcode,installation_id,generated_at_ms) VALUES('29000000000000000000000000000005','tablet',1796000000123)",
+      );
+      old.close();
+      await expectLater(
+        prepareAppDatabase(
+          source,
+          afterAlterForTesting: (_) => throw StateError('abort'),
+        ),
+        throwsStateError,
+      );
+      old = sqlite3.open(source.path);
+      expect(hasRecognizedBarcodeDateSchema(old), isTrue);
+      old.close();
+      await prepareAppDatabase(source);
+      await prepareAppDatabase(source);
+      final current = sqlite3.open(source.path);
+      addTearDown(current.close);
+      expect(hasCurrentAppDatabaseSchema(current), isTrue);
+      final block = current.select('SELECT * FROM barcode_local_blocks').single;
+      expect(block['format_version'], 1);
+      expect(block['next_value'], 15);
+      expect(block['range_end'], 1000);
+      expect(
+        current
+            .select('SELECT format_version FROM barcode_requests')
+            .single['format_version'],
+        1,
+      );
+      expect(
+        current
+            .select('SELECT generated_at_ms FROM barcode_local_issues')
+            .single['generated_at_ms'],
+        1796000000123,
+      );
+      expect(
+        current
+            .select('SELECT barcode FROM barcode_local_issues')
+            .single['barcode'],
+        '29000000000000000000000000000005',
+      );
     },
   );
 }

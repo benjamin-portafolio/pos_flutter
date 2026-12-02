@@ -36,6 +36,7 @@ void main() {
         'range_start': '1',
         'range_end': '1',
         'barcode': serverBarcode(1),
+        'generated_at_ms': 1796000000123,
       });
       await issuer.commands.crearArticulo(
         CrearArticuloCommand.conVariantes(
@@ -63,6 +64,11 @@ void main() {
               .single;
       expect(row.barcode, code);
       expect(row.barcodeSource, 'generated');
+      expect(row.barcodeGeneratedAtMs, 1796000000123);
+      expect(
+        await DriftBarcodeProvenanceStore(receiving.db).generatedAtMs(code),
+        1796000000123,
+      );
       expect(
         await DriftBarcodeProvenanceStore(
           receiving.db,

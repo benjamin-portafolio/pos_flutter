@@ -75,4 +75,34 @@ void main() {
       ),
     );
   });
+  test(
+    'new clients request compact format explicitly and preserve the same retry id',
+    () async {
+      final client = MockClient((request) async {
+        expect(jsonDecode(request.body), {
+          'installation_id': 'tablet',
+          'request_id': 'compact-intent',
+          'kind': 'block',
+          'format_version': 2,
+        });
+        return http.Response(
+          jsonEncode({
+            'format_version': 2,
+            'range_start': '1',
+            'range_end': '100',
+          }),
+          201,
+        );
+      });
+      addTearDown(client.close);
+      expect(
+        (await gateway(client).reserve(
+          'compact-intent',
+          'block',
+          formatVersion: 2,
+        ))['format_version'],
+        2,
+      );
+    },
+  );
 }

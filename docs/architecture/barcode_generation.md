@@ -1,6 +1,7 @@
 # Generación de códigos de variantes
 
-Implementación del 1 de diciembre de 2026. Impresión fuera del alcance.
+Implementación de generación del 1 de diciembre de 2026. La impresión se añadió
+en [un flujo independiente](barcode_printing.md), con trazabilidad de emisión v14.
 
 ## Interfaz y procedencia
 
@@ -183,3 +184,57 @@ aprobadas, 41 omitidas y 32 fallos reportados, tras un timeout y errores posteri
 del binding de Flutter en el archivo de asignación física. El primer caso que
 agotó tiempo pasa aislado; no se ha demostrado que todos los fallos sean previos.
 Resultados por alcance y comandos reproducibles: [verificación](../testing/barcode_generation.md).
+
+
+## Ampliación para impresión (2026-12-01)
+
+El contrato de variantes transporta `barcode_generated_at_ms` opcional (UTC ms);
+las emisiones locales y remotas conservan la fecha efectiva. La reserva single
+incluye `generated_at_ms`, estable ante reintentos y recuperada desde el recibo
+externo. Los bloques no se fechan hasta consumir cada código. SQLite evoluciona a
+v14; PostgreSQL agrega `AddBarcodeGenerationDate1796169600000`, pendiente de
+aplicación en la conexión inspeccionada. Los párrafos v13 anteriores documentan
+la entrega de generación original. Detalle, formato del PDF y compatibilidad:
+[impresión](barcode_printing.md), [verificación](../testing/barcode_printing.md).
+
+
+## Formatos cortos vigentes (revisión 2026-12-02)
+
+Las nuevas solicitudes server_sync envían `format_version=2`: Code 128 interno de
+12 dígitos (`2900` + contador de ocho dígitos), máximo 99 999 999, con bloques de
+100 por dispositivo y reposición al quedar diez o menos. El contador global es el
+mismo y nunca se reinicia; el máximo cuenta también números reservados, retirados
+y consumidos. La ocupación manual/histórica se consulta antes de reservar.
+
+Los recibos y clientes anteriores sin versión siguen siendo formato 1: 32 dígitos
+y bloques de 1000. Una solicitud incierta conserva su versión y request_id hasta
+resolverla; un reintento devuelve el recibo original aunque cambie la preferencia
+de formato. Al confirmar un bloque corto, el dispositivo retira el remanente de
+sus bloques largos y avanza también su registro externo; no vuelve a repartirlo.
+Antes de esa confirmación, los bloques largos conservan su uso offline. Un servidor
+antiguo puede responder con formato 1; la app lo conserva sin inventar un código
+corto. Para obtener el formato nuevo deben actualizarse servidor y aplicación.
+
+Standalone genera 18 dígitos: `29`, namespace aleatorio de doce dígitos y contador
+de cuatro. Cada segmento admite 9999 emisiones; después crea otro namespace.
+Conserva la entropía del namespace anterior y las protecciones de restore/clonado.
+Las filas antiguas del asignador y todas las emisiones previas permanecen intactas.
+Los prefijos reservados protegen la ocupación; nunca acreditan por sí solos el origen.
+
+SQLite v15 agrega `format_version` a bloques locales y solicitudes, con default 1
+para el historial, y amplía los triggers de ocupación. La migración acredita las
+huellas físicas anteriores y conserva datos y fechas; se ensayó también rollback.
+Es necesario cerrar y abrir completamente el POS para migrar, no solo hot reload.
+No se abrió ni migró una base SQLite persistente del usuario durante los ensayos.
+
+PostgreSQL registra `AddCompactBarcodes1796256000000`: versión de reserva, tamaño
+según versión, límite compacto y protección de los nuevos espacios. Se instaló en
+`pos_nest/public` el 1 de diciembre, hora de México, después de verificar un pg_dump
+restaurado en instancia aislada. Se conservaron las 53 tablas, 1691 productos,
+2017 variantes, 7140 eventos, valores anteriores, contador 1002 y archivo externo.
+`server_state` permanece active, revisión 13. Esta evidencia corresponde a esta
+conexión; no acredita otros servidores o instalaciones.
+
+Los códigos ya asignados **no se acortan ni reemplazan**. Los anteriores de 32
+dígitos siguen requiriendo dos columnas; la muestra de cuatro columnas utiliza
+códigos nuevos. Evidencia y comandos: [verificación de formatos cortos](../testing/compact_barcodes.md).

@@ -104,6 +104,7 @@ class ProductoActualizadoPayload {
           v.nameKey != other.nameKey ||
           v.codigoBarras != other.codigoBarras ||
           v.barcodeSource != other.barcodeSource ||
+          v.barcodeGeneratedAtMs != other.barcodeGeneratedAtMs ||
           v.precioVentaMenor != other.precioVentaMenor ||
           v.costoEstandarMenor != other.costoEstandarMenor ||
           v.inventoryItemId != other.inventoryItemId ||

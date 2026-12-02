@@ -92,3 +92,10 @@ etiquetas históricas; clonar también credenciales y archivos externos a dos eq
 no está admitido. Recuperar el servidor solo desde una tablet congela reservas hasta
 restaurar/verificar el registro global. Los códigos offline borrados sin sincronizar
 pierden su asociación. No se implementó impresión.
+
+
+## Revisión de formatos cortos (2026-12-02)
+
+El estado vigente de formato, migraciones, conservación y pruebas está en
+[verificación de códigos cortos](compact_barcodes.md). Las secciones anteriores
+conservan evidencia histórica; no describen el formato nuevo ni su activación.

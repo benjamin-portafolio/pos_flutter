@@ -203,6 +203,9 @@ class ProductoCommandService {
             id: v.id,
             nombre: v.nombre,
             codigoBarras: codigo,
+            barcodeGeneratedAtMs: await _barcodeProvenance?.generatedAtMs(
+              codigo,
+            ),
             barcodeSource:
                 await _barcodeProvenance?.resolve(
                   codigo,
@@ -478,6 +481,9 @@ class ProductoCommandService {
       id: actual.id,
       nombre: cambio.nombre,
       codigoBarras: cambio.codigoBarras,
+      barcodeGeneratedAtMs: await _barcodeProvenance?.generatedAtMs(
+        cambio.codigoBarras,
+      ),
       barcodeSource: CodigoBarras.fromInput(cambio.codigoBarras).value == null
           ? null
           : await _barcodeProvenance?.resolve(
@@ -643,6 +649,7 @@ class ProductoCommandService {
       nombre: actual.nombre,
       codigoBarras: actual.codigoBarras,
       barcodeSource: actual.barcodeSource,
+      barcodeGeneratedAtMs: actual.barcodeGeneratedAtMs,
       precioVentaMenor: cambio.venta.establecer
           ? cambio.venta.valor
           : actual.precioVentaMenor,
@@ -1052,7 +1059,7 @@ class ProductoCommandService {
       inventoryBindings,
       before,
     );
-    final variantPayloads = _buildVariantPayloads(
+    final variantPayloads = await _buildVariantPayloads(
       variants,
       variantIds,
       inventoryBindings,
@@ -1365,12 +1372,12 @@ class ProductoCommandService {
     return creation?.deliveryStatus == 'pending' ? creation!.eventId : null;
   }
 
-  List<ProductoCreadoVariante> _buildVariantPayloads(
+  Future<List<ProductoCreadoVariante>> _buildVariantPayloads(
     List<_NormalizedVariant> normalizedVariants,
     List<String> variantIds,
     List<_InventoryBinding> inventoryBindings,
     ProductoCreadoPayload? before,
-  ) {
+  ) async {
     final inventoryByVariant = {
       for (final binding in inventoryBindings) binding.variantIndex: binding,
     };
@@ -1382,6 +1389,9 @@ class ProductoCommandService {
           precioVentaMenor: normalizedVariants[index].precioVentaMenor,
           costoEstandarMenor: normalizedVariants[index].costoEstandarMenor,
           codigoBarras: normalizedVariants[index].codigoBarras,
+          barcodeGeneratedAtMs: await _barcodeProvenance?.generatedAtMs(
+            normalizedVariants[index].codigoBarras,
+          ),
           barcodeSource: normalizedVariants[index].codigoBarras == null
               ? null
               : (!normalizedVariants[index].knowsBarcodeSource

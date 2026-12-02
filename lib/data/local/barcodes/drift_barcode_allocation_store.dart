@@ -12,79 +12,80 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
     required this.db,
     required this.installationId,
     required this.fence,
-  });
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now;
+  final DateTime Function() now;
   final AppDatabase db;
   final String installationId;
   final BarcodeConsumptionFence fence;
   Future<T> _locked<T>(
     Future<T> Function(Map<String, Object?>, Future<void> Function()) action,
   ) => fence.locked((s, save) => db.transaction(() => action(s, save)));
-  Future<void> _issue(String code, {String? block}) async {
+  Future<void> _issue(String code, {String? block, int? generatedAtMs}) async {
     await db.customStatement(
-      'INSERT INTO barcode_local_issues(barcode,installation_id,block_id) VALUES(?,?,?)',
-      [code, installationId, block],
+      'INSERT INTO barcode_local_issues(barcode,installation_id,block_id,generated_at_ms) VALUES(?,?,?,?)',
+      [code, installationId, block, generatedAtMs],
     );
   }
 
   @override
   Future<String> consumeStandalone() => _locked((s, save) async {
     final epoch = s['epoch'] as String;
-    final key = 'standalone:$installationId:$epoch';
     final water = Map<String, Object?>.from(s['watermarks'] as Map);
-    final rows = await db
-        .customSelect(
-          'SELECT * FROM barcode_local_allocator WHERE installation_id=?',
-          variables: [Variable(key)],
-        )
-        .get();
-    if (rows.isEmpty) {
-      // 12 random decimal namespace digits. Only SQLite increments the counter.
-      final random = Random.secure();
-      final namespace = List.generate(12, (_) => random.nextInt(10)).join();
-      await db.customStatement(
-        'INSERT INTO barcode_local_allocator VALUES(?,?,1)',
-        [key, namespace],
-      );
-    }
-    final row =
-        (await db
-                .customSelect(
-                  'SELECT * FROM barcode_local_allocator WHERE installation_id=?',
-                  variables: [Variable(key)],
-                )
-                .getSingle())
-            .data;
-    var next = max(row['next_value'] as int, water[key] as int? ?? 1);
-    while (next <= barcodeLimit) {
-      final code = '2901${row['namespace']}${next.toString().padLeft(16, '0')}';
-      next++;
-      if ((await db
-              .customSelect(
-                'SELECT 1 FROM barcode_local_claims WHERE barcode=? UNION SELECT 1 FROM barcode_local_issues WHERE barcode=?',
-                variables: [Variable(code), Variable(code)],
-              )
-              .get())
-          .isNotEmpty) {
-        continue;
+    for (var segment = 0; ; segment++) {
+      final key = 'standalone18:$installationId:$epoch:$segment';
+      if ((water[key] as int? ?? 1) > 9999) continue;
+      var row = await db
+          .customSelect(
+            'SELECT * FROM barcode_local_allocator WHERE installation_id=?',
+            variables: [Variable(key)],
+          )
+          .getSingleOrNull();
+      if (row == null) {
+        final random = Random.secure();
+        final namespace = List.generate(12, (_) => random.nextInt(10)).join();
+        await db.customStatement(
+          'INSERT INTO barcode_local_allocator VALUES(?,?,1)',
+          [key, namespace],
+        );
+        row = await db
+            .customSelect(
+              'SELECT * FROM barcode_local_allocator WHERE installation_id=?',
+              variables: [Variable(key)],
+            )
+            .getSingle();
       }
-      water[key] = next;
-      s['watermarks'] = water;
-      await save();
-      await db.customStatement(
-        'UPDATE barcode_local_allocator SET next_value=? WHERE installation_id=?',
-        [next, key],
-      );
-      await _issue(code);
-      return code;
+      var next = max(row.read<int>('next_value'), water[key] as int? ?? 1);
+      while (next <= 9999) {
+        final code = standaloneCompactBarcode(
+          row.read<String>('namespace'),
+          next++,
+        );
+        final exists = await db
+            .customSelect(
+              'SELECT 1 FROM barcode_local_claims WHERE barcode=? UNION SELECT 1 FROM barcode_local_issues WHERE barcode=?',
+              variables: [Variable(code), Variable(code)],
+            )
+            .get();
+        water[key] = next;
+        s['watermarks'] = water;
+        await save();
+        await db.customStatement(
+          'UPDATE barcode_local_allocator SET next_value=? WHERE installation_id=?',
+          [next, key],
+        );
+        if (exists.isNotEmpty) continue;
+        await _issue(code, generatedAtMs: now().toUtc().millisecondsSinceEpoch);
+        return code;
+      }
     }
-    throw StateError('Espacio de códigos agotado.');
   });
   @override
   Future<String> consumeOffline() => _locked((s, save) async {
     final water = Map<String, Object?>.from(s['watermarks'] as Map);
     final blocks = await db
         .customSelect(
-          'SELECT * FROM barcode_local_blocks WHERE installation_id=? AND next_value<=range_end ORDER BY range_start',
+          'SELECT * FROM barcode_local_blocks WHERE installation_id=? AND next_value<=range_end ORDER BY format_version DESC,range_start',
           variables: [Variable(installationId)],
         )
         .get();
@@ -95,7 +96,10 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
       if (!water.containsKey(id)) continue;
       var next = max<int>(b['next_value'] as int, water[id] as int);
       while (next <= (b['range_end'] as int)) {
-        final code = serverBarcode(next++);
+        final code = serverBarcode(
+          next++,
+          formatVersion: b['format_version'] as int,
+        );
         final exists = await db
             .customSelect(
               'SELECT 1 FROM barcode_local_claims WHERE barcode=? UNION SELECT 1 FROM barcode_local_issues WHERE barcode=?',
@@ -110,7 +114,11 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
           [next, id],
         );
         if (exists.isNotEmpty) continue;
-        await _issue(code, block: id);
+        await _issue(
+          code,
+          block: id,
+          generatedAtMs: now().toUtc().millisecondsSinceEpoch,
+        );
         return code;
       }
     }
@@ -123,7 +131,7 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
     final water = s['watermarks'] as Map;
     final rows = await db
         .customSelect(
-          'SELECT * FROM barcode_local_blocks WHERE installation_id=?',
+          'SELECT * FROM barcode_local_blocks WHERE installation_id=? AND format_version=2',
           variables: [Variable(installationId)],
         )
         .get();
@@ -182,12 +190,22 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
     s['requests'] = requests;
     await save();
     await db.customStatement(
-      'INSERT INTO barcode_requests(request_id,installation_id,kind) VALUES(?,?,?)',
-      [id, installationId, kind],
+      'INSERT INTO barcode_requests(request_id,installation_id,kind,format_version) VALUES(?,?,?,?)',
+      [id, installationId, kind, currentBarcodeFormat],
     );
     return id;
   });
-  void _validate(Map<String, Object?> b, String kind) {
+  @override
+  Future<int> requestFormat(String request) async =>
+      (await db
+              .customSelect(
+                'SELECT format_version FROM barcode_requests WHERE request_id=? AND installation_id=?',
+                variables: [Variable(request), Variable(installationId)],
+              )
+              .getSingle())
+          .read<int>('format_version');
+  int _validate(Map<String, Object?> b, String kind) {
+    final format = barcodeFormat(b['format_version']);
     final start = int.tryParse('${b['range_start']}'),
         end = int.tryParse('${b['range_end']}');
     if (b['installation_id'] != installationId ||
@@ -196,10 +214,11 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
         start == null ||
         end == null ||
         start < 1 ||
-        end > barcodeLimit ||
-        end - start != (kind == 'block' ? 999 : 0)) {
+        end > barcodeFormatLimit(format) ||
+        end - start != (kind == 'block' ? barcodeBlockSize(format) - 1 : 0)) {
       throw const FormatException('Reserva incompatible.');
     }
+    return format;
   }
 
   @override
@@ -210,7 +229,10 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
     if ((s['requests'] as Map?)?[request] != 'block') {
       throw StateError('Solicitud de otra instalación física.');
     }
-    _validate(b, 'block');
+    final format = _validate(b, 'block');
+    if (format > await requestFormat(request)) {
+      throw const FormatException('Formato de respuesta incompatible.');
+    }
     final id = b['block_id'] as String;
     final start = int.parse('${b['range_start']}');
     final end = int.parse('${b['range_end']}');
@@ -228,9 +250,27 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
       s['watermarks'] = water;
       await save();
     }
+    if (format == 2) {
+      final legacy = await db
+          .customSelect(
+            'SELECT block_id,range_end FROM barcode_local_blocks WHERE installation_id=? AND format_version=1',
+            variables: [Variable(installationId)],
+          )
+          .get();
+      for (final row in legacy) {
+        final old = row.read<String>('block_id');
+        if (water.containsKey(old)) water[old] = row.read<int>('range_end') + 1;
+      }
+      s['watermarks'] = water;
+      await save();
+      await db.customStatement(
+        'UPDATE barcode_local_blocks SET next_value=range_end+1 WHERE installation_id=? AND format_version=1',
+        [installationId],
+      );
+    }
     await db.customStatement(
-      'INSERT OR IGNORE INTO barcode_local_blocks VALUES(?,?,?,?,?)',
-      [id, installationId, start, end, start],
+      'INSERT OR IGNORE INTO barcode_local_blocks(block_id,installation_id,range_start,range_end,next_value,format_version) VALUES(?,?,?,?,?,?)',
+      [id, installationId, start, end, start, format],
     );
     await db.customStatement(
       'UPDATE barcode_requests SET completed=1,response_json=? WHERE request_id=?',
@@ -243,10 +283,21 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
         if ((s['requests'] as Map?)?[request] != 'single') {
           throw StateError('Solicitud de otra instalación física.');
         }
-        _validate(b, 'single');
-        final code = serverBarcode(int.parse('${b['range_start']}'));
+        final format = _validate(b, 'single');
+        if (format > await requestFormat(request)) {
+          throw const FormatException('Formato de respuesta incompatible.');
+        }
+        final code = serverBarcode(
+          int.parse('${b['range_start']}'),
+          formatVersion: format,
+        );
         if (b['barcode'] != code) {
           throw const FormatException('Código incompatible.');
+        }
+        final rawDate = b['generated_at_ms'];
+        if (rawDate != null &&
+            (rawDate is! int || rawDate < 1 || rawDate > 9007199254740991)) {
+          throw const FormatException('Fecha de emisión inválida.');
         }
         final water = Map<String, Object?>.from(s['watermarks'] as Map);
         if (water.containsKey(request)) {
@@ -260,7 +311,7 @@ class DriftBarcodeAllocationStore implements BarcodeAllocationStore {
         water[request] = code;
         s['watermarks'] = water;
         await save();
-        await _issue(code);
+        await _issue(code, generatedAtMs: rawDate as int?);
         await db.customStatement(
           'UPDATE barcode_requests SET completed=1,response_json=? WHERE request_id=?',
           [jsonEncode(b), request],

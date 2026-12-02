@@ -1,3 +1,7 @@
+import '../../../../application/barcode_printing/barcode_print_catalog.dart';
+import '../../../../application/barcode_printing/barcode_print_renderer.dart';
+import '../../../../application/barcode_printing/barcode_print_output.dart';
+import 'barcode_print_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -81,6 +85,15 @@ class _InventoryArticlesTabState extends State<InventoryArticlesTab>
               exportando: _exportando,
               onExportCsv: () => _exportar(_FormatoExportacion.csv),
               onExportPdf: () => _exportar(_FormatoExportacion.pdf),
+              onPrintBarcodes: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BarcodePrintScreen(
+                    catalog: getIt<BarcodePrintCatalog>(),
+                    renderer: getIt<BarcodePrintRenderer>(),
+                    output: getIt<BarcodePrintOutput>(),
+                  ),
+                ),
+              ),
             ),
             Expanded(
               child: StreamBuilder<List<ArticuloListado>>(
@@ -284,6 +297,7 @@ class _FilterBar extends StatelessWidget {
     required this.exportando,
     required this.onExportCsv,
     required this.onExportPdf,
+    required this.onPrintBarcodes,
   });
 
   final FiltroArticulos appliedFilter;
@@ -292,6 +306,7 @@ class _FilterBar extends StatelessWidget {
   final _FormatoExportacion? exportando;
   final VoidCallback onExportCsv;
   final VoidCallback onExportPdf;
+  final VoidCallback onPrintBarcodes;
 
   @override
   Widget build(BuildContext context) {
@@ -350,6 +365,13 @@ class _FilterBar extends StatelessWidget {
                 Icons.picture_as_pdf_outlined,
               ),
               label: const Text('PDF'),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const Key('print_barcodes_button'),
+              onPressed: exportando == null ? onPrintBarcodes : null,
+              icon: const Icon(Icons.print_outlined),
+              label: const Text('Imprimir códigos de barras'),
             ),
           ],
         ),

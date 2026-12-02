@@ -13,7 +13,11 @@ class HttpBarcodeReservationGateway implements BarcodeReservationGateway {
   final SyncEndpointConfig endpoint;
   final String installationId;
   @override
-  Future<Map<String, Object?>> reserve(String requestId, String kind) async {
+  Future<Map<String, Object?>> reserve(
+    String requestId,
+    String kind, {
+    int formatVersion = 1,
+  }) async {
     final response = await client
         .post(
           Uri.parse('${endpoint.baseUrl}/sync/barcodes/reserve'),
@@ -22,6 +26,7 @@ class HttpBarcodeReservationGateway implements BarcodeReservationGateway {
             'installation_id': installationId,
             'request_id': requestId,
             'kind': kind,
+            if (formatVersion != 1) 'format_version': formatVersion,
           }),
         )
         .timeout(const Duration(seconds: 15));

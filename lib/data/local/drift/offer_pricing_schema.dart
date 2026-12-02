@@ -1,3 +1,5 @@
+import 'recognized_compact_barcode_sql.dart';
+import 'recognized_barcode_date_tables.dart';
 import 'barcode_schema.dart';
 import 'recognized_schema_v13.dart';
 import 'supplier_order_schema.dart';
@@ -275,14 +277,19 @@ void _addBarcodeSchema(Database db) {
   db.execute(
     "UPDATE product_variants SET barcode_source='unknown' WHERE barcode IS NOT NULL",
   );
-  for (final sql in barcodeTables) {
+  // Exact pre-date schema: never derive historical DDL from current tables.
+  for (final sql in recognizedFreshV13Sql.where(
+    (s) => s.startsWith('CREATE TABLE barcode_'),
+  )) {
     db.execute(sql);
   }
   db.execute(
     'INSERT INTO barcode_local_claims SELECT barcode,id FROM product_variants WHERE barcode IS NOT NULL',
   );
   db.execute(barcodeHistoryClaims);
-  for (final sql in barcodeTriggers) {
+  for (final sql in recognizedFreshV13Sql.where(
+    (s) => s.startsWith('CREATE TRIGGER barcode_'),
+  )) {
     db.execute(sql);
   }
 }
@@ -311,6 +318,116 @@ bool hasRecognizedBarcodeSchema(Database db) {
     }
   }
   return _barcodeFingerprints.any((f) => _same(_fingerprint(db), f));
+}
+
+void _addBarcodeDates(Database db) {
+  db.execute('ALTER TABLE barcode_local_issues ADD COLUMN $barcodeDateColumn');
+  db.execute(
+    'ALTER TABLE product_variants ADD COLUMN $barcodeVariantDateColumn',
+  );
+}
+
+final _barcodeDateFingerprints = <Map<String, String>>[];
+bool hasRecognizedBarcodeDateSchema(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 14) {
+    return false;
+  }
+  if (_barcodeDateFingerprints.isEmpty) {
+    for (final route in [0, 1, 2, 3, 4, 5]) {
+      final expected = sqlite3.openInMemory();
+      try {
+        if (route >= 4) {
+          for (final sql in recognizedFreshV13Sql) {
+            final replacement = route == 5
+                ? recognizedBarcodeDateTables.entries
+                      .where(
+                        (e) =>
+                            sql.startsWith('CREATE TABLE "${e.key}" ') ||
+                            sql.startsWith('CREATE TABLE ${e.key} '),
+                      )
+                      .firstOrNull
+                      ?.value
+                : null;
+            expected.execute(replacement ?? sql);
+          }
+        } else {
+          _createSharedSchema(expected, route);
+          _addBarcodeSchema(expected);
+        }
+        // Fresh CREATE and ALTER serialize differently; both are accredited.
+        if (route != 5) _addBarcodeDates(expected);
+        _barcodeDateFingerprints.add(_fingerprint(expected));
+      } finally {
+        expected.close();
+      }
+    }
+  }
+  return _barcodeDateFingerprints.any((f) => _same(_fingerprint(db), f));
+}
+
+void _addCompactBarcodes(Database db) {
+  db.execute(
+    'ALTER TABLE barcode_local_blocks ADD COLUMN $barcodeBlockFormatColumn',
+  );
+  db.execute(
+    'ALTER TABLE barcode_requests ADD COLUMN $barcodeRequestFormatColumn',
+  );
+  for (final op in ['insert', 'update']) {
+    db.execute('DROP TRIGGER barcode_claim_$op');
+    db.execute(
+      barcodeTriggers.firstWhere(
+        (s) => s.startsWith('CREATE TRIGGER barcode_claim_$op '),
+      ),
+    );
+  }
+}
+
+final _compactBarcodeFingerprints = <Map<String, String>>[];
+bool hasRecognizedCompactBarcodeSchema(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 15) {
+    return false;
+  }
+  if (_compactBarcodeFingerprints.isEmpty) {
+    for (final route in [0, 1, 2, 3, 4, 5, 6]) {
+      final expected = sqlite3.openInMemory();
+      try {
+        if (route >= 4) {
+          for (final sql in recognizedFreshV13Sql) {
+            final dateReplacement = route >= 5
+                ? recognizedBarcodeDateTables.entries
+                      .where(
+                        (e) =>
+                            sql.startsWith('CREATE TABLE "${e.key}" ') ||
+                            sql.startsWith('CREATE TABLE ${e.key} '),
+                      )
+                      .firstOrNull
+                      ?.value
+                : null;
+            final compactReplacement = route == 6
+                ? recognizedCompactBarcodeSql.entries
+                      .where(
+                        (e) =>
+                            sql.startsWith('CREATE TABLE ${e.key} ') ||
+                            sql.startsWith('CREATE TRIGGER ${e.key} '),
+                      )
+                      .firstOrNull
+                      ?.value
+                : null;
+            expected.execute(compactReplacement ?? dateReplacement ?? sql);
+          }
+        } else {
+          _createSharedSchema(expected, route);
+          _addBarcodeSchema(expected);
+        }
+        if (route < 5) _addBarcodeDates(expected);
+        if (route != 6) _addCompactBarcodes(expected);
+        _compactBarcodeFingerprints.add(_fingerprint(expected));
+      } finally {
+        expected.close();
+      }
+    }
+  }
+  return _compactBarcodeFingerprints.any((f) => _same(_fingerprint(db), f));
 }
 
 void _addSupplierOrderSchema(Database db) {
@@ -348,7 +465,9 @@ Future<void> prepareAppDatabase(
           hasRecognizedOfferSchema(inspection) ||
           hasRecognizedSupplierOrderSchema(inspection) ||
           hasRecognizedSharedCashSchema(inspection) ||
-          hasRecognizedBarcodeSchema(inspection);
+          hasRecognizedBarcodeSchema(inspection) ||
+          hasRecognizedBarcodeDateSchema(inspection) ||
+          hasRecognizedCompactBarcodeSchema(inspection);
       legacy =
           inspection.select('PRAGMA user_version').single['user_version'] ==
               8 &&
@@ -363,7 +482,7 @@ Future<void> prepareAppDatabase(
     final probe = sqlite3.open(file.path, mode: OpenMode.readOnly);
     final version = probe.select('PRAGMA user_version').single['user_version'];
     probe.close();
-    if (version == 13) return;
+    if (version == 15) return;
   }
   if (!legacy && !current) {
     throw StateError(
@@ -374,7 +493,9 @@ Future<void> prepareAppDatabase(
   try {
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (!(hasRecognizedBarcodeSchema(db) ||
+      if (!(hasRecognizedCompactBarcodeSchema(db) ||
+          hasRecognizedBarcodeDateSchema(db) ||
+          hasRecognizedBarcodeSchema(db) ||
           hasRecognizedSharedCashSchema(db) ||
           hasRecognizedSupplierOrderSchema(db) ||
           hasRecognizedOfferSchema(db) ||
@@ -384,7 +505,7 @@ Future<void> prepareAppDatabase(
       }
       _validate(db);
       final version = db.select('PRAGMA user_version').single['user_version'];
-      if (version == 13) {
+      if (version == 15) {
         db.execute('COMMIT');
         return;
       }
@@ -400,11 +521,13 @@ Future<void> prepareAppDatabase(
         _addSupplierOrderSchema(db);
       }
       if (version < 12) db.execute(sharedCashColumnDdl);
-      _addBarcodeSchema(db);
+      if (version < 13) _addBarcodeSchema(db);
+      if (version < 14) _addBarcodeDates(db);
+      _addCompactBarcodes(db);
       afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 13');
+      db.execute('PRAGMA user_version = 15');
       _validate(db);
-      if (!hasRecognizedBarcodeSchema(db)) {
+      if (!hasRecognizedCompactBarcodeSchema(db)) {
         throw StateError('Esquema migrado inesperado.');
       }
       db.execute('COMMIT');

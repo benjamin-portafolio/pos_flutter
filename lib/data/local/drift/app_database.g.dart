@@ -4267,6 +4267,18 @@ class $ProductVariantsTable extends ProductVariants
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _barcodeGeneratedAtMsMeta =
+      const VerificationMeta('barcodeGeneratedAtMs');
+  @override
+  late final GeneratedColumn<int> barcodeGeneratedAtMs = GeneratedColumn<int>(
+    'barcode_generated_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NULL CHECK(barcode_generated_at_ms IS NULL OR barcode_generated_at_ms BETWEEN 1 AND 9007199254740991)',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4288,6 +4300,7 @@ class $ProductVariantsTable extends ProductVariants
     targetStockAtomic,
     sortOrder,
     barcodeSource,
+    barcodeGeneratedAtMs,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4453,6 +4466,15 @@ class $ProductVariantsTable extends ProductVariants
         ),
       );
     }
+    if (data.containsKey('barcode_generated_at_ms')) {
+      context.handle(
+        _barcodeGeneratedAtMsMeta,
+        barcodeGeneratedAtMs.isAcceptableOrUnknown(
+          data['barcode_generated_at_ms']!,
+          _barcodeGeneratedAtMsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4538,6 +4560,10 @@ class $ProductVariantsTable extends ProductVariants
         DriftSqlType.string,
         data['${effectivePrefix}barcode_source'],
       ),
+      barcodeGeneratedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}barcode_generated_at_ms'],
+      ),
     );
   }
 
@@ -4615,6 +4641,10 @@ class ProductVariantRow extends DataClass
 
   /// Emission/capture provenance, null only without barcode; legacy is unknown.
   final String? barcodeSource;
+
+  /// Immutable issuance UTC milliseconds mirrored from the issue ledger for
+  /// transport/recovery. Null means no proven date, including legacy codes.
+  final int? barcodeGeneratedAtMs;
   const ProductVariantRow({
     required this.id,
     required this.active,
@@ -4635,6 +4665,7 @@ class ProductVariantRow extends DataClass
     this.targetStockAtomic,
     required this.sortOrder,
     this.barcodeSource,
+    this.barcodeGeneratedAtMs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4684,6 +4715,9 @@ class ProductVariantRow extends DataClass
     if (!nullToAbsent || barcodeSource != null) {
       map['barcode_source'] = Variable<String>(barcodeSource);
     }
+    if (!nullToAbsent || barcodeGeneratedAtMs != null) {
+      map['barcode_generated_at_ms'] = Variable<int>(barcodeGeneratedAtMs);
+    }
     return map;
   }
 
@@ -4732,6 +4766,9 @@ class ProductVariantRow extends DataClass
       barcodeSource: barcodeSource == null && nullToAbsent
           ? const Value.absent()
           : Value(barcodeSource),
+      barcodeGeneratedAtMs: barcodeGeneratedAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(barcodeGeneratedAtMs),
     );
   }
 
@@ -4762,6 +4799,9 @@ class ProductVariantRow extends DataClass
       targetStockAtomic: serializer.fromJson<int?>(json['targetStockAtomic']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       barcodeSource: serializer.fromJson<String?>(json['barcodeSource']),
+      barcodeGeneratedAtMs: serializer.fromJson<int?>(
+        json['barcodeGeneratedAtMs'],
+      ),
     );
   }
   @override
@@ -4787,6 +4827,7 @@ class ProductVariantRow extends DataClass
       'targetStockAtomic': serializer.toJson<int?>(targetStockAtomic),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'barcodeSource': serializer.toJson<String?>(barcodeSource),
+      'barcodeGeneratedAtMs': serializer.toJson<int?>(barcodeGeneratedAtMs),
     };
   }
 
@@ -4810,6 +4851,7 @@ class ProductVariantRow extends DataClass
     Value<int?> targetStockAtomic = const Value.absent(),
     int? sortOrder,
     Value<String?> barcodeSource = const Value.absent(),
+    Value<int?> barcodeGeneratedAtMs = const Value.absent(),
   }) => ProductVariantRow(
     id: id ?? this.id,
     active: active ?? this.active,
@@ -4848,6 +4890,9 @@ class ProductVariantRow extends DataClass
     barcodeSource: barcodeSource.present
         ? barcodeSource.value
         : this.barcodeSource,
+    barcodeGeneratedAtMs: barcodeGeneratedAtMs.present
+        ? barcodeGeneratedAtMs.value
+        : this.barcodeGeneratedAtMs,
   );
   ProductVariantRow copyWithCompanion(ProductVariantsCompanion data) {
     return ProductVariantRow(
@@ -4892,6 +4937,9 @@ class ProductVariantRow extends DataClass
       barcodeSource: data.barcodeSource.present
           ? data.barcodeSource.value
           : this.barcodeSource,
+      barcodeGeneratedAtMs: data.barcodeGeneratedAtMs.present
+          ? data.barcodeGeneratedAtMs.value
+          : this.barcodeGeneratedAtMs,
     );
   }
 
@@ -4916,7 +4964,8 @@ class ProductVariantRow extends DataClass
           ..write('currentSupplierId: $currentSupplierId, ')
           ..write('targetStockAtomic: $targetStockAtomic, ')
           ..write('sortOrder: $sortOrder, ')
-          ..write('barcodeSource: $barcodeSource')
+          ..write('barcodeSource: $barcodeSource, ')
+          ..write('barcodeGeneratedAtMs: $barcodeGeneratedAtMs')
           ..write(')'))
         .toString();
   }
@@ -4942,6 +4991,7 @@ class ProductVariantRow extends DataClass
     targetStockAtomic,
     sortOrder,
     barcodeSource,
+    barcodeGeneratedAtMs,
   );
   @override
   bool operator ==(Object other) =>
@@ -4965,7 +5015,8 @@ class ProductVariantRow extends DataClass
           other.currentSupplierId == this.currentSupplierId &&
           other.targetStockAtomic == this.targetStockAtomic &&
           other.sortOrder == this.sortOrder &&
-          other.barcodeSource == this.barcodeSource);
+          other.barcodeSource == this.barcodeSource &&
+          other.barcodeGeneratedAtMs == this.barcodeGeneratedAtMs);
 }
 
 class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
@@ -4988,6 +5039,7 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
   final Value<int?> targetStockAtomic;
   final Value<int> sortOrder;
   final Value<String?> barcodeSource;
+  final Value<int?> barcodeGeneratedAtMs;
   final Value<int> rowid;
   const ProductVariantsCompanion({
     this.id = const Value.absent(),
@@ -5009,6 +5061,7 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
     this.targetStockAtomic = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.barcodeSource = const Value.absent(),
+    this.barcodeGeneratedAtMs = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProductVariantsCompanion.insert({
@@ -5031,6 +5084,7 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
     this.targetStockAtomic = const Value.absent(),
     required int sortOrder,
     this.barcodeSource = const Value.absent(),
+    this.barcodeGeneratedAtMs = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        productId = Value(productId),
@@ -5056,6 +5110,7 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
     Expression<int>? targetStockAtomic,
     Expression<int>? sortOrder,
     Expression<String>? barcodeSource,
+    Expression<int>? barcodeGeneratedAtMs,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5080,6 +5135,8 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
       if (targetStockAtomic != null) 'target_stock_atomic': targetStockAtomic,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (barcodeSource != null) 'barcode_source': barcodeSource,
+      if (barcodeGeneratedAtMs != null)
+        'barcode_generated_at_ms': barcodeGeneratedAtMs,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5104,6 +5161,7 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
     Value<int?>? targetStockAtomic,
     Value<int>? sortOrder,
     Value<String?>? barcodeSource,
+    Value<int?>? barcodeGeneratedAtMs,
     Value<int>? rowid,
   }) {
     return ProductVariantsCompanion(
@@ -5126,6 +5184,7 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
       targetStockAtomic: targetStockAtomic ?? this.targetStockAtomic,
       sortOrder: sortOrder ?? this.sortOrder,
       barcodeSource: barcodeSource ?? this.barcodeSource,
+      barcodeGeneratedAtMs: barcodeGeneratedAtMs ?? this.barcodeGeneratedAtMs,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5190,6 +5249,11 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
     if (barcodeSource.present) {
       map['barcode_source'] = Variable<String>(barcodeSource.value);
     }
+    if (barcodeGeneratedAtMs.present) {
+      map['barcode_generated_at_ms'] = Variable<int>(
+        barcodeGeneratedAtMs.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5218,6 +5282,7 @@ class ProductVariantsCompanion extends UpdateCompanion<ProductVariantRow> {
           ..write('targetStockAtomic: $targetStockAtomic, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('barcodeSource: $barcodeSource, ')
+          ..write('barcodeGeneratedAtMs: $barcodeGeneratedAtMs, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -34433,6 +34498,7 @@ typedef $$ProductVariantsTableCreateCompanionBuilder =
       Value<int?> targetStockAtomic,
       required int sortOrder,
       Value<String?> barcodeSource,
+      Value<int?> barcodeGeneratedAtMs,
       Value<int> rowid,
     });
 typedef $$ProductVariantsTableUpdateCompanionBuilder =
@@ -34456,6 +34522,7 @@ typedef $$ProductVariantsTableUpdateCompanionBuilder =
       Value<int?> targetStockAtomic,
       Value<int> sortOrder,
       Value<String?> barcodeSource,
+      Value<int?> barcodeGeneratedAtMs,
       Value<int> rowid,
     });
 
@@ -34706,6 +34773,11 @@ class $$ProductVariantsTableFilterComposer
 
   ColumnFilters<String> get barcodeSource => $composableBuilder(
     column: $table.barcodeSource,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get barcodeGeneratedAtMs => $composableBuilder(
+    column: $table.barcodeGeneratedAtMs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -34976,6 +35048,11 @@ class $$ProductVariantsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get barcodeGeneratedAtMs => $composableBuilder(
+    column: $table.barcodeGeneratedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProductsTableOrderingComposer get productId {
     final $$ProductsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -35100,6 +35177,11 @@ class $$ProductVariantsTableAnnotationComposer
 
   GeneratedColumn<String> get barcodeSource => $composableBuilder(
     column: $table.barcodeSource,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get barcodeGeneratedAtMs => $composableBuilder(
+    column: $table.barcodeGeneratedAtMs,
     builder: (column) => column,
   );
 
@@ -35334,6 +35416,7 @@ class $$ProductVariantsTableTableManager
                 Value<int?> targetStockAtomic = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> barcodeSource = const Value.absent(),
+                Value<int?> barcodeGeneratedAtMs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductVariantsCompanion(
                 id: id,
@@ -35355,6 +35438,7 @@ class $$ProductVariantsTableTableManager
                 targetStockAtomic: targetStockAtomic,
                 sortOrder: sortOrder,
                 barcodeSource: barcodeSource,
+                barcodeGeneratedAtMs: barcodeGeneratedAtMs,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -35378,6 +35462,7 @@ class $$ProductVariantsTableTableManager
                 Value<int?> targetStockAtomic = const Value.absent(),
                 required int sortOrder,
                 Value<String?> barcodeSource = const Value.absent(),
+                Value<int?> barcodeGeneratedAtMs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductVariantsCompanion.insert(
                 id: id,
@@ -35399,6 +35484,7 @@ class $$ProductVariantsTableTableManager
                 targetStockAtomic: targetStockAtomic,
                 sortOrder: sortOrder,
                 barcodeSource: barcodeSource,
+                barcodeGeneratedAtMs: barcodeGeneratedAtMs,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

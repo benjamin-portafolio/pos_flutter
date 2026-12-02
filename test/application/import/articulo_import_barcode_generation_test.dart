@@ -330,7 +330,7 @@ void main() {
               remote.requests.where((r) => r.kind == 'single'),
               hasLength(2),
             );
-            expect(await allocation.remaining(), 1000);
+            expect(await allocation.remaining(), 100);
           }
           final exporter = DriftArticuloCatalogExportService(
             productoDao: h.db.productoDao,
@@ -599,11 +599,11 @@ void main() {
             expect((await execute(report)).productosCreados, 2);
             final variants = await h.db.select(h.db.productVariants).get();
             expect(variants.map((v) => v.barcode).toSet(), {
-              serverBarcode(1),
-              serverBarcode(2),
+              serverBarcode(1, formatVersion: 2),
+              serverBarcode(2, formatVersion: 2),
             });
             expect(remote.requests, hasLength(calls));
-            expect(await allocation.remaining(), 998);
+            expect(await allocation.remaining(), 98);
           },
         );
         test(
@@ -621,7 +621,7 @@ void main() {
             );
             expect(await h.db.select(h.db.products).get(), isEmpty);
             expect(await issues(), 1);
-            expect(await allocation.remaining(), 1000);
+            expect(await allocation.remaining(), 100);
             final pending = await allocation.pendingRequest('single');
             expect(pending, remote.requests.last.id);
             expect(
@@ -632,13 +632,16 @@ void main() {
             expect(remote.requests, hasLength(3)); // bloque y dos singles
             wifi.changes.add(true);
             await Future<void>.delayed(Duration.zero);
-            expect(await generator.generate(), serverBarcode(1002));
+            expect(
+              await generator.generate(),
+              serverBarcode(102, formatVersion: 2),
+            );
             expect(remote.requests.last.id, pending);
             expect(
               remote.responses,
               hasLength(3),
             ); // mismo request, ninguna alternativa
-            expect(await allocation.remaining(), 1000);
+            expect(await allocation.remaining(), 100);
           },
         );
       }
@@ -673,18 +676,24 @@ class _Remote implements BarcodeReservationGateway {
   final requests = <({String id, String kind})>[];
   final responses = <String, Map<String, Object?>>{};
   @override
-  Future<Map<String, Object?>> reserve(String requestId, String kind) async {
+  Future<Map<String, Object?>> reserve(
+    String requestId,
+    String kind, {
+    int formatVersion = 1,
+  }) async {
     requests.add((id: requestId, kind: kind));
     final response = responses.putIfAbsent(requestId, () {
       final start = next;
-      next += kind == 'block' ? 1000 : 1;
+      next += kind == 'block' ? barcodeBlockSize(formatVersion) : 1;
       return {
         'block_id': requestId,
         'installation_id': installation,
         'kind': kind,
+        'format_version': formatVersion,
         'range_start': '$start',
         'range_end': '${next - 1}',
-        if (kind == 'single') 'barcode': serverBarcode(start),
+        if (kind == 'single')
+          'barcode': serverBarcode(start, formatVersion: formatVersion),
       };
     });
     if (kind == 'single' && ++singles == loseSingle) {

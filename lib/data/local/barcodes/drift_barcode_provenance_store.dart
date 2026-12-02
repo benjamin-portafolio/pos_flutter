@@ -8,6 +8,18 @@ class DriftBarcodeProvenanceStore implements BarcodeProvenanceStore {
   DriftBarcodeProvenanceStore(this.db);
   final AppDatabase db;
   @override
+  Future<int?> generatedAtMs(String? code) async {
+    if (code == null) return null;
+    final row = await db
+        .customSelect(
+          'SELECT generated_at_ms FROM barcode_local_issues WHERE barcode=?',
+          variables: [Variable(code)],
+        )
+        .getSingleOrNull();
+    return row?.readNullable<int>('generated_at_ms');
+  }
+
+  @override
   Future<String?> resolve(
     String? code,
     String? requested, {

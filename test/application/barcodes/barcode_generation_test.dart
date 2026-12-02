@@ -31,20 +31,28 @@ class _Wifi implements DeviceWifiConnectivity {
 class _Remote implements BarcodeReservationGateway {
   int next = 1, calls = 0;
   bool loseResponse = false;
+  bool legacy = false;
   final reservations = <String, Map<String, Object?>>{};
   @override
-  Future<Map<String, Object?>> reserve(String id, String kind) async {
+  Future<Map<String, Object?>> reserve(
+    String id,
+    String kind, {
+    int formatVersion = 1,
+  }) async {
     calls++;
     final result = reservations.putIfAbsent(id, () {
       final start = next;
-      next += kind == 'block' ? 1000 : 1;
+      final format = legacy ? 1 : formatVersion;
+      next += kind == 'block' ? barcodeBlockSize(format) : 1;
       return {
         'block_id': id,
         'installation_id': 'tablet',
         'kind': kind,
+        if (!legacy) 'format_version': format,
         'range_start': '$start',
         'range_end': '${next - 1}',
-        if (kind == 'single') 'barcode': serverBarcode(start),
+        if (kind == 'single')
+          'barcode': serverBarcode(start, formatVersion: format),
       };
     });
     if (loseResponse && kind == 'single') {
@@ -94,15 +102,55 @@ void main() {
     await dir.delete(recursive: true);
   });
   test(
+    'an older server response stays intact until compact allocation is available',
+    () async {
+      remote.legacy = true;
+      expect(await service.generate(), serverBarcode(1001));
+      expect(remote.calls, 2);
+      expect(await store.remaining(), 0);
+      remote.legacy = false;
+      expect(await service.generate(), serverBarcode(1102, formatVersion: 2));
+      expect(await store.remaining(), 100);
+      wifi.connected = false;
+      expect(await service.generate(), serverBarcode(1002, formatVersion: 2));
+      final old = await db
+          .customSelect(
+            'SELECT next_value,range_end FROM barcode_local_blocks WHERE format_version=1',
+          )
+          .getSingle();
+      expect(old.read<int>('next_value'), old.read<int>('range_end') + 1);
+    },
+  );
+  test(
+    'resolves a durable v1 block before obtaining the first compact block',
+    () async {
+      final request = await store.createRequest('block');
+      await db.customStatement(
+        'UPDATE barcode_requests SET format_version=1 WHERE request_id=?',
+        [request],
+      );
+      expect(await service.generate(), serverBarcode(1101, formatVersion: 2));
+      expect(remote.calls, 3);
+      expect(await store.pendingRequest('block'), isNull);
+      expect(await store.remaining(), 100);
+      expect(remote.reservations[request]!['format_version'], 1);
+      wifi.connected = false;
+      expect(await service.generate(), serverBarcode(1001, formatVersion: 2));
+    },
+  );
+  test(
     'online reserves a single without spending offline block and coalesces double press',
     () async {
       final results = await Future.wait([
         service.generate(),
         service.generate(),
       ]);
-      expect(results, [serverBarcode(1001), serverBarcode(1001)]);
+      expect(results, [
+        serverBarcode(101, formatVersion: 2),
+        serverBarcode(101, formatVersion: 2),
+      ]);
       expect(remote.calls, 2);
-      expect(await store.remaining(), 1000);
+      expect(await store.remaining(), 100);
       expect(
         (await db.customSelect('SELECT * FROM barcode_local_issues').get())
             .length,
@@ -116,9 +164,15 @@ void main() {
       await service.generate();
       wifi.connected = false;
       final first = await service.generate(), second = await service.generate();
-      expect([first, second], [serverBarcode(1), serverBarcode(2)]);
+      expect(
+        [first, second],
+        [
+          serverBarcode(1, formatVersion: 2),
+          serverBarcode(2, formatVersion: 2),
+        ],
+      );
       expect(remote.calls, 2);
-      expect(await store.remaining(), 998);
+      expect(await store.remaining(), 98);
       expect(
         await DriftBarcodeProvenanceStore(db).resolve(first, 'scanned'),
         'generated',
@@ -139,29 +193,29 @@ void main() {
     () async {
       remote.loseResponse = true;
       await expectLater(service.generate(), throwsA(isA<TimeoutException>()));
-      expect(await store.remaining(), 1000);
+      expect(await store.remaining(), 100);
       final request = await store.pendingRequest('single');
       expect(request, isNotNull);
       await expectLater(service.generate(), throwsStateError);
       expect(remote.calls, 2);
       wifi.changes.add(true);
       await Future<void>.delayed(Duration.zero);
-      expect(await service.generate(), serverBarcode(1001));
-      expect(remote.next, 1002);
+      expect(await service.generate(), serverBarcode(101, formatVersion: 2));
+      expect(remote.next, 102);
       expect(await store.pendingRequest('single'), isNull);
-      expect(await store.remaining(), 1000);
+      expect(await store.remaining(), 100);
     },
   );
-  test('refills at 100 and accepts successive exclusive blocks', () async {
+  test('refills at 10 and accepts successive exclusive blocks', () async {
     await service.generate();
     wifi.connected = false;
-    for (var i = 0; i < 900; i++) {
+    for (var i = 0; i < 90; i++) {
       await service.generate();
     }
-    expect(await store.remaining(), 100);
+    expect(await store.remaining(), 10);
     wifi.connected = true;
     await service.generate();
-    expect(await store.remaining(), 1100);
+    expect(await store.remaining(), 110);
     expect(
       remote.reservations.values.where((b) => b['kind'] == 'block').length,
       2,
@@ -189,11 +243,8 @@ void main() {
         List.generate(20, (_) => store.consumeStandalone()),
       );
       expect(codes.toSet().length, 20);
-      expect(
-        codes.every((c) => RegExp(r'^2901[0-9]{28}$').hasMatch(c)),
-        isTrue,
-      );
-      expect(await service.generate(), matches(RegExp(r'^2901[0-9]{28}$')));
+      expect(codes.every((c) => RegExp(r'^29[0-9]{16}$').hasMatch(c)), isTrue);
+      expect(await service.generate(), matches(RegExp(r'^29[0-9]{16}$')));
       expect(remote.calls, 0);
       expect(wifi.checks, 0);
       expect(await db.select(db.events).get(), isEmpty);
@@ -205,11 +256,11 @@ void main() {
     () async {
       await service.generate();
       wifi.connected = false;
-      expect(await service.generate(), serverBarcode(1));
+      expect(await service.generate(), serverBarcode(1, formatVersion: 2));
       await db.customStatement(
         'UPDATE barcode_local_blocks SET next_value=range_start',
       );
-      expect(await service.generate(), serverBarcode(2));
+      expect(await service.generate(), serverBarcode(2, formatVersion: 2));
       final clone = DriftBarcodeAllocationStore(
         db: db,
         installationId: 'tablet',
@@ -233,15 +284,15 @@ void main() {
       );
       final second = await store.consumeStandalone();
       expect(first, isNot(second));
-      expect(second.substring(16), '0000000000000002');
+      expect(second.substring(14), '0002');
       final clone = DriftBarcodeAllocationStore(
         db: db,
         installationId: 'tablet',
         fence: BarcodeConsumptionFence(File('${dir.path}/clone')),
       );
       expect(
-        (await clone.consumeStandalone()).substring(0, 16),
-        isNot(first.substring(0, 16)),
+        (await clone.consumeStandalone()).substring(0, 14),
+        isNot(first.substring(0, 14)),
       );
     },
   );
@@ -261,7 +312,7 @@ void main() {
         1,
       );
       await db.customStatement('DROP TRIGGER fail_issue');
-      expect(await store.consumeOffline(), serverBarcode(2));
+      expect(await store.consumeOffline(), serverBarcode(2, formatVersion: 2));
     },
   );
   test(
@@ -275,7 +326,7 @@ void main() {
       expect(await store.pendingRequest('single'), isNull);
       wifi.changes.add(true);
       await Future<void>.delayed(Duration.zero);
-      expect(await service.generate(), serverBarcode(1002));
+      expect(await service.generate(), serverBarcode(102, formatVersion: 2));
     },
   );
   test(
@@ -337,7 +388,7 @@ void main() {
         'manual',
       );
       await expectLater(
-        p.resolve(serverBarcode(42), 'manual'),
+        p.resolve(serverBarcode(42, formatVersion: 2), 'manual'),
         throwsStateError,
       );
       await expectLater(p.resolve('123', 'generated'), throwsStateError);

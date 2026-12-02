@@ -234,8 +234,13 @@ class SqliteBaselineBootstrapInstaller implements BaselineBootstrapInstaller {
                   }
                   if (local['barcode_source'] == 'generated') {
                     await db.customStatement(
-                      'INSERT INTO barcode_local_issues(barcode,installation_id,first_variant_id) VALUES(?,?,?)',
-                      [local['barcode'], 'synced', local['id']],
+                      'INSERT INTO barcode_local_issues(barcode,installation_id,first_variant_id,generated_at_ms) VALUES(?,?,?,?)',
+                      [
+                        local['barcode'],
+                        'synced',
+                        local['id'],
+                        local['barcode_generated_at_ms'],
+                      ],
                     );
                   }
                 }

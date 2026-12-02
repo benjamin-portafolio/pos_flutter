@@ -45,6 +45,13 @@ void main() {
         final variant = state.variantes.single;
         expect(variant.codigoBarras, first);
         expect(variant.barcodeSource, 'generated');
+        expect(variant.barcodeGeneratedAtMs, isNotNull);
+        expect(
+          ProductoCreadoPayload.fromJson(
+            creation.payload,
+          ).variantes.single.barcodeGeneratedAtMs,
+          variant.barcodeGeneratedAtMs,
+        );
         expect(
           (await h.repository.obtenerDetalle(
             creation.aggregateId,

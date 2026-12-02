@@ -51,6 +51,7 @@ class RecoveryBootstrapRowMapper {
       row = {
         'current_supplier_id': null,
         'target_stock_atomic': null,
+        'barcode_generated_at_ms': null,
         'barcode_source': row['barcode'] == null ? null : 'unknown',
         ...row,
       };

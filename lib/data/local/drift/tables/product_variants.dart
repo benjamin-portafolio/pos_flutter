@@ -71,6 +71,12 @@ class ProductVariants extends Table with CommonFields {
   /// Emission/capture provenance, null only without barcode; legacy is unknown.
   TextColumn get barcodeSource => text().nullable()();
 
+  /// Immutable issuance UTC milliseconds mirrored from the issue ledger for
+  /// transport/recovery. Null means no proven date, including legacy codes.
+  IntColumn get barcodeGeneratedAtMs => integer().nullable().customConstraint(
+    'NULL CHECK(barcode_generated_at_ms IS NULL OR barcode_generated_at_ms BETWEEN 1 AND 9007199254740991)',
+  )();
+
   @override
   Set<Column> get primaryKey => {id};
 

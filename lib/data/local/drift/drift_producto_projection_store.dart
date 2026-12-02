@@ -30,6 +30,7 @@ class DriftProductoProjectionStore
     String? source,
     String id,
     int? sequence,
+    int? generatedAtMs,
   ) async {
     if (code == null || sequence == null) return;
     await _productoDao.attachedDatabase.customStatement(
@@ -38,8 +39,8 @@ class DriftProductoProjectionStore
     );
     if (source != 'generated') return;
     await _productoDao.attachedDatabase.customStatement(
-      'INSERT OR IGNORE INTO barcode_local_issues(barcode,installation_id,first_variant_id) VALUES(?,?,?)',
-      [code, 'synced', id],
+      'INSERT OR IGNORE INTO barcode_local_issues(barcode,installation_id,first_variant_id,generated_at_ms) VALUES(?,?,?,?)',
+      [code, 'synced', id, generatedAtMs],
     );
   }
 
@@ -81,6 +82,7 @@ class DriftProductoProjectionStore
           costoEstandarMenor: variant.costoEstandarMenor,
           codigoBarras: variant.codigoBarras,
           barcodeSource: variant.barcodeSource,
+          barcodeGeneratedAtMs: variant.barcodeGeneratedAtMs,
           inventoryItemId: variant.inventoryItemId,
           replenishment: variant.replenishment,
           minimumStockAtomic: variant.minimumStockAtomic,
@@ -309,6 +311,7 @@ class DriftProductoProjectionStore
         v.barcodeSource,
         v.id,
         event.serverSequence,
+        v.barcodeGeneratedAtMs,
       );
       final existing = await findVariantById(v.id);
       if (existing == null) {
@@ -320,6 +323,7 @@ class DriftProductoProjectionStore
             nameKey: v.nameKey,
             codigoBarras: v.codigoBarras,
             barcodeSource: v.barcodeSource,
+            barcodeGeneratedAtMs: v.barcodeGeneratedAtMs,
             precioVentaMenor: v.precioVentaMenor,
             costoEstandarMenor: v.costoEstandarMenor,
             inventoryItemId: v.inventoryItemId,
@@ -348,6 +352,7 @@ class DriftProductoProjectionStore
             nameKey: Value(v.nameKey),
             barcode: Value(v.codigoBarras),
             barcodeSource: Value(v.barcodeSource),
+            barcodeGeneratedAtMs: Value(v.barcodeGeneratedAtMs),
             salePriceMinor: Value(v.precioVentaMenor),
             standardCostMinor: Value(v.costoEstandarMenor),
             inventoryItemId: Value(v.inventoryItemId),
@@ -464,6 +469,7 @@ class DriftProductoProjectionStore
       projection.barcodeSource,
       projection.id,
       projection.lastServerSequence,
+      projection.barcodeGeneratedAtMs,
     );
     await _productoDao.insertarVariante(
       drift.ProductVariantsCompanion.insert(
@@ -472,6 +478,7 @@ class DriftProductoProjectionStore
         name: Value(projection.nombre),
         nameKey: Value(projection.nameKey),
         barcode: Value(projection.codigoBarras),
+        barcodeGeneratedAtMs: Value(projection.barcodeGeneratedAtMs),
         barcodeSource: Value(
           normalizeBarcodeSource(
             projection.codigoBarras,
@@ -617,6 +624,7 @@ class DriftProductoProjectionStore
       nameKey: row.nameKey,
       codigoBarras: row.barcode,
       barcodeSource: row.barcodeSource,
+      barcodeGeneratedAtMs: row.barcodeGeneratedAtMs,
       precioVentaMenor: row.salePriceMinor,
       costoEstandarMenor: row.standardCostMinor,
       inventoryItemId: row.inventoryItemId,
