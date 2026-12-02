@@ -389,7 +389,7 @@ void main() {
     tester,
   ) async {
     final servicio = _FakeBatchService();
-    await revisar(tester, servicio, barcode: ' generar ');
+    await revisar(tester, servicio, barcode: ' Si ');
     await tester.scrollUntilVisible(
       find.byKey(const Key('bulk_import_valid_count')),
       -100,
@@ -421,7 +421,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final servicio = _FakeBatchService(gate: Completer<void>());
-    await revisar(tester, servicio, barcode: 'GENERAR');
+    await revisar(tester, servicio, barcode: 'si');
     await tester.tap(find.byKey(const Key('confirm_bulk_import_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('accept_bulk_import_dialog')));

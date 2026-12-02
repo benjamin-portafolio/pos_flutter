@@ -106,7 +106,7 @@ class ArticuloImportVariante {
   final String? codigoBarras;
 
   /// Intención de alta; se resuelve solo después de confirmar, antes del lote.
-  /// Nunca se transporta GENERAR como código al dominio o a los eventos.
+  /// Nunca se transporta si como código al dominio o a los eventos.
   final bool generarCodigoBarras;
   final bool seguimientoExistencias;
 
@@ -185,11 +185,19 @@ class ArticuloImportReporte {
     (total, producto) => total + producto.variantes.length,
   );
 
-  int get codigosPorGenerar => productos.fold(
-    0,
-    (total, producto) =>
-        total + producto.variantes.where((v) => v.generarCodigoBarras).length,
-  );
+  int get codigosPorGenerar =>
+      productos.fold(
+        0,
+        (total, producto) =>
+            total +
+            producto.variantes.where((v) => v.generarCodigoBarras).length,
+      ) +
+      productosConCambios.fold<int>(
+        0,
+        (total, producto) =>
+            total +
+            producto.variantes.where((v) => v.generarCodigoBarras).length,
+      );
 
   int get filasConCambios =>
       productosConCambios.fold(0, (n, p) => n + p.lineas.length);

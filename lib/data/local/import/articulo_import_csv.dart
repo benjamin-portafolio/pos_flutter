@@ -448,10 +448,10 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
           : '';
       final recurso = conVariantes ? campos[15].trim() : '';
       if (_solicitaGeneracion(campos[conIds ? 11 : 9]) &&
-          (existente || accion == 'si' || accionVariante == 'si')) {
+          (accion == 'si' || accionVariante == 'si')) {
         error(
           'codigo_barras',
-          'GENERAR solo se admite en altas nuevas, no en actualizaciones ni eliminaciones.',
+          'No se admite generar un código con si al eliminar productos o retirar variantes.',
         );
       }
       if (!{'', 'si', 'no'}.contains(accionVariante)) {
@@ -803,6 +803,7 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
               precioVentaMinor: fila.precioVentaMinor,
               precioCosteMinor: fila.precioCosteMinor,
               codigoBarras: fila.codigoBarras,
+              generarCodigoBarras: fila.generarCodigoBarras,
               seguimiento: seguimientoPorVariante[fila.variantId],
               recursoInventarioId: recursos[fila.variantId],
             ),
@@ -816,7 +817,8 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
           grupo.any((fila) {
             final v = catalogo.variantesPorId[fila.variantId]!;
             final seguimiento = seguimientoPorVariante[fila.variantId];
-            return (fila.replenishment.hasSupplier &&
+            return fila.generarCodigoBarras ||
+                (fila.replenishment.hasSupplier &&
                     fila.replenishment.supplierId != v.currentSupplierId) ||
                 (fila.replenishment.hasTarget &&
                     fila.replenishment.targetAtomic != v.targetStockAtomic) ||
@@ -1019,7 +1021,7 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
       seguimiento: seguimiento!,
       existenciasAtomic: existencias ?? 0,
       codigoBarras: codigoBarras,
-      generarCodigoBarras: !existente && _solicitaGeneracion(campos[9]),
+      generarCodigoBarras: _solicitaGeneracion(campos[9]),
     );
   }
 
@@ -1305,7 +1307,7 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
   }
 
   static bool _solicitaGeneracion(String valor) =>
-      unorm.nfkc(valor).trim().toUpperCase() == 'GENERAR';
+      unorm.nfkc(valor).trim().toLowerCase() == 'si';
 
   String? _codigoBarras(String valor, List<ArticuloImportError> errores) {
     final normalizado = unorm.nfkc(valor).trim();

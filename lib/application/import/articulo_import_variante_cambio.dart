@@ -13,6 +13,7 @@ class ArticuloImportVarianteCambio {
     this.nombre,
     this.precioCosteMinor,
     this.codigoBarras,
+    this.generarCodigoBarras = false,
     this.seguimiento,
     this.recursoInventarioId,
   });
@@ -25,6 +26,9 @@ class ArticuloImportVarianteCambio {
   final CambioExplicito<int?> offerPrice;
   final int? precioCosteMinor;
   final String? codigoBarras;
+
+  /// Se resuelve después de confirmar y antes de guardar el lote.
+  final bool generarCodigoBarras;
   final bool? seguimiento;
   final String? recursoInventarioId;
 }

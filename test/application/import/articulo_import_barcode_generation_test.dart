@@ -38,7 +38,7 @@ const _formats = [
   ArticuloCsvContract.columnasSimplificadas,
 ];
 
-Map<String, String> _row(String name, {String barcode = 'GENERAR'}) => {
+Map<String, String> _row(String name, {String barcode = 'si'}) => {
   'nombre_articulo': name,
   'tipo_venta': 'unidad',
   'precio_venta': '10',
@@ -228,7 +228,7 @@ void main() {
             () async {
               final content = _csv(
                 [
-                  _row('Nuevo', barcode: '  gEnErAr  '),
+                  _row('Nuevo', barcode: '  sI  '),
                   _row('Numérico', barcode: ' 001234 '),
                   _row('Vacío', barcode: '  '),
                 ],
@@ -301,7 +301,10 @@ void main() {
           expect(variants.where((v) => v.barcode == null), hasLength(1));
           expect(await issues(), 2);
           final events = await h.db.select(h.db.events).get();
-          expect(events.every((e) => !e.payload.contains('GENERAR')), isTrue);
+          expect(
+            events.every((e) => !e.payload.contains('"barcode":"si"')),
+            isTrue,
+          );
           final generatedPayloads = [
             for (final e in events)
               for (final v
@@ -341,7 +344,7 @@ void main() {
             ArticuloExportFiltro.sinFiltros,
           );
           final csv = await File(file.ruta).readAsString();
-          expect(csv, isNot(contains('GENERAR')));
+          expect(csv, isNot(contains(',si,')));
           for (final v in generated) {
             expect(csv, contains(v.barcode!));
           }
@@ -352,8 +355,18 @@ void main() {
         },
       );
 
-      for (final action in ['', 'eliminar_producto', 'eliminar_variante']) {
-        test('rechaza GENERAR por línea en edición/retiro: $action', () async {
+      test('GENERAR deja de ser una intención válida y no consume', () async {
+        final report = await preparation.preparar(
+          _csv([_row('Nuevo', barcode: 'GENERAR')]),
+        );
+        expect(report.errores.any((e) => e.columna == 'codigo_barras'), isTrue);
+        expect(report.codigosPorGenerar, 0);
+        expect(report.productos, isEmpty);
+        expect(await issues(), 0);
+      });
+
+      for (final action in ['eliminar_producto', 'eliminar_variante']) {
+        test('rechaza si por línea en edición/retiro: $action', () async {
           await h.commands.crearArticulo(
             CrearArticuloCommand.conVariantes(
               nombre: 'Existente',
@@ -375,7 +388,7 @@ void main() {
           final vs = await h.db.select(h.db.productVariants).get();
           final content = _csv([
             {
-              ..._row('Existente', barcode: ' generar '),
+              ..._row('Existente', barcode: ' Si '),
               'product_id': p.id,
               'variant_id': vs[0].id,
               'nombre_variante': vs[0].name!,
@@ -400,7 +413,7 @@ void main() {
             report.errores
                 .firstWhere((e) => e.columna == 'codigo_barras')
                 .motivo,
-            contains('altas nuevas'),
+            contains('al eliminar'),
           );
           expect(report.productosConCambios, isEmpty);
           expect(report.productosSinCambios, isEmpty);
@@ -412,49 +425,59 @@ void main() {
         });
       }
 
-      test(
-        'archivo mixto actualiza un existente y genera solo para el alta',
-        () async {
-          await h.commands.crearArticulo(
-            CrearArticuloCommand.conVariantes(
-              nombre: 'Existente',
-              variantes: const [
-                CrearArticuloVarianteCommand(
-                  nombre: null,
-                  precioVenta: '10',
-                  costoEstandar: null,
-                  codigoBarras: '001',
+      for (final columns in _formats.skip(1)) {
+        for (final previousBarcode in [null, '001']) {
+          test(
+            'formato ${columns.length}: genera para actualización ($previousBarcode) y alta',
+            () async {
+              await h.commands.crearArticulo(
+                CrearArticuloCommand.conVariantes(
+                  nombre: 'Existente',
+                  variantes: [
+                    CrearArticuloVarianteCommand(
+                      nombre: null,
+                      precioVenta: '10',
+                      costoEstandar: null,
+                      codigoBarras: previousBarcode,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+              final p = (await h.db.select(h.db.products).get()).single;
+              final v = (await h.db.select(h.db.productVariants).get()).single;
+              final report = await preparation.preparar(
+                _csv([
+                  {
+                    ..._row('Existente', barcode: ' si '),
+                    'product_id': p.id,
+                    'variant_id': v.id,
+                    'precio_venta': '10',
+                  },
+                  _row('Nuevo'),
+                ], columns: columns),
+              );
+              expect(report.errores, isEmpty);
+              expect(report.productosConCambios, hasLength(1));
+              final result = await execute(report);
+              expect(result.productosCreados, 1);
+              expect(result.productosActualizados, 1);
+              expect(report.codigosPorGenerar, 2);
+              expect(await issues(), 2);
+              final updated = (await h.db.select(h.db.productVariants).get())
+                  .singleWhere((row) => row.id == v.id);
+              expect(updated.barcode, isNot(previousBarcode));
+              expect(updated.barcode, isNotNull);
+              expect(updated.barcodeSource, 'generated');
+              expect(
+                (await h.tracking.products.snapshot(
+                  p.id,
+                )).variantes.single.precioVentaMenor,
+                1000,
+              );
+            },
           );
-          final p = (await h.db.select(h.db.products).get()).single;
-          final v = (await h.db.select(h.db.productVariants).get()).single;
-          final report = await preparation.preparar(
-            _csv([
-              {
-                ..._row('Existente', barcode: '001'),
-                'product_id': p.id,
-                'variant_id': v.id,
-                'precio_venta': '12',
-              },
-              _row('Nuevo'),
-            ]),
-          );
-          expect(report.errores, isEmpty);
-          expect(report.productosConCambios, hasLength(1));
-          final result = await execute(report);
-          expect(result.productosCreados, 1);
-          expect(result.productosActualizados, 1);
-          expect(await issues(), 1);
-          expect(
-            (await h.tracking.products.snapshot(
-              p.id,
-            )).variantes.single.precioVentaMenor,
-            1200,
-          );
-        },
-      );
+        }
+      }
 
       test(
         'rollback del lote conserva emisiones y no reutiliza códigos',

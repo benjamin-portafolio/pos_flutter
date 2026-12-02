@@ -1,37 +1,44 @@
 # Verificación de importación CSV
 
-Actualización: 2026-12-01. Las secciones de oferta/eliminación
+Actualización: 2026-12-02. Las secciones de oferta/eliminación
 conservan evidencia histórica; el formato público vigente es el
 [simplificado de 16 columnas](csv_simplificado_verificacion.md).
 
-## Generación CSV — 2026-12-01
+## Generación CSV — 2026-12-02
 
-`codigo_barras=GENERAR` permite altas con códigos generados en los siete contratos
+Validación del cambio `GENERAR` → `si` y generación al actualizar: `dart analyze`
+sin problemas; 90 pruebas aprobadas en `articulo_import_barcode_generation_test.dart`
+y `bulk_import_screen_test.dart`. Incluye los seis formatos con IDs, variantes con
+y sin código previo, reemplazo sin otros cambios y procedencia generated en ambos
+modos. La suite global Windows se interrumpió tras 1.755 pruebas aprobadas y 75
+fallidas fuera de estos archivos, con rutas de fixtures ausentes, acceso a archivos,
+apertura de SQLite y tiempos de espera; no se declara regresión global verde.
+
+`codigo_barras=si` permite altas y actualizaciones con códigos generados en los siete contratos
 exactos admitidos (10, 12, oferta legada, oferta/eliminación, variantes, reposición
 v2 y simplificado). Se conservan separadores coma/punto y coma, códigos numéricos,
 vacíos, límite 500 filas y lotes de 50 productos. No hay nuevos encabezados,
 migraciones ni modificaciones NestJS. Contrato detallado:
-[generación](../architecture/barcode_generation.md#generar-en-la-carga-masiva-csv).
+[generación](../architecture/barcode_generation.md#generación-con-si-en-la-carga-masiva-csv).
 
 Ejemplo en el formato público:
 
 ```csv
 product_id,variant_id,categoria,nombre_articulo,tipo_venta,unidad_venta,nombre_variante,precio_venta,precio_oferta,precio_coste,seguimiento_existencias,existencias,existencias_objetivo,codigo_barras,proveedor_actual,eliminar_variante
-,,,Camiseta,unidad,,Chica,25,,,no,,,GENERAR,,
-,,,Camiseta,unidad,,Grande,30,,,no,,,generar,,
+,,,Camiseta,unidad,,Chica,25,,,no,,,si,,
+,,,Camiseta,unidad,,Grande,30,,,no,,,si,,
 ```
 
 La revisión anuncia dos variantes por generar sin consumir códigos. Solo confirmar
 inicia generación secuencial antes de la transacción; se guarda con los comandos
 y eventos existentes y origen generated acreditado. Cancelar antes de confirmar
-no escribe; fallar después de consumir no devuelve números. Actualizaciones y
-eliminaciones con GENERAR se rechazan por línea. No genera para filas excluidas.
+no escribe; fallar después de consumir no devuelve números. Las eliminaciones con si se rechazan por línea. No genera para filas excluidas.
 La falla de generación conserva el avance ya guardado y detiene los lotes restantes;
 no relaja reintentos inciertos ni consume un bloque como fallback. Exportar devuelve
 los códigos definitivos.
 
 Cobertura nueva: `test/application/import/articulo_import_barcode_generation_test.dart`
-(49 casos), incluidos dos recorridos de pantalla con el generador real, más
+(ampliada a actualizaciones con y sin código previo), incluidos dos recorridos de pantalla con el generador real, más
 revisión/cancelación/doble confirmación y estado detenido en
 `bulk_import_screen_test.dart`. Ensaya generación y procedencia reales con SQLite
 independiente, archivo de consumo temporal, comandos/eventos/proyecciones reales

@@ -14,6 +14,7 @@ import 'articulo_catalog_import_service.dart';
 import 'articulo_import_lote_fallido.dart';
 import 'articulo_import_progreso.dart';
 import 'articulo_import_actualizacion.dart';
+import 'articulo_import_variante_cambio.dart';
 import 'articulo_import_eliminacion.dart';
 
 /// Ejecuta altas, actualizaciones y eliminaciones; las omisiones se cuentan.
@@ -64,6 +65,7 @@ class ArticuloImportBatchService {
     var fallidos = 0;
     final errores = <ArticuloImportLoteFallido>[];
     final codigosGenerados = <ArticuloImportVariante, String>{};
+    final codigosActualizados = <ArticuloImportVarianteCambio, String>{};
     var detenido = false;
     var productosPendientes = 0;
     ArticuloImportProgreso progreso() => ArticuloImportProgreso(
@@ -105,6 +107,19 @@ class ArticuloImportBatchService {
                       .generate();
             }
           }
+          for (final variante
+              in producto.actualizacion?.variantes ??
+                  const <ArticuloImportVarianteCambio>[]) {
+            if (variante.generarCodigoBarras &&
+                !codigosActualizados.containsKey(variante)) {
+              codigosActualizados[variante] =
+                  await (_generador ??
+                          (throw StateError(
+                            'El generador de códigos no está disponible.',
+                          )))
+                      .generate();
+            }
+          }
         }
         generando = false;
         final resultado = await _productos.importarArticulosLote(
@@ -128,7 +143,7 @@ class ArticuloImportBatchService {
           actualizaciones: [
             for (final producto in lote)
               if (producto.actualizacion case final actualizacion?)
-                _actualizacionCommand(actualizacion),
+                _actualizacionCommand(actualizacion, codigosActualizados),
           ],
         );
         creados += resultado.creados;
@@ -177,6 +192,7 @@ class ArticuloImportBatchService {
 
   ActualizarArticuloCsvCommand _actualizacionCommand(
     ArticuloImportActualizacion producto,
+    Map<ArticuloImportVarianteCambio, String> codigosGenerados,
   ) => ActualizarArticuloCsvCommand(
     productId: producto.productId,
     baseEventId:
@@ -195,7 +211,12 @@ class ArticuloImportBatchService {
           offerPrice: variante.offerPrice,
           precioVentaMinor: variante.precioVentaMinor,
           precioCosteMinor: variante.precioCosteMinor,
-          codigoBarras: variante.codigoBarras,
+          codigoBarras: variante.generarCodigoBarras
+              ? codigosGenerados[variante] ??
+                    (throw StateError(
+                      "Falta el código generado de la variante.",
+                    ))
+              : variante.codigoBarras,
           seguimiento: variante.seguimiento,
           recursoInventarioId: variante.recursoInventarioId,
         ),

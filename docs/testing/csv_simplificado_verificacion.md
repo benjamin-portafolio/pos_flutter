@@ -10,9 +10,9 @@ product_id,variant_id,categoria,nombre_articulo,tipo_venta,unidad_venta,nombre_v
 
 - Ambos IDs vacíos crean productos. Ambos IDs exportados identifican ediciones;
   los nombres y barcodes no sustituyen la identidad del producto/variante.
-- `codigo_barras=GENERAR` solicita un código por variante nueva al confirmar;
+- `codigo_barras=si` solicita un código por variante nueva o existente al confirmar;
   admite espacios exteriores y cualquier combinación de mayúsculas/minúsculas.
-  No se admite al actualizar o retirar. Revisar/cancelar antes de confirmar no
+  No se admite al retirar variantes. Revisar/cancelar antes de confirmar no
   consume. Se muestran las variantes válidas por generar; una falla de generación
   detiene la carga antes de guardar ese lote. Los consumidos no se reutilizan.
   Ver [contrato y verificación CSV](csv_import_verification.md).

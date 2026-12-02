@@ -22,17 +22,18 @@ El registro de emisión acredita generated. Escanear nuevamente el mismo generad
 conserva su origen. Editar manualmente consulta la procedencia del nuevo valor;
 una captura externa queda manual, asignación mediante lector queda scanned.
 Leer en Caja un código ya asignado no escribe su origen. CSV numérico nuevo usa
-manual; GENERAR en altas resuelve una emisión generated. Editar/importar el mismo
+manual; si en altas y actualizaciones resuelve una emisión generated. Editar/importar el mismo
 código conserva su origen y reconoce emisiones registradas.
 Pull y recuperación transportan ambos datos y acreditan las emisiones oficiales.
 Un escritor antiguo no puede degradar silenciosamente un generado a unknown.
 
-## GENERAR en la carga masiva CSV
+## Generación con si en la carga masiva CSV
 
-`codigo_barras` admite GENERAR en altas nuevas, normalizado con NFKC, espacios
+`codigo_barras` admite `si` en altas y actualizaciones, normalizado con NFKC, espacios
 exteriores y mayúsculas/minúsculas, en todos los formatos CSV admitidos. No cambia
-encabezados ni el significado de códigos numéricos y vacíos. Actualizaciones,
-eliminación de producto y retiro de variante rechazan la intención por línea;
+encabezados ni el significado de códigos numéricos y vacíos. En actualizaciones,
+reemplaza el código existente, incluso si no hay otros cambios. La eliminación
+de producto y el retiro de variante rechazan la intención por línea;
 se conserva la exclusión de toda la actualización si una fila es inválida.
 
 El parser representa la intención con `generarCodigoBarras` y deja `codigoBarras`
@@ -60,7 +61,7 @@ Standalone retorna por generación SQLite sin conectividad ni HTTP; server_sync
 usa singles online y bloques acreditados offline con sus errores existentes.
 Guardar conserva comandos, eventos, refs declaradas/validadas en ambos modos,
 not_required/cero event_refs en standalone y referencias persistidas en server_sync.
-Exportar lee el catálogo guardado: contiene números definitivos, nunca GENERAR.
+Exportar lee el catálogo guardado: contiene números definitivos, nunca la palabra `si`.
 No hay cambios de esquema, impresión, nuevo endpoint ni asignador adicional.
 
 Verificación y estado operativo: [CSV](../testing/csv_import_verification.md).
