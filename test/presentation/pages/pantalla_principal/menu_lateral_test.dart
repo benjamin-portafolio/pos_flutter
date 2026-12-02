@@ -110,18 +110,12 @@ void main() {
       await tester.tap(find.text('Administración del servidor'));
       await tester.pumpAndSettle();
       expect(find.byType(ServerAdministrationScreen), findsOneWidget);
-      expect(find.text('Panel de administración'), findsOneWidget);
-      expect(find.text('Consultar estado'), findsNothing);
-      await tester.ensureVisible(find.text('Entrar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Entrar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Consultar estado'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Panel de administración'), -200);
-      await tester.pumpAndSettle();
-      expect(find.text('Panel de administración'), findsOneWidget);
+      expect(find.text('Acceder a la administración'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('server_admin_password')),
+        findsOneWidget,
+      );
+      expect(find.text('Panel de administración'), findsNothing);
       await tester.pageBack();
       await tester.pumpAndSettle();
       getIt<AppConfigController>().update(

@@ -5,6 +5,7 @@ import '../../../application/recovery/recovery_admin_client.dart';
 import '../../../application/sync/sync_endpoint_config.dart';
 import '../../../core/di/injection.dart';
 import 'server_administration_access.dart';
+import 'server_administration_session.dart';
 
 class ServerAdministrationFormScreen extends StatefulWidget {
   const ServerAdministrationFormScreen({
@@ -12,11 +13,13 @@ class ServerAdministrationFormScreen extends StatefulWidget {
     this.client,
     this.mode,
     this.initialDestination,
+    this.session,
     this.enrollment = false,
   });
   final RecoveryAdminClient? client;
   final AppMode? mode;
   final String? initialDestination;
+  final ServerAdministrationSession? session;
   final bool enrollment;
   @override
   State<ServerAdministrationFormScreen> createState() =>
@@ -29,7 +32,10 @@ class _ServerAdministrationFormScreenState
       widget.client ?? getIt<RecoveryAdminClient>();
   late final AppMode _mode = widget.mode ?? getIt<AppConfigController>().mode;
   late final TextEditingController _destination = TextEditingController(
-    text: widget.initialDestination ?? getIt<SyncEndpointConfig>().baseUrl,
+    text:
+        widget.session?.destination ??
+        widget.initialDestination ??
+        getIt<SyncEndpointConfig>().baseUrl,
   );
   final _credential = TextEditingController();
   final _destinationFocus = FocusNode(debugLabel: 'Servidor de administración');
@@ -39,6 +45,16 @@ class _ServerAdministrationFormScreenState
   bool _busy = false;
   String? _error;
   String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.session != null && canAdministerServer(_mode)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _refresh();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -69,7 +85,7 @@ class _ServerAdministrationFormScreenState
       final s = await _client.inspect(
         mode: _mode,
         destination: _destination.text.trim(),
-        credential: _credential.text,
+        credential: widget.session?.credential ?? _credential.text,
       );
       if (mounted) setState(() => _snapshot = s);
     } catch (e) {
@@ -140,7 +156,7 @@ class _ServerAdministrationFormScreenState
       await _client.execute(
         mode: _mode,
         destination: _destination.text.trim(),
-        credential: _credential.text,
+        credential: widget.session?.credential ?? _credential.text,
         snapshot: snapshot,
         action: action,
         requestId: request?['request_id'] as String?,
@@ -148,7 +164,7 @@ class _ServerAdministrationFormScreenState
       final updated = await _client.inspect(
         mode: _mode,
         destination: _destination.text.trim(),
-        credential: _credential.text,
+        credential: widget.session?.credential ?? _credential.text,
       );
       if (mounted) {
         setState(() {
@@ -215,62 +231,66 @@ class _ServerAdministrationFormScreenState
                     : 'Se recupera el corte conservado por ese dispositivo; puede faltar información que solo existía en otros equipos. Este proceso no reemplaza los datos de un servidor en uso.',
               ),
               const SizedBox(height: 24),
-              TextField(
-                key: const ValueKey('server_admin_destination'),
-                controller: _destination,
-                focusNode: _destinationFocus,
-                readOnly: _busy,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _credentialFocus.requestFocus(),
-                onChanged: _invalidate,
-                decoration: const InputDecoration(
-                  labelText: 'URL del servidor de destino',
-                  border: OutlineInputBorder(),
-                  helperText:
-                      'Cambiar este destino no cambia el servidor de sincronización de la app.',
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                key: const ValueKey('server_admin_password'),
-                controller: _credential,
-                focusNode: _credentialFocus,
-                // Keep the native editable control while a request is running.
-                // Disabling/re-enabling it can lose the desktop input responder.
-                readOnly: _busy,
-                obscureText: _obscureCredential,
-                keyboardType: TextInputType.visiblePassword,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _refresh(),
-                enableSuggestions: false,
-                autocorrect: false,
-                onChanged: _invalidate,
-                decoration: InputDecoration(
-                  labelText: 'Contraseña administrativa',
-                  suffixIcon: IconButton(
-                    tooltip: _obscureCredential
-                        ? 'Mostrar contraseña'
-                        : 'Ocultar contraseña',
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            setState(
-                              () => _obscureCredential = !_obscureCredential,
-                            );
-                            _credentialFocus.requestFocus();
-                          },
-                    icon: Icon(
-                      _obscureCredential
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
+              if (widget.session != null)
+                Text('Servidor: ${widget.session!.destination}'),
+              if (widget.session == null) ...[
+                TextField(
+                  key: const ValueKey('server_admin_destination'),
+                  controller: _destination,
+                  focusNode: _destinationFocus,
+                  readOnly: _busy,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _credentialFocus.requestFocus(),
+                  onChanged: _invalidate,
+                  decoration: const InputDecoration(
+                    labelText: 'URL del servidor de destino',
+                    border: OutlineInputBorder(),
+                    helperText:
+                        'Cambiar este destino no cambia el servidor de sincronización de la app.',
                   ),
-                  border: OutlineInputBorder(),
-                  helperText:
-                      'Usa la contraseña establecida en la consola del servidor o tu credencial anterior. No se guarda en esta app.',
                 ),
-              ),
+                const SizedBox(height: 16),
+                TextField(
+                  key: const ValueKey('server_admin_password'),
+                  controller: _credential,
+                  focusNode: _credentialFocus,
+                  // Keep the native editable control while a request is running.
+                  // Disabling/re-enabling it can lose the desktop input responder.
+                  readOnly: _busy,
+                  obscureText: _obscureCredential,
+                  keyboardType: TextInputType.visiblePassword,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _refresh(),
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  onChanged: _invalidate,
+                  decoration: InputDecoration(
+                    labelText: 'Contraseña administrativa',
+                    suffixIcon: IconButton(
+                      tooltip: _obscureCredential
+                          ? 'Mostrar contraseña'
+                          : 'Ocultar contraseña',
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              setState(
+                                () => _obscureCredential = !_obscureCredential,
+                              );
+                              _credentialFocus.requestFocus();
+                            },
+                      icon: Icon(
+                        _obscureCredential
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                    border: OutlineInputBorder(),
+                    helperText:
+                        'Usa la contraseña establecida en la consola del servidor o tu credencial anterior. No se guarda en esta app.',
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Wrap(
                 spacing: 12,
@@ -320,7 +340,8 @@ class _ServerAdministrationFormScreenState
                 ),
               if (snapshot != null && widget.enrollment) ...[
                 const SizedBox(height: 24),
-                Text('Servidor: ${_destination.text.trim()}'),
+                if (widget.session == null)
+                  Text('Servidor: ${_destination.text.trim()}'),
                 Text('Estado: ${_state(snapshot['server_mode'])}'),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

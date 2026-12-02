@@ -192,3 +192,35 @@ aprobadas. Suite Flutter completa: 3690 aprobadas, 41 omitidas y el fallo ya
 documentado de `physical_barcode_assignment_test.dart` al volver de segundo plano.
 La prueba física en el dispositivo del usuario queda por realizar con la nueva
 compilación; no se accedió a su base ni al dataset publicado del servidor.
+
+
+## Acceso compartido al panel (2026-12-02)
+
+Administración del servidor solicita URL y contraseña antes de mostrar las
+herramientas, validándolas mediante la consulta administrativa existente. El
+acceso se mantiene solo en memoria y ligado al destino durante la visita al panel.
+Alta de dispositivos, Últimos cambios y Recuperación reciben ese acceso y consultan
+su estado al abrirse; no muestran campos para cambiar contraseña o destino.
+Volver entre herramientas conserva el acceso. Cerrar sesión, salir del panel o
+cerrar la app obliga a autenticarse de nuevo. Un destino diferente requiere otro
+acceso explícito. La API sigue autorizando cada petición con la credencial existente;
+no se agregan tokens, almacenamiento, tablas ni migraciones. Los accesos directos
+a una herramienta conservan su formulario independiente.
+
+La prueba del panel cubre validación previa, contraseña incorrecta y reintento,
+recorrido por las tres herramientas y vuelta a una ya visitada, conservación exacta
+de espacios en la contraseña, destino fijo, cierre de sesión, cambio explícito de
+destino, salida/reentrada al panel y ausencia de consultas en standalone. Las
+pruebas de formularios conservan las confirmaciones y el descarte de estado tras
+errores o edición en accesos directos. No se usa la contraseña del usuario ni se
+ejecutan acciones sobre el servidor real.
+
+Verificación del cambio: `dart analyze` sin problemas; las 37 pruebas de
+administración, recuperación, actividad, altas y menú lateral pasan.
+La suite completa terminó con **3832 aprobadas, 41 omitidas y 1 fallo** en
+`physical_barcode_assignment_test.dart:756`: «segundo plano conserva asignación y
+exige reanudar antes de agregar» esperaba una línea y encontró dos. El mismo fallo
+se reproduce ejecutando únicamente ese caso. No se modificó el código del lector
+de Caja; la suite general no se declara verde. Logs de esta ejecución en
+`/tmp/pos_flutter_admin_session_tests.log`, `/tmp/pos_flutter_admin_focused_tests.log`
+y `/tmp/pos_flutter_barcode_isolated.log` (archivos temporales locales).

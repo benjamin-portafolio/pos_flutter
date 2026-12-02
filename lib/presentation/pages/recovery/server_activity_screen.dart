@@ -6,6 +6,7 @@ import '../../../application/recovery/server_activity_client.dart';
 import '../../../application/sync/sync_endpoint_config.dart';
 import '../../../core/di/injection.dart';
 import 'server_administration_access.dart';
+import 'server_administration_session.dart';
 
 class ServerActivityScreen extends StatefulWidget {
   const ServerActivityScreen({
@@ -13,10 +14,12 @@ class ServerActivityScreen extends StatefulWidget {
     this.client,
     this.mode,
     this.initialDestination,
+    this.session,
   });
   final ServerActivityClient? client;
   final AppMode? mode;
   final String? initialDestination;
+  final ServerAdministrationSession? session;
 
   @override
   State<ServerActivityScreen> createState() => _ServerActivityScreenState();
@@ -27,6 +30,7 @@ class _ServerActivityScreenState extends State<ServerActivityScreen> {
   late final AppMode _mode = widget.mode ?? getIt<AppConfigController>().mode;
   late final _destination = TextEditingController(
     text:
+        widget.session?.destination ??
         widget.initialDestination ??
         (canAdministerServer(_mode) ? getIt<SyncEndpointConfig>().baseUrl : ''),
   );
@@ -44,6 +48,16 @@ class _ServerActivityScreenState extends State<ServerActivityScreen> {
 
   ServerActivityClient get _client =>
       _usedClient ??= widget.client ?? getIt<ServerActivityClient>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.session != null && canAdministerServer(_mode)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -82,7 +96,7 @@ class _ServerActivityScreenState extends State<ServerActivityScreen> {
       final result = await _client.listEvents(
         mode: _mode,
         destination: _destination.text.trim(),
-        credential: _credential.text,
+        credential: widget.session?.credential ?? _credential.text,
         snapshot: older ? _snapshot : null,
         before: older ? _next : null,
       );
@@ -109,7 +123,7 @@ class _ServerActivityScreenState extends State<ServerActivityScreen> {
       final detail = await _client.eventDetails(
         mode: _mode,
         destination: _destination.text.trim(),
-        credential: _credential.text,
+        credential: widget.session?.credential ?? _credential.text,
         snapshot: _snapshot!,
         eventId: id,
       );
@@ -169,54 +183,58 @@ class _ServerActivityScreenState extends State<ServerActivityScreen> {
                 'Eventos recibidos por el servidor, de mayor a menor secuencia. Las horas se muestran en la zona horaria de esta computadora.',
               ),
               const SizedBox(height: 24),
-              TextField(
-                key: const ValueKey('activity_destination'),
-                controller: _destination,
-                readOnly: _busy,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _credentialFocus.requestFocus(),
-                onChanged: (_) => setState(_clear),
-                decoration: const InputDecoration(
-                  labelText: 'URL del servidor',
-                  border: OutlineInputBorder(),
+              if (widget.session != null)
+                Text('Servidor: ${widget.session!.destination}'),
+              if (widget.session == null) ...[
+                TextField(
+                  key: const ValueKey('activity_destination'),
+                  controller: _destination,
+                  readOnly: _busy,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _credentialFocus.requestFocus(),
+                  onChanged: (_) => setState(_clear),
+                  decoration: const InputDecoration(
+                    labelText: 'URL del servidor',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                key: const ValueKey('activity_password'),
-                controller: _credential,
-                focusNode: _credentialFocus,
-                readOnly: _busy,
-                obscureText: _obscure,
-                enableSuggestions: false,
-                autocorrect: false,
-                keyboardType: TextInputType.visiblePassword,
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(_clear),
-                onSubmitted: (_) => _load(),
-                decoration: InputDecoration(
-                  labelText: 'Contraseña administrativa',
-                  border: const OutlineInputBorder(),
-                  helperText: 'La contraseña no se guarda en esta app.',
-                  suffixIcon: IconButton(
-                    tooltip: _obscure
-                        ? 'Mostrar contraseña'
-                        : 'Ocultar contraseña',
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            setState(() => _obscure = !_obscure);
-                            _credentialFocus.requestFocus();
-                          },
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                const SizedBox(height: 16),
+                TextField(
+                  key: const ValueKey('activity_password'),
+                  controller: _credential,
+                  focusNode: _credentialFocus,
+                  readOnly: _busy,
+                  obscureText: _obscure,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  keyboardType: TextInputType.visiblePassword,
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(_clear),
+                  onSubmitted: (_) => _load(),
+                  decoration: InputDecoration(
+                    labelText: 'Contraseña administrativa',
+                    border: const OutlineInputBorder(),
+                    helperText: 'La contraseña no se guarda en esta app.',
+                    suffixIcon: IconButton(
+                      tooltip: _obscure
+                          ? 'Mostrar contraseña'
+                          : 'Ocultar contraseña',
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              setState(() => _obscure = !_obscure);
+                              _credentialFocus.requestFocus();
+                            },
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerLeft,

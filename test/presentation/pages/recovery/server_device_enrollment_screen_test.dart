@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/config/app_config.dart';
 import 'package:pos_flutter/application/recovery/recovery_admin_client.dart';
-import 'package:pos_flutter/presentation/pages/recovery/server_administration_screen.dart';
 import 'package:pos_flutter/presentation/pages/recovery/server_device_enrollment_screen.dart';
 
 class _Client implements RecoveryAdminClient {
@@ -60,15 +59,13 @@ void main() {
       final client = _Client();
       await tester.pumpWidget(
         MaterialApp(
-          home: ServerAdministrationScreen(
+          home: ServerDeviceEnrollmentScreen(
             client: client,
             mode: AppMode.serverSync,
             initialDestination: 'https://pos.example',
           ),
         ),
       );
-      await tester.tap(find.text('Alta de dispositivos'));
-      await tester.pumpAndSettle();
       expect(find.byType(ServerDeviceEnrollmentScreen), findsOneWidget);
       expect(client.reads, 0);
       await tester.enterText(

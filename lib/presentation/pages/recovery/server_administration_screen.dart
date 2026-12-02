@@ -5,12 +5,15 @@ import '../../../application/config/app_config_controller.dart';
 import '../../../application/recovery/recovery_admin_client.dart';
 import '../../../core/di/injection.dart';
 import 'server_administration_access.dart';
+import 'server_administration_login.dart';
+import 'server_administration_session.dart';
+import '../../../application/sync/sync_endpoint_config.dart';
 import '../../../application/recovery/server_activity_client.dart';
 import 'server_activity_screen.dart';
 import 'server_recovery_screen.dart';
 import 'server_device_enrollment_screen.dart';
 
-class ServerAdministrationScreen extends StatelessWidget {
+class ServerAdministrationScreen extends StatefulWidget {
   const ServerAdministrationScreen({
     super.key,
     this.client,
@@ -25,14 +28,42 @@ class ServerAdministrationScreen extends StatelessWidget {
   final ServerActivityClient? activityClient;
 
   @override
+  State<ServerAdministrationScreen> createState() =>
+      _ServerAdministrationScreenState();
+}
+
+class _ServerAdministrationScreenState
+    extends State<ServerAdministrationScreen> {
+  ServerAdministrationSession? _session;
+
+  @override
   Widget build(BuildContext context) {
-    final installedMode = mode ?? getIt<AppConfigController>().mode;
+    final installedMode = widget.mode ?? getIt<AppConfigController>().mode;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Administración del servidor')),
+      appBar: AppBar(
+        title: const Text('Administración del servidor'),
+        actions: [
+          if (_session != null)
+            TextButton.icon(
+              onPressed: () => setState(() => _session = null),
+              icon: const Icon(Icons.logout),
+              label: const Text('Cerrar sesión'),
+            ),
+        ],
+      ),
       body: !canAdministerServer(installedMode)
           ? const Center(
               child: Text('Disponible en computadora y en modo servidor.'),
+            )
+          : _session == null
+          ? ServerAdministrationLogin(
+              client: widget.client ?? getIt<RecoveryAdminClient>(),
+              mode: installedMode,
+              initialDestination:
+                  widget.initialDestination ??
+                  getIt<SyncEndpointConfig>().baseUrl,
+              onAuthenticated: (session) => setState(() => _session = session),
             )
           : Center(
               child: ConstrainedBox(
@@ -60,9 +91,9 @@ class ServerAdministrationScreen extends StatelessWidget {
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
                             builder: (_) => ServerDeviceEnrollmentScreen(
-                              client: client,
+                              client: widget.client,
                               mode: installedMode,
-                              initialDestination: initialDestination,
+                              session: _session,
                             ),
                           ),
                         ),
@@ -80,9 +111,9 @@ class ServerAdministrationScreen extends StatelessWidget {
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
                             builder: (_) => ServerActivityScreen(
-                              client: activityClient,
+                              client: widget.activityClient,
                               mode: installedMode,
-                              initialDestination: initialDestination,
+                              session: _session,
                             ),
                           ),
                         ),
@@ -99,9 +130,9 @@ class ServerAdministrationScreen extends StatelessWidget {
                             onTap: () => Navigator.of(context).push<void>(
                               MaterialPageRoute(
                                 builder: (_) => ServerRecoveryScreen(
-                                  client: client,
+                                  client: widget.client,
                                   mode: installedMode,
-                                  initialDestination: initialDestination,
+                                  session: _session,
                                 ),
                               ),
                             ),

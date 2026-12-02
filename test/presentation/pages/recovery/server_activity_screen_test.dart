@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/config/app_config.dart';
 import 'package:pos_flutter/application/recovery/server_activity_client.dart';
 import 'package:pos_flutter/presentation/pages/recovery/server_activity_screen.dart';
-import 'package:pos_flutter/presentation/pages/recovery/server_administration_screen.dart';
 
 const firstId = '33333333-3333-4333-8333-333333333333';
 Map<String, Object?> event(String id, String type, String sequence) => {
@@ -107,28 +106,6 @@ void main() {
     await tester.tap(find.text('Consultar cambios'));
     await tester.pumpAndSettle();
   }
-
-  testWidgets(
-    'dashboard opens history without automatically contacting the server',
-    (tester) async {
-      final client = ActivityClient();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ServerAdministrationScreen(
-            activityClient: client,
-            mode: AppMode.serverSync,
-            initialDestination: 'https://pos.example',
-          ),
-        ),
-      );
-      await tester.tap(find.text('Últimos cambios'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ServerActivityScreen), findsOneWidget);
-      expect(client.calls, isEmpty);
-      expect(client.details, isEmpty);
-    },
-    variant: platform,
-  );
 
   testWidgets(
     'lists metadata, loads details on expansion and shows conflict reason',
