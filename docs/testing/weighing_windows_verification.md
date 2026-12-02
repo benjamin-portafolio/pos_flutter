@@ -583,3 +583,67 @@ La ejecución completa de `flutter test` terminó con 2663 aprobadas, 24 omitida
 y 73 fallos en otras áreas (fixtures con rutas de macOS, archivos bloqueados,
 subprocesos, respaldos, impresión y proveedores). La suite global de Windows
 permanece sin cerrar; estos resultados no acreditan compatibilidad física.
+
+## Simulación del umbral de 10 kg — 2026-12-02
+
+Ante el reporte de que Caja deja de mostrar datos a partir de 10 kg, se añadieron
+pruebas sin hardware. En esta primera simulación no se modificó producción ni se
+confirmó la causa física del fallo; el ajuste posterior se describe más abajo.
+
+- Parser: 9.999, 10.000, 12.345 y 40.000 kg con el formato esperado; dos dígitos,
+  fragmentación en cada posición, entrega byte a byte y terminación CR/CRLF.
+- Ventana real de pesaje con transporte simulado: muestra y acepta esos pesos;
+  actualiza 9.999 → 10 → 12.345 kg sin cerrar. A $50/kg muestra $499.95, $500.00,
+  $617.25 y $2000.00. La vista 480×640 con texto 2× admite 10 y 40 kg.
+- `sale_high_weight_simulation_test.dart`: solo simula las operaciones nativas;
+  reutiliza WindowsScaleGateway, parser, sesión, controlador, comandos, eventos,
+  SQLite temporal y ticket de producción. Verifica cada agregado y acumulación,
+  confirmación y reapertura en standalone/server_sync con unidades de venta kg/g.
+  Las cuatro pesadas suman 72.344 kg/$3617.20, conservados al reabrir. No se
+  accede al puerto real, configuración o datos del usuario.
+- Hipótesis de formato: con el parser original, `10.000kg`, `10.000  kg`,
+  `10,000 kg` y `10.000 KG` reproducían ocultación de peso/importe y bloqueo de
+  Aceptar, con mensaje de formato/unidad no compatible. Una lectura válida
+  posterior recupera la vista.
+  Son entradas sintéticas, no capturas del dispositivo ni causa acreditada.
+
+Verificación: `dart analyze` sin incidencias; `flutter test test/data/weighing
+test/application/weighing test/presentation/pages/basculas
+test/presentation/pages/caja/weighing --reporter expanded`: **154 aprobadas,
+3 omitidas** por condiciones de plataforma/hardware. No se repitió la suite
+global ni build Windows: solo se agregaron pruebas. La simulación verifica el
+soporte numérico y el comportamiento ante formatos rechazados. La captura real
+al cruzar 10 kg quedó pendiente antes del siguiente ajuste provisional.
+
+## Ajuste provisional de espacios — 2026-12-02
+
+A petición del usuario se amplía `RhinoBar8RsProtocol` para admitir cero, uno o
+varios espacios ASCII entre la magnitud y `kg`, y relleno con espacios al final.
+Así `10.000kg`, `10.000 kg` y `10.000  kg  ` representan exactamente 10000 g.
+No cambia la aritmética, unidad del producto, adquisición del puerto, frescura,
+aceptación, comandos, esquema ni sincronización. Se conserva unidad explícita
+`kg` y punto decimal; coma, `KG`, ruido y datos incompletos siguen rechazados.
+
+Las pruebas cubren el paso 9.999 → 10 → 12.345 kg con cambios de espacios en la
+misma ventana, fragmentación, pesos cero/negativos y subgramos. La simulación
+hasta SQLite/ticket reabierto usa ahora lecturas sin espacio, con varios espacios
+y relleno final, en ambos modos y unidades de venta kg/g.
+
+`dart analyze`: sin incidencias. Regresión de básculas/pesaje (mismas carpetas
+del comando anterior): **163 aprobadas, 3 omitidas** por plataforma/hardware.
+
+`flutter test --reporter expanded`: **3862 aprobadas, 41 omitidas y 3 fallos**
+en 12:55; sin fallos en las suites de básculas/pesaje. La suite global no queda
+verde. Fallan respaldo/interfaz de proveedores (`supplier_local_acceptance_test`,
+F5) y restore de mínimos standalone (`minimum_stock_restore_test`, A36/A37), ambos
+con `Bad state: No element`; además, segundo plano durante asignación de barcode
+(`physical_barcode_assignment_test`) agrega dos partidas antes de Reanudar donde
+el caso espera una. Este último también falla aislado; no realiza pesaje ni
+invoca este parser. Se registran sin modificar esos recorridos ni atribuirlos
+a una comparación contra un árbol base que no se ejecutó.
+
+La corrección cubre la hipótesis de espacios, no una trama física acreditada.
+Queda pendiente probar una compilación actualizada en Windows con la báscula
+real a menos de 10 kg, exactamente 10 kg y más de 10 kg, comparando peso e
+importe. Si persiste, capturar bytes y mensaje de error antes de ampliar de nuevo
+el protocolo. No se generó ni instaló un ejecutable de Windows en este equipo.

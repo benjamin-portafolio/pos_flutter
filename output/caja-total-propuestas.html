@@ -1,0 +1,165 @@
+<div id="caja-total-propuestas">
+  <div class="viz-carousel" aria-label="Opciones para el total de Caja" data-previous-label="Anterior" data-next-label="Siguiente">
+    <section data-variant="Barra inferior" aria-label="Caja con total inferior">
+      <div class="pos-window pos-bottom" aria-label="Barra inferior fija">
+        <div class="pos-tabs"><span class="pos-tab">Venta 1</span><span>Venta 2</span><span aria-hidden="true">＋</span></div>
+        <div class="pos-search"><i data-lucide="scan-barcode" aria-hidden="true"></i><span>Escanear o buscar un producto</span></div>
+        <div class="pos-body"><div class="pos-products" role="region" aria-label="Lista desplazable de productos"></div></div>
+        <div class="pos-summary" aria-live="polite"><div><div class="pos-label">TOTAL DE LA VENTA</div><div class="pos-count"></div></div><div class="pos-total"></div></div>
+        <div class="pos-actions"><button type="button" class="pos-offer">Oferta</button><button type="button" class="pos-clear">Limpiar venta</button><button type="button" class="pos-quote">Cotizar</button><button type="button" class="pos-charge">Cobrar</button></div>
+        <div class="pos-feedback" role="status"></div>
+      </div>
+    </section>
+    <section data-variant="Encabezado" aria-label="Caja con total superior" hidden>
+      <div class="pos-window pos-top" aria-label="Encabezado fijo">
+        <div class="pos-tabs"><span class="pos-tab">Venta 1</span><span>Venta 2</span><span aria-hidden="true">＋</span></div>
+        <div class="pos-summary" aria-live="polite"><div><div class="pos-label">TOTAL DE LA VENTA</div><div class="pos-count"></div></div><div class="pos-total"></div></div>
+        <div class="pos-search"><i data-lucide="scan-barcode" aria-hidden="true"></i><span>Escanear o buscar un producto</span></div>
+        <div class="pos-body"><div class="pos-products" role="region" aria-label="Lista desplazable de productos"></div></div>
+        <div class="pos-actions"><button type="button" class="pos-offer">Oferta</button><button type="button" class="pos-clear">Limpiar venta</button><button type="button" class="pos-quote">Cotizar</button><button type="button" class="pos-charge">Cobrar</button></div>
+        <div class="pos-feedback" role="status"></div>
+      </div>
+    </section>
+    <section data-variant="Panel lateral" aria-label="Caja con total lateral" hidden>
+      <div class="pos-window pos-side" aria-label="Panel lateral fijo">
+        <div class="pos-tabs"><span class="pos-tab">Venta 1</span><span>Venta 2</span><span aria-hidden="true">＋</span></div>
+        <div class="pos-search"><i data-lucide="scan-barcode" aria-hidden="true"></i><span>Escanear o buscar un producto</span></div>
+        <div class="pos-side-layout">
+          <div class="pos-body"><div class="pos-products" role="region" aria-label="Lista desplazable de productos"></div></div>
+          <aside class="pos-sidebar">
+            <div class="pos-summary" aria-live="polite"><div><div class="pos-label">TOTAL DE LA VENTA</div><div class="pos-count"></div></div><div class="pos-total"></div></div>
+            <div class="pos-actions"><button type="button" class="pos-charge">Cobrar</button><button type="button" class="pos-offer">Oferta</button><button type="button" class="pos-quote">Cotizar</button><button type="button" class="pos-clear">Limpiar venta</button></div>
+          </aside>
+        </div>
+        <div class="pos-feedback" role="status"></div>
+      </div>
+    </section>
+  </div>
+</div>
+<style>
+  #caja-total-propuestas .pos-window {
+    --pos-surface: light-dark(#ffffff, #232326);
+    --pos-canvas: light-dark(#e6e6e6, #19191c);
+    --pos-text: light-dark(#242126, #f4eff4);
+    --pos-muted: light-dark(#635d66, #c5bdc9);
+    --pos-line: light-dark(#e4dee7, #45404a);
+    --pos-primary: light-dark(#6750a4, #d0bcff);
+    --pos-on-primary: light-dark(#ffffff, #381e72);
+    --pos-tonal: light-dark(#e8def8, #453758);
+    --pos-error: light-dark(#a52b27, #ffb4ab);
+    color: var(--pos-text); background: var(--pos-canvas); color-scheme: light dark;
+    border: 1px solid var(--pos-line); border-radius: 14px;
+    display: flex; flex-direction: column; height: 510px;
+    font: 14px/1.4 system-ui, sans-serif; overflow: hidden; min-width: 0;
+  }
+  #caja-total-propuestas .pos-window * { box-sizing: border-box; }
+  #caja-total-propuestas .pos-tabs { display: flex; align-items: center; gap: 22px; padding: 12px 16px; background: var(--pos-surface); flex-shrink: 0; }
+  #caja-total-propuestas .pos-tab { background: var(--pos-tonal); padding: 7px 14px; border-radius: 9px; font-weight: 600; }
+  #caja-total-propuestas .pos-search { display: flex; align-items: center; gap: 10px; padding: 13px 16px; background: var(--pos-surface); color: var(--pos-muted); border-bottom: 1px solid var(--pos-line); flex-shrink: 0; }
+  #caja-total-propuestas .pos-search svg { width: 20px; height: 20px; flex-shrink: 0; }
+  #caja-total-propuestas .pos-body { flex: 1; min-height: 0; min-width: 0; padding: 12px; display: flex; }
+  #caja-total-propuestas .pos-products { flex: 1; min-width: 0; overflow-y: auto; border-radius: 10px; background: var(--pos-surface); scrollbar-width: thin; }
+  #caja-total-propuestas .pos-line { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 14px; border-bottom: 1px solid var(--pos-line); }
+  #caja-total-propuestas .pos-product-name { font-weight: 500; overflow-wrap: anywhere; }
+  #caja-total-propuestas .pos-unit, #caja-total-propuestas .pos-count { color: var(--pos-muted); font-size: 12px; }
+  #caja-total-propuestas .pos-price { align-self: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #caja-total-propuestas .pos-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 14px; row-gap: 4px; background: var(--pos-surface); padding: 15px 18px 8px; flex-shrink: 0; }
+  #caja-total-propuestas .pos-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+  #caja-total-propuestas .pos-count { margin-top: 4px; }
+  #caja-total-propuestas .pos-total { font-size: clamp(30px, 6vw, var(--pos-total-size, 48px)); font-weight: 750; line-height: 1.15; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  #caja-total-propuestas .pos-top .pos-summary { padding-bottom: 16px; border-bottom: 1px solid var(--pos-line); }
+  #caja-total-propuestas .pos-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; background: var(--pos-surface); flex-shrink: 0; }
+  #caja-total-propuestas .pos-actions button { font: 600 13px/1.2 system-ui,sans-serif; min-height: 42px; padding: 10px 14px; border: 1px solid var(--pos-line); border-radius: 24px; color: var(--pos-primary); background: var(--pos-surface); flex: 1; white-space: nowrap; }
+  #caja-total-propuestas .pos-actions .pos-charge { background: var(--pos-primary); color: var(--pos-on-primary); border-color: var(--pos-primary); flex: 1.5; }
+  #caja-total-propuestas .pos-actions .pos-clear { color: var(--pos-error); }
+  #caja-total-propuestas .pos-offer[aria-pressed="true"] { background: var(--pos-tonal); }
+  #caja-total-propuestas .pos-side-layout { display: flex; flex: 1; min-height: 0; }
+  #caja-total-propuestas .pos-sidebar { width: 255px; flex-shrink: 0; background: var(--pos-surface); display: flex; flex-direction: column; justify-content: space-between; border-left: 1px solid var(--pos-line); }
+  #caja-total-propuestas .pos-sidebar .pos-summary { align-items: flex-start; flex-direction: column; padding: 22px 18px; gap: 20px; }
+  #caja-total-propuestas .pos-sidebar .pos-total { font-size: min(var(--pos-total-size,48px), 48px); }
+  #caja-total-propuestas .pos-sidebar .pos-actions { flex-direction: column; }
+  #caja-total-propuestas .pos-feedback { background: var(--pos-surface); color: var(--pos-muted); padding: 0 16px; font-size: 12px; }
+  #caja-total-propuestas .pos-feedback:not(:empty) { padding-bottom: 8px; }
+  @media (max-width: 520px) {
+    #caja-total-propuestas .pos-window { height: 570px; }
+    #caja-total-propuestas .pos-side-layout { flex-direction: column; }
+    #caja-total-propuestas .pos-sidebar { width: auto; border-left: 0; }
+    #caja-total-propuestas .pos-sidebar .pos-summary { flex-direction: row; align-items: center; gap: 8px; padding: 14px 16px 8px; }
+    #caja-total-propuestas .pos-sidebar .pos-total { font-size: 36px; }
+    #caja-total-propuestas .pos-sidebar .pos-actions { flex-direction: row; }
+    #caja-total-propuestas .pos-actions button { padding: 10px; flex-basis: 42%; }
+    #caja-total-propuestas .pos-summary { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('caja-total-propuestas');
+  const products = [
+    ['Leche entera 1 L', 2850], ['Pan de caja', 4200], ['Huevo 12 piezas', 4600],
+    ['Arroz 1 kg', 3200], ['Frijol 900 g', 3800], ['Aceite 850 ml', 3950],
+    ['Azúcar 1 kg', 2900], ['Café soluble 120 g', 6800], ['Galletas de avena', 2250],
+    ['Atún en agua', 2100], ['Pasta 200 g', 1250], ['Salsa de tomate', 1850],
+    ['Agua natural 1.5 L', 1600], ['Jabón de manos', 2400], ['Detergente 1 kg', 4750],
+    ['Papel higiénico 4 rollos', 3600], ['Servilletas 100 piezas', 1750], ['Sal de mesa 1 kg', 1900],
+    ['Avena 400 g', 2600], ['Cereal 500 g', 5900], ['Yogur natural 1 L', 4300],
+    ['Queso panela 200 g', 4650], ['Mantequilla 90 g', 2250], ['Tostadas 200 g', 3100]
+  ];
+  const money = value => '$' + (value / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const saved = window.openai?.widgetState;
+  const states = [];
+  const renderers = [];
+  function persist() {
+    window.openai?.setWidgetState?.({
+      modelContent: { vista: 'Opciones del total de Caja' },
+      privateContent: states.map(state => ({ ...state }))
+    }).catch(() => {});
+  }
+  function restoreState(state, value) {
+    if (!value) return;
+    if (Number.isInteger(value.products) && value.products >= 0 && value.products <= 24) state.products = value.products;
+    if (Number.isFinite(value.totalSize) && value.totalSize >= 32 && value.totalSize <= 56) state.totalSize = value.totalSize;
+  }
+  root.querySelectorAll('.pos-window').forEach((windowEl, index) => {
+    const state = { products: 18, totalSize: 48 };
+    states.push(state);
+    restoreState(state, saved?.privateContent?.[index]);
+    let total = 0;
+    const list = windowEl.querySelector('.pos-products');
+    const feedback = windowEl.querySelector('.pos-feedback');
+    function render() {
+      const selected = products.slice(0, state.products).reverse();
+      total = selected.reduce((sum, item) => sum + item[1], 0);
+      list.replaceChildren();
+      selected.forEach(([label, price]) => {
+        const line = document.createElement('div'); line.className = 'pos-line';
+        const description = document.createElement('div');
+        const title = document.createElement('div'); title.className = 'pos-product-name'; title.textContent = label;
+        const unit = document.createElement('div'); unit.className = 'pos-unit'; unit.textContent = '1 pieza × ' + money(price);
+        const amount = document.createElement('div'); amount.className = 'pos-price'; amount.textContent = money(price);
+        description.append(title, unit); line.append(description, amount); list.append(line);
+      });
+      if (!selected.length) list.textContent = 'La venta está vacía.';
+      windowEl.querySelector('.pos-total').textContent = money(total);
+      windowEl.querySelector('.pos-count').textContent = state.products + ' productos · ' + state.products + ' unidades';
+      windowEl.style.setProperty('--pos-total-size', state.totalSize + 'px');
+      windowEl.querySelector('.pos-charge').disabled = state.products === 0;
+    }
+    renderers.push(render);
+    render();
+    windowEl.querySelector('.pos-clear').addEventListener('click', () => { state.products = 0; feedback.textContent = 'Venta de ejemplo vacía.'; render(); persist(); });
+    windowEl.querySelector('.pos-charge').addEventListener('click', () => { feedback.textContent = 'Vista previa del cobro: ' + money(total); });
+    windowEl.querySelector('.pos-quote').addEventListener('click', () => { feedback.textContent = 'Vista previa de la cotización: ' + money(total); });
+    windowEl.querySelector('.pos-offer').addEventListener('click', () => { feedback.textContent = 'El total conservaría la tarifa aplicada a esta venta.'; });
+    if (globalThis.Tweak) {
+      const tweak = new Tweak({ container: windowEl, onChange: () => { render(); persist(); } });
+      tweak.addSlider(state, 'products', { label: 'Productos de ejemplo', min: 0, max: 24, step: 1 });
+      tweak.addSlider(state, 'totalSize', { label: 'Tamaño del total', min: 32, max: 56, unit: 'px' });
+    }
+  });
+  window.addEventListener('openai:set_globals', event => {
+    const restored = event.detail?.globals?.widgetState?.privateContent;
+    if (!restored) return;
+    states.forEach((state, index) => { restoreState(state, restored[index]); renderers[index](); });
+  });
+})();
+</script>

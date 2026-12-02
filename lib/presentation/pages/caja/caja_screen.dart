@@ -435,6 +435,219 @@ class CajaScreenState extends State<CajaScreen> {
     }
   }, keepIdleReader: true);
 
+  Widget _buildSaleBody(SaleDraft? sale, String total) => ColoredBox(
+    color: const Color(0xFFE6E6E6),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = switch (defaultTargetPlatform) {
+          TargetPlatform.macOS ||
+          TargetPlatform.windows ||
+          TargetPlatform.linux => true,
+          _ => false,
+        };
+        final sidebar = desktop && constraints.maxWidth >= 900;
+        final compact = constraints.maxHeight < 250;
+        final summary = _SaleTotal(
+          total: total,
+          summary: SaleDraftDisplay.summary(sale),
+          sidebar: sidebar,
+          compact: compact,
+        );
+        final actions = _buildSaleActions(sale, total, sidebar: sidebar);
+        return Flex(
+          direction: sidebar ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _buildSaleList(sale)),
+            if (sidebar)
+              SizedBox(
+                width: 300,
+                child: Card(
+                  margin: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      summary,
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: SingleChildScrollView(child: actions),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight * (compact ? 0.7 : 0.55),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    summary,
+                    Flexible(child: SingleChildScrollView(child: actions)),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _buildSaleList(SaleDraft? sale) => ListView(
+    key: const Key('sale_product_list'),
+    padding: const EdgeInsets.all(12),
+    children: [
+      if (sale == null || sale.items.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 32),
+          child: Text('La venta está vacía.', textAlign: TextAlign.center),
+        )
+      else
+        Card(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = sale.items.length - 1; i >= 0; i--) ...[
+                if (i < sale.items.length - 1) const Divider(height: 1),
+                _SaleLine(
+                  key: ValueKey(sale.items[i].id),
+                  item: sale.items[i],
+                  highlighted: _selectedItemId == sale.items[i].id,
+                  onSelect: () =>
+                      setState(() => _selectedItemId = sale.items[i].id),
+                  onIncrement: _busy
+                      ? null
+                      : () => _quickAction(sale.items[i].id, delta: 1),
+                  onDecrement: _busy
+                      ? null
+                      : () => _quickAction(sale.items[i].id, delta: -1),
+                  onDelete: _busy ? null : () => _quickAction(sale.items[i].id),
+                  offerMode: sale.pricingMode == 'offer',
+                  selected: _editingItemId == sale.items[i].id,
+                  editor: _editingItemId == sale.items[i].id
+                      ? DraftItemInlineEditor(
+                          item: sale.items[i],
+                          enabled: !_busy,
+                          ventaBorradorCommandService:
+                              widget.ventaBorradorCommandService,
+                          unidadInventarioRepository:
+                              widget.unidadInventarioRepository,
+                          onClose: _closeEditor,
+                          onSavingChanged: _setEditorSaving,
+                        )
+                      : null,
+                  onEdit: _busy ? null : () => _openEditor(sale.items[i].id),
+                  onClose: _busy ? null : _closeEditor,
+                ),
+              ],
+            ],
+          ),
+        ),
+    ],
+  );
+
+  Widget _buildSaleActions(
+    SaleDraft? sale,
+    String total, {
+    required bool sidebar,
+  }) {
+    Widget action(Widget child, int flex) => sidebar
+        ? SizedBox(width: double.infinity, child: child)
+        : Expanded(flex: flex, child: child);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Flex(
+        direction: sidebar ? Axis.vertical : Axis.horizontal,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          action(
+            Semantics(
+              key: const Key('sale_pricing_state'),
+              toggled: sale?.pricingMode == 'offer',
+              child: OutlinedButton.icon(
+                key: const Key('sale_offer_toggle'),
+                onPressed: _busy ? null : _togglePricing,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: sale?.pricingMode == 'offer'
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : null,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                icon: Icon(
+                  sale?.pricingMode == 'offer'
+                      ? Icons.local_offer
+                      : Icons.local_offer_outlined,
+                  size: 16,
+                ),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Oferta'),
+                ),
+              ),
+            ),
+            3,
+          ),
+          action(
+            FilledButton.icon(
+              onPressed: sale == null || _busy ? null : _clear,
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+              ),
+              icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(_clearing ? 'Limpiando…' : 'Limpiar venta'),
+              ),
+            ),
+            4,
+          ),
+          action(
+            OutlinedButton.icon(
+              onPressed:
+                  sale == null ||
+                      sale.items.isEmpty ||
+                      sale.lastEventId == null ||
+                      _busy
+                  ? null
+                  : _quote,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+              ),
+              icon: const Icon(Icons.request_quote_outlined, size: 18),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(_quoting ? 'Guardando…' : 'Cotizar'),
+              ),
+            ),
+            3,
+          ),
+          action(
+            FilledButton(
+              onPressed: sale == null || sale.items.isEmpty || _busy
+                  ? null
+                  : () => _openPayment(),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Cobrar: $total'),
+              ),
+            ),
+            4,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
@@ -516,285 +729,7 @@ class CajaScreenState extends State<CajaScreen> {
                 }
                 final sale = snapshot.data;
                 final total = SaleDraftDisplay.money(sale?.totalMinor ?? 0);
-                return ColoredBox(
-                  color: const Color(0xFFE6E6E6),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, listConstraints) => ListView(
-                              padding: const EdgeInsets.all(12),
-                              children: [
-                                ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minHeight: (listConstraints.maxHeight - 24)
-                                        .clamp(0, double.infinity),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          if (sale == null ||
-                                              sale.items.isEmpty)
-                                            const Padding(
-                                              padding: EdgeInsets.symmetric(
-                                                vertical: 32,
-                                              ),
-                                              child: Text(
-                                                'La venta está vacía.',
-                                                textAlign: TextAlign.center,
-                                              ),
-                                            )
-                                          else
-                                            Card(
-                                              margin: EdgeInsets.zero,
-                                              child: Column(
-                                                children: [
-                                                  for (
-                                                    var i =
-                                                        sale.items.length - 1;
-                                                    i >= 0;
-                                                    i--
-                                                  ) ...[
-                                                    if (i <
-                                                        sale.items.length - 1)
-                                                      const Divider(height: 1),
-                                                    _SaleLine(
-                                                      key: ValueKey(
-                                                        sale.items[i].id,
-                                                      ),
-                                                      item: sale.items[i],
-                                                      highlighted:
-                                                          _selectedItemId ==
-                                                          sale.items[i].id,
-                                                      onSelect: () => setState(
-                                                        () => _selectedItemId =
-                                                            sale.items[i].id,
-                                                      ),
-                                                      onIncrement: _busy
-                                                          ? null
-                                                          : () => _quickAction(
-                                                              sale.items[i].id,
-                                                              delta: 1,
-                                                            ),
-                                                      onDecrement: _busy
-                                                          ? null
-                                                          : () => _quickAction(
-                                                              sale.items[i].id,
-                                                              delta: -1,
-                                                            ),
-                                                      onDelete: _busy
-                                                          ? null
-                                                          : () => _quickAction(
-                                                              sale.items[i].id,
-                                                            ),
-                                                      offerMode:
-                                                          sale.pricingMode ==
-                                                          'offer',
-                                                      selected:
-                                                          _editingItemId ==
-                                                          sale.items[i].id,
-                                                      editor:
-                                                          _editingItemId ==
-                                                              sale.items[i].id
-                                                          ? DraftItemInlineEditor(
-                                                              item:
-                                                                  sale.items[i],
-                                                              enabled: !_busy,
-                                                              ventaBorradorCommandService:
-                                                                  widget
-                                                                      .ventaBorradorCommandService,
-                                                              unidadInventarioRepository:
-                                                                  widget
-                                                                      .unidadInventarioRepository,
-                                                              onClose:
-                                                                  _closeEditor,
-                                                              onSavingChanged:
-                                                                  _setEditorSaving,
-                                                            )
-                                                          : null,
-                                                      onEdit: _busy
-                                                          ? null
-                                                          : () => _openEditor(
-                                                              sale.items[i].id,
-                                                            ),
-                                                      onClose: _busy
-                                                          ? null
-                                                          : _closeEditor,
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Card(
-                                        margin: EdgeInsets.zero,
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(12),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _AmountRow(
-                                                label: 'Total general',
-                                                amount: total,
-                                                bold: true,
-                                              ),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                SaleDraftDisplay.summary(sale),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: constraints.maxHeight * 0.55,
-                          ),
-                          child: SingleChildScrollView(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    flex: 3,
-                                    child: Semantics(
-                                      key: const Key('sale_pricing_state'),
-                                      toggled: sale?.pricingMode == 'offer',
-                                      child: OutlinedButton.icon(
-                                        key: const Key('sale_offer_toggle'),
-                                        onPressed: _busy
-                                            ? null
-                                            : _togglePricing,
-                                        style: OutlinedButton.styleFrom(
-                                          backgroundColor:
-                                              sale?.pricingMode == 'offer'
-                                              ? Theme.of(
-                                                  context,
-                                                ).colorScheme.primaryContainer
-                                              : null,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                          ),
-                                        ),
-                                        icon: Icon(
-                                          sale?.pricingMode == 'offer'
-                                              ? Icons.local_offer
-                                              : Icons.local_offer_outlined,
-                                          size: 16,
-                                        ),
-                                        label: const FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text('Oferta'),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    flex: 4,
-                                    child: FilledButton.icon(
-                                      onPressed: sale == null || _busy
-                                          ? null
-                                          : _clear,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: Theme.of(
-                                          context,
-                                        ).colorScheme.error,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.delete_sweep_outlined,
-                                        size: 18,
-                                      ),
-                                      label: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          _clearing
-                                              ? 'Limpiando…'
-                                              : 'Limpiar venta',
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    flex: 3,
-                                    child: OutlinedButton.icon(
-                                      onPressed:
-                                          sale == null ||
-                                              sale.items.isEmpty ||
-                                              sale.lastEventId == null ||
-                                              _busy
-                                          ? null
-                                          : _quote,
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.request_quote_outlined,
-                                        size: 18,
-                                      ),
-                                      label: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          _quoting ? 'Guardando…' : 'Cotizar',
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    flex: 4,
-                                    child: FilledButton(
-                                      onPressed:
-                                          sale == null ||
-                                              sale.items.isEmpty ||
-                                              _busy
-                                          ? null
-                                          : () => _openPayment(),
-                                      style: FilledButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text('Cobrar: $total'),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
+                return _buildSaleBody(sale, total);
               },
             ),
           ),
@@ -924,32 +859,68 @@ class _SaleLine extends StatelessWidget {
   );
 }
 
-class _AmountRow extends StatelessWidget {
-  const _AmountRow({
-    required this.label,
-    required this.amount,
-    this.bold = false,
+class _SaleTotal extends StatelessWidget {
+  const _SaleTotal({
+    required this.total,
+    required this.summary,
+    required this.sidebar,
+    required this.compact,
   });
-  final String label;
-  final String amount;
-  final bool bold;
+
+  final String total;
+  final String summary;
+  final bool sidebar;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(child: Text(label)),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(
-          amount,
-          textAlign: TextAlign.end,
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-          ),
+  Widget build(BuildContext context) {
+    final amount = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Text(
+        total,
+        key: const Key('sale_total_amount'),
+        style: TextStyle(
+          fontSize: sidebar ? 48 : 40,
+          fontWeight: FontWeight.bold,
         ),
       ),
-    ],
-  );
+    );
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 4)
+            : const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!compact) ...[
+              Text(
+                'Total general',
+                style: Theme.of(context).textTheme.labelLarge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+            ],
+            Semantics(label: compact ? 'Total general' : null, child: amount),
+            if (!compact) ...[
+              const SizedBox(height: 8),
+              Tooltip(
+                message: summary,
+                child: Text(
+                  summary,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

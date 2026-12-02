@@ -58,6 +58,63 @@ void main() {
     expect(readings.map((r) => r.weight!.grams), [278, 400]);
   });
 
+  test('two-digit kg weights retain exact grams across the 10 kg boundary', () {
+    // Synthetic inputs; these are not additional physical protocol captures.
+    final readings = parser.add(
+      ascii.encode('  9.999 kg\r 10.000 kg\r 12.345 kg\r 40.000 kg\r'),
+    );
+    expect(readings.map((r) => r.weight!.grams), [9999, 10000, 12345, 40000]);
+    expect(readings.every((r) => r.isValid), isTrue);
+  });
+
+  test('two-digit kg frames survive every split and byte-by-byte delivery', () {
+    for (final text in [
+      ' 10.000 kg\r',
+      '10.000kg\r',
+      '  10.000  kg  \r',
+      '12.345 kg\r\n',
+      '12.345kg \r\n',
+    ]) {
+      final frame = ascii.encode(text);
+      final grams = text.contains('10.000') ? 10000 : 12345;
+      for (var split = 0; split <= frame.length; split++) {
+        parser.reset();
+        final readings = [
+          ...parser.add(frame.sublist(0, split)),
+          ...parser.add(frame.sublist(split)),
+        ];
+        expect(readings.single.weight!.grams, grams);
+        expect(readings.single.isValid, isTrue);
+      }
+      parser.reset();
+      final readings = [
+        for (final byte in frame) ...parser.add([byte]),
+      ];
+      expect(readings.single.weight!.grams, grams);
+      expect(readings.single.isValid, isTrue);
+    }
+  });
+
+  test('provisional spacing extension keeps exact weight and explicit kg', () {
+    // Synthetic format variants, not new physical protocol captures.
+    for (final sample in [
+      (value: '9.999', grams: 9999),
+      (value: '10.000', grams: 10000),
+      (value: '12.345', grams: 12345),
+      (value: '40.000', grams: 40000),
+    ]) {
+      for (final spaces in ['', ' ', '  ']) {
+        final reading = parser
+            .add(ascii.encode('  ${sample.value}${spaces}kg  \r'))
+            .single;
+        expect(reading.isValid, isTrue);
+        expect(reading.weight!.grams, sample.grams);
+        expect(reading.weight!.decimalPlaces, 3);
+        expect(reading.stability, ScaleStability.unknown);
+      }
+    }
+  });
+
   test(
     'oversized noise is bounded, rejected immediately, suffix discarded',
     () {
@@ -84,6 +141,12 @@ void main() {
     'NaN kg',
     'noise 0.278 kg',
     '0.278 kg trailing',
+    '10 .000kg',
+    '10.0 00kg',
+    '10.000 20kg',
+    '10.000kg ERROR',
+    '10,000kg',
+    '10.000 ',
     '',
   ]) {
     test('synthetic unknown format is invalid: "$text"', () {
@@ -93,7 +156,7 @@ void main() {
       );
     });
   }
-  for (final unit in ['lb', 'g', 'KG']) {
+  for (final unit in ['lb', 'g', 'KG', 'kgkg']) {
     test('unverified unit $unit is never guessed as kg', () {
       expect(
         parser.add(ascii.encode('0.278 $unit\r')).single.failure,
@@ -115,6 +178,18 @@ void main() {
       ScaleFailure.unrepresentableWeight,
     );
     expect(parser.add(ascii.encode('0.2780 kg\r')).single.weight!.grams, 278);
+    expect(
+      parser.add(ascii.encode('-10.000kg  \r')).single.failure,
+      ScaleFailure.nonPositive,
+    );
+    expect(
+      parser.add(ascii.encode('0.000kg\r')).single.failure,
+      ScaleFailure.nonPositive,
+    );
+    expect(
+      parser.add(ascii.encode('10.0004kg\r')).single.failure,
+      ScaleFailure.unrepresentableWeight,
+    );
   });
   test('overflow is rejected using integer arithmetic before conversion', () {
     expect(

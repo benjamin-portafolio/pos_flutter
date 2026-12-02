@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show ViewFocusEvent, ViewFocusState, ViewFocusDirection;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:pos_flutter/application/weighing/scale_failure.dart';
 import 'package:pos_flutter/application/weighing/scale_measurement.dart';
 import 'package:pos_flutter/application/weighing/scale_session_service.dart';
 import 'package:pos_flutter/domain/ventas/sale_draft.dart';
+import 'package:pos_flutter/data/weighing/rhino_bar8rs_protocol.dart';
 import 'package:pos_flutter/presentation/pages/articulos/sale_quantity_dialog.dart';
 import 'package:pos_flutter/presentation/pages/articulos/sale_quantity_form_result.dart';
 import 'package:pos_flutter/presentation/pages/caja/weighing/sale_weighing_dialog.dart';
@@ -106,6 +108,107 @@ void main() {
   bool enabled(WidgetTester tester) =>
       tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed !=
       null;
+
+  for (final sample in [
+    (frame: '  9.999 kg\r', quantity: '9.999', amount: r'$499.95'),
+    (frame: ' 10.000 kg\r', quantity: '10', amount: r'$500.00'),
+    (frame: '10.000kg\r', quantity: '10', amount: r'$500.00'),
+    (frame: '10.000  kg\r', quantity: '10', amount: r'$500.00'),
+    (frame: ' 12.345 kg\r', quantity: '12.345', amount: r'$617.25'),
+    (frame: ' 12.345kg  \r', quantity: '12.345', amount: r'$617.25'),
+    (frame: '40.000 kg\r', quantity: '40', amount: r'$2000.00'),
+  ]) {
+    testWidgets(
+      'muestra y acepta trama ${sample.frame.trim()} desde el parser',
+      (tester) async {
+        await open(tester);
+        gateway.reads.last.complete(
+          RhinoBar8RsProtocol().add(ascii.encode(sample.frame)),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Peso: ${sample.quantity} kg'), findsOneWidget);
+        expect(find.text('Importe: ${sample.amount}'), findsOneWidget);
+        expect(enabled(tester), isTrue);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Aceptar'));
+        await tester.pumpAndSettle();
+        expect(results.single!.measuredQuantity, sample.quantity);
+        await cleanup(tester);
+      },
+    );
+  }
+
+  testWidgets(
+    'actualiza peso e importe al cruzar 10 kg sin cerrar la ventana',
+    (tester) async {
+      await open(tester);
+      final protocol = RhinoBar8RsProtocol();
+      for (final sample in [
+        (frame: '  9.999 kg\r', quantity: '9.999', amount: r'$499.95'),
+        (frame: '10.000kg\r', quantity: '10', amount: r'$500.00'),
+        (frame: ' 12.345  kg  \r', quantity: '12.345', amount: r'$617.25'),
+      ]) {
+        if (gateway.reads.last.isCompleted) {
+          now += const Duration(milliseconds: 250);
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        gateway.reads.last.complete(protocol.add(ascii.encode(sample.frame)));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Peso: ${sample.quantity} kg'), findsOneWidget);
+        expect(find.text('Importe: ${sample.amount}'), findsOneWidget);
+        expect(enabled(tester), isTrue);
+      }
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
+      expect(results.single!.measuredQuantity, '12.345');
+      await cleanup(tester);
+    },
+  );
+
+  // Hypotheses only: no such response has been captured from real hardware.
+  for (final sample in [
+    (frame: '10,000 kg\r', error: 'Formato de lectura no compatible.'),
+    (frame: '10.000 KG\r', error: 'Unidad de lectura no compatible.'),
+  ]) {
+    testWidgets(
+      'cambio hipotético de formato oculta peso: ${sample.frame.trim()}',
+      (tester) async {
+        await open(tester);
+        await read(tester, 9999);
+        expect(find.text('Peso: 9.999 kg'), findsOneWidget);
+        now += const Duration(milliseconds: 250);
+        await tester.pump(const Duration(milliseconds: 250));
+        gateway.reads.last.complete(
+          RhinoBar8RsProtocol().add(ascii.encode(sample.frame)),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.textContaining('Peso:'), findsNothing);
+        expect(find.textContaining('Importe:'), findsNothing);
+        expect(find.text(sample.error), findsOneWidget);
+        expect(enabled(tester), isFalse);
+        expect(results, isEmpty);
+
+        now += const Duration(milliseconds: 250);
+        await tester.pump(const Duration(milliseconds: 250));
+        gateway.reads.last.complete(
+          RhinoBar8RsProtocol().add(ascii.encode(' 12.345 kg\r')),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Peso: 12.345 kg'), findsOneWidget);
+        expect(find.text(r'Importe: $617.25'), findsOneWidget);
+        expect(find.text(sample.error), findsNothing);
+        expect(enabled(tester), isTrue);
+        await tester.tap(find.text('Aceptar'));
+        await tester.pumpAndSettle();
+        expect(results.single!.measuredQuantity, '12.345');
+        await cleanup(tester);
+      },
+    );
+  }
 
   testWidgets(
     'B17/B21 Enter sufijo y repetido no confirma; nuevo Enter confirma una sola vez',
@@ -358,10 +461,20 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await open(tester, textScale: 2);
-      await read(tester, 430);
-      expect(find.text(r'Importe: $21.50'), findsOneWidget);
-      await tester.ensureVisible(find.text('Aceptar'));
-      expect(tester.takeException(), isNull);
+      for (final sample in [
+        (grams: 430, amount: r'$21.50'),
+        (grams: 10000, amount: r'$500.00'),
+        (grams: 40000, amount: r'$2000.00'),
+      ]) {
+        if (gateway.reads.last.isCompleted) {
+          now += const Duration(milliseconds: 250);
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        await read(tester, sample.grams);
+        expect(find.text('Importe: ${sample.amount}'), findsOneWidget);
+        await tester.ensureVisible(find.text('Aceptar'));
+        expect(tester.takeException(), isNull);
+      }
       now += const Duration(milliseconds: 250);
       await tester.pump(const Duration(milliseconds: 250));
       gateway.reads.last.complete([

@@ -7,6 +7,7 @@ import 'package:pos_flutter/application/commands/ventas/eliminar_producto_borrad
 import 'package:pos_flutter/application/commands/ventas/limpiar_venta_borrador_command.dart';
 import 'package:pos_flutter/application/commands/ventas/venta_borrador_command_service.dart';
 import 'package:pos_flutter/domain/ventas/sale_draft.dart';
+import 'package:pos_flutter/domain/ventas/sale_draft_item.dart';
 import 'package:pos_flutter/presentation/pages/caja/caja_screen.dart';
 import 'package:pos_flutter/presentation/pages/caja/draft_item_inline_editor.dart';
 import 'package:pos_flutter/presentation/pages/caja/models/sale_draft_display.dart';
@@ -18,6 +19,138 @@ import '../../../support/fake_unidad_inventario_repository.dart';
 import '../../../support/sale_draft_fixtures.dart';
 
 void main() {
+  for (final layout in [
+    (TargetPlatform.windows, 1280.0, true),
+    (TargetPlatform.macOS, 1280.0, true),
+    (TargetPlatform.linux, 1280.0, true),
+    (TargetPlatform.android, 1100.0, false),
+    (TargetPlatform.iOS, 360.0, false),
+  ]) {
+    testWidgets(
+      'total y cobro permanecen visibles al desplazar muchos productos en ${layout.$1.name}',
+      (tester) async {
+        _phone(tester, width: layout.$2);
+        await _pump(tester, _longSale());
+        final amount = find.byKey(const Key('sale_total_amount'));
+        final list = find.byKey(const Key('sale_product_list'));
+        final charge = find.text(r'Cobrar: $240.00');
+        final before = tester.getRect(amount);
+        final listBounds = tester.getRect(list);
+        if (layout.$3) {
+          expect(before.left, greaterThanOrEqualTo(listBounds.right));
+        } else {
+          expect(before.top, greaterThanOrEqualTo(listBounds.bottom));
+        }
+        expect(amount.hitTestable(), findsOneWidget);
+        expect(charge.hitTestable(), findsOneWidget);
+        await tester.drag(list, const Offset(0, -700));
+        await tester.pumpAndSettle();
+        expect(
+          tester.state<ScrollableState>(_saleScroll).position.pixels,
+          greaterThan(0),
+        );
+        expect(tester.getRect(amount), before);
+        expect(amount.hitTestable(), findsOneWidget);
+        expect(charge.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant({layout.$1}),
+    );
+  }
+
+  testWidgets(
+    'estrechar escritorio mueve el total al pie y conserva venta y edición',
+    (tester) async {
+      _phone(tester, width: 1280);
+      await _pump(
+        tester,
+        sampleSale(),
+        units: FakeUnidadInventarioRepository(),
+      );
+      final state = tester.state<CajaScreenState>(find.byType(CajaScreen));
+      final amount = find.byKey(const Key('sale_total_amount'));
+      final list = find.byKey(const Key('sale_product_list'));
+      expect(
+        tester.getRect(amount).left,
+        greaterThanOrEqualTo(tester.getRect(list).right),
+      );
+      await tester.tap(find.byTooltip('Editar artículo').first);
+      await tester.pumpAndSettle();
+      final quantity = find.byKey(const Key('draft_item_quantity_field'));
+      await tester.enterText(quantity, '8');
+      tester.view.physicalSize = const Size(700, 800);
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<CajaScreenState>(find.byType(CajaScreen)),
+        same(state),
+      );
+      expect(
+        tester.getRect(amount).top,
+        greaterThanOrEqualTo(tester.getRect(list).bottom),
+      );
+      expect(find.text(r'$109.00'), findsOneWidget);
+      expect(find.text(r'Cobrar: $109.00').hitTestable(), findsOneWidget);
+      expect(tester.widget<TextField>(quantity).controller!.text, '8');
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets('el teclado reduce el espacio sin ocultar el total ni el cobro', (
+    tester,
+  ) async {
+    _phone(tester);
+    await _pump(tester, _longSale());
+    tester.view.viewInsets = const FakeViewPadding(bottom: 440);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('sale_total_amount')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text(r'Cobrar: $240.00').hitTestable(), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('sale_product_list'))).height,
+      greaterThan(0),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('el total fijo observa nuevos importes y la venta vacía', (
+    tester,
+  ) async {
+    _phone(tester);
+    final updates = StreamController<SaleDraft?>.broadcast();
+    addTearDown(updates.close);
+    await _pump(
+      tester,
+      sampleSale(),
+      source: () async* {
+        yield sampleSale();
+        yield* updates.stream;
+      },
+    );
+    final amount = find.byKey(const Key('sale_total_amount'));
+    expect(tester.widget<Text>(amount).data, r'$109.00');
+    updates.add(_longSale());
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(amount).data, r'$240.00');
+    expect(find.text(r'Cobrar: $240.00').hitTestable(), findsOneWidget);
+    updates.add(null);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(amount).data, r'$0.00');
+    expect(amount.hitTestable(), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, r'Cobrar: $0.00'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'caja muestra líneas, cantidades e importes y deja acciones pendientes deshabilitadas',
     (tester) async {
@@ -335,6 +468,7 @@ Future<void> _pump(
   _Commands? commands,
   FakeUnidadInventarioRepository? units,
   double textScale = 1,
+  Stream<SaleDraft?> Function()? source,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -348,7 +482,7 @@ Future<void> _pump(
         body: CajaScreen(
           productoRepository: FakeProductoRepository(),
           saleDraftRepository: FakeSaleDraftRepository(
-            () => Stream.value(sale),
+            source ?? () => Stream.value(sale),
           ),
           ventaBorradorCommandService: commands ?? _Commands(),
           unidadInventarioRepository: units,
@@ -358,6 +492,28 @@ Future<void> _pump(
   );
   await tester.pumpAndSettle();
 }
+
+SaleDraft _longSale() => SaleDraft(
+  id: 'sale',
+  totalMinor: 24000,
+  items: [
+    for (var i = 0; i < 24; i++)
+      SaleDraftItem(
+        id: 'line-$i',
+        variantId: 'variant-$i',
+        productName: 'Producto $i',
+        variantName: null,
+        quantity: 1,
+        measuredQuantityAtomic: null,
+        unitPriceMinor: 1000,
+        priceReferenceQuantityAtomic: null,
+        unitCode: null,
+        unitSymbol: null,
+        unitAtomicFactor: null,
+        totalMinor: 1000,
+      ),
+  ],
+);
 
 class _Commands implements VentaBorradorCommandService {
   final cleared = <LimpiarVentaBorradorCommand>[];

@@ -2,12 +2,14 @@ import '../../application/weighing/scale_failure.dart';
 import '../../application/weighing/scale_measurement.dart';
 import '../../application/weighing/scale_weight.dart';
 
-/// CR-delimited ASCII verified on the connected BAR-8RS (2026-10-20).
+/// CR-delimited ASCII based on the connected BAR-8RS (2026-10-20).
+/// Optional ASCII spaces around the explicit unit are a provisional extension;
+/// these padding variations still require verification with the physical scale.
 /// No inferred stability flags, implicit units, prices or control commands.
 class RhinoBar8RsProtocol {
   static const weightRequest = <int>[0x50]; // Manufacturer's read-only 'P'.
   static const maxFrameBytes = 64;
-  static final _frame = RegExp(r'^ *([+-]?[0-9]+)\.([0-9]+) ([A-Za-z]+)$');
+  static final _frame = RegExp(r'^ *([+-]?[0-9]+)\.([0-9]+) *([A-Za-z]+) *$');
   static final _maxGrams = BigInt.from(9007199254740991);
   final _buffer = <int>[];
   bool _discarding = false;
