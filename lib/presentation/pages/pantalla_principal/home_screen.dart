@@ -1,5 +1,8 @@
 import 'server_connection_indicator.dart';
 import 'dart:async';
+import '../../../application/reports/reports_access_service.dart';
+import '../../../core/di/injection.dart';
+import '../informes/reports_password_dialog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -22,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 2;
   bool _navigating = false;
+  bool _checkingReportsAccess = false;
   bool _restoreAfterMenu = false;
   bool _restoreAfterSyncDetails = false;
   bool _restoreAfterMenuRoute = false;
@@ -37,7 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   Future<bool> _prepareNavigation() async {
-    if (_navigating) return false;
+    if (_navigating || _checkingReportsAccess) return false;
     _navigating = true;
     try {
       final allowed = await _caja.currentState?.prepareToLeave() ?? true;
@@ -48,8 +52,26 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _onTabTapped(int index) async {
+    if (_checkingReportsAccess) return;
+    final restore = _caja.currentState?.isReaderEnabled == true;
     if (index == _currentIndex || !await _prepareNavigation()) return;
     if (!mounted) return;
+    if (index == 0) {
+      _checkingReportsAccess = true;
+      try {
+        final allowed = await requestReportsAccess(
+          context,
+          getIt<ReportsAccessService>(),
+        );
+        if (!mounted) return;
+        if (!allowed) {
+          if (restore) _caja.currentState?.restoreReader();
+          return;
+        }
+      } finally {
+        _checkingReportsAccess = false;
+      }
+    }
     setState(() => _currentIndex = index);
   }
 

@@ -16,6 +16,8 @@ import '../../data/local/recovery/drift_recovery_source_binder.dart';
 import '../../data/local/recovery/sync_installation_file_store.dart';
 import '../../application/config/app_config_controller.dart';
 import 'dart:io';
+import '../../application/reports/reports_access_store.dart';
+import '../../data/local/reports/reports_access_file_store.dart';
 import '../../data/local/recovery/sqlite_recovery_snapshot.dart';
 import '../../data/local/recovery/http_recovery_transport.dart';
 import 'package:path_provider/path_provider.dart';
@@ -136,6 +138,9 @@ class DataDependencyBootstrap {
 }
 
 Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
+  getIt.registerLazySingleton<ReportsAccessStore>(
+    () => ReportsAccessFileStore(),
+  );
   getIt.registerLazySingleton<ScaleGateway>(
     () => WindowsScaleGateway(),
     dispose: (gateway) => gateway.close(),

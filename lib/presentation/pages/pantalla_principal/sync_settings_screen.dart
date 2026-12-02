@@ -2,6 +2,8 @@ import '../../app/app_restart_scope.dart';
 import '../../../application/recovery/empty_device_enrollment.dart';
 import '../recovery/recovery_access_tile.dart';
 import 'package:flutter/material.dart';
+import '../../../application/reports/reports_access_service.dart';
+import '../informes/reports_access_settings_screen.dart';
 import '../../../application/weighing/scale_gateway.dart';
 import '../../../application/weighing/scale_session_service.dart';
 import '../../../application/weighing/scale_settings_controller.dart';
@@ -157,6 +159,23 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                     );
                   }
                 : null,
+          ),
+          const SizedBox(height: 20),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Contraseña de Informes'),
+            subtitle: const Text(
+              'Poner, cambiar o quitar la contraseña en este dispositivo.',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ReportsAccessSettingsScreen(
+                  service: getIt<ReportsAccessService>(),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 20),
           Text('Caja', style: Theme.of(context).textTheme.titleMedium),

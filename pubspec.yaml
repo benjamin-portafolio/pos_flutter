@@ -34,6 +34,7 @@ dependencies:
     path: packages/pos_bluetooth_printer
   printing: ^5.14.3
   barcode: ^2.2.9
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:

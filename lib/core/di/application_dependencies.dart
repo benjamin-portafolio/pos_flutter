@@ -23,6 +23,8 @@ import '../../application/sync/sync_installation.dart';
 import '../../application/commands/caja/shared_cash_online_gateway.dart';
 import '../../data/repositories/http_shared_cash_online_gateway.dart';
 import 'package:http/http.dart' as http;
+import '../../application/reports/reports_access_service.dart';
+import '../../application/reports/reports_access_store.dart';
 import '../../application/sync/sync_network_gate.dart';
 import '../../data/local/sync/guarded_sync_client.dart';
 import '../../application/recovery/recovery_package_service.dart';
@@ -189,6 +191,9 @@ void registerApplicationDependencies(
   required String? storedSyncBaseUrl,
   required bool requireWifiForServerDetection,
 }) {
+  getIt.registerLazySingleton<ReportsAccessService>(
+    () => ReportsAccessService(store: getIt<ReportsAccessStore>()),
+  );
   getIt.registerSingleton<SyncNetworkGate>(
     SyncNetworkGate(
       isServerSync: () => getIt<AppConfigController>().config.isServerSync,
