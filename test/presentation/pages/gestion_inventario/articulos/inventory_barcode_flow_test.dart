@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show ViewFocusEvent, ViewFocusState, ViewFocusDirection;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -101,6 +102,235 @@ void main() {
     camera.captures.add(BarcodeCapture(barcodes: [Barcode(rawValue: code)]));
     await settle(tester);
   }
+
+  Finder search() => find.byKey(const Key('article_search_field'));
+
+  Future<void> hid(WidgetTester tester, String code) async {
+    // No tap ni showKeyboard: la conexión debe estar lista desde el catálogo.
+    expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isTrue);
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    tester.testTextInput.enterText(code);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+  }
+
+  flowTest('HID desde catálogo edita variante, cancela y recupera foco', (
+    tester,
+  ) async {
+    final before = await tester.runAsync(f.state);
+    await open(tester);
+    await hid(tester, '002');
+    // Un callback repetido no vuelve a enviar el texto ya retirado.
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(f.lookups, ['002']);
+    expect(camera.starts, 0);
+    expect(
+      tester
+          .widget<ArticleFormScreen>(find.byType(ArticleFormScreen))
+          .initialVariantId,
+      f.variant('Café', 'Grande'),
+    );
+    expect(find.text('Variante escaneada').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancelar'));
+    await settle(tester);
+    expect(find.byType(InventoryBarcodeFlowScreen), findsNothing);
+    expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isTrue);
+    expect(await tester.runAsync(f.state), before);
+    await hid(tester, '001');
+    await settle(tester);
+    expect(f.lookups, ['002', '001']);
+  });
+
+  flowTest('HID conserva búsqueda textual y recepción tras pestaña y diálogo', (
+    tester,
+  ) async {
+    await open(tester);
+    tester.testTextInput.enterText('Café');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(f.lookups, isEmpty);
+    expect(tester.widget<TextField>(search()).controller!.text, 'Café');
+    await tester.tap(find.text('CATEGORÍA'));
+    await settle(tester);
+    expect(search(), findsNothing);
+    await tester.tap(find.text('ARTÍCULOS'));
+    await settle(tester);
+    expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isTrue);
+    expect(tester.widget<TextField>(search()).controller!.text, 'Café');
+    await tester.tap(find.byKey(const Key('open_article_filters_button')));
+    await settle(tester);
+    expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isFalse);
+    navigator.currentState!.pop();
+    await settle(tester);
+    expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isTrue);
+    await hid(tester, '002');
+    await settle(tester);
+    expect(f.lookups, ['002']);
+  });
+
+  for (final cancel in [false, true]) {
+    flowTest('HID coincidencias múltiples con elección/cancelación: $cancel', (
+      tester,
+    ) async {
+      await open(tester);
+      await hid(tester, '003');
+      await settle(tester);
+      expect(find.text('Elegir coincidencia para editar'), findsOneWidget);
+      expect(f.details, isEmpty);
+      if (cancel) {
+        await tester.tap(find.text('Cancelar'));
+      } else {
+        await tester.tap(
+          find.byKey(
+            ValueKey('inventory_barcode_match_${f.variant('Leche', 'Entera')}'),
+          ),
+        );
+      }
+      await settle(tester);
+      if (!cancel) {
+        expect(
+          tester
+              .widget<ArticleFormScreen>(find.byType(ArticleFormScreen))
+              .initialVariantId,
+          f.variant('Leche', 'Entera'),
+        );
+        await tester.tap(find.byTooltip('Cancelar'));
+        await settle(tester);
+      }
+      expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isTrue);
+    });
+  }
+
+  for (final create in [false, true]) {
+    flowTest('HID desconocido reutiliza asignación/alta y cancelar: $create', (
+      tester,
+    ) async {
+      final before = await tester.runAsync(f.state);
+      await open(tester);
+      await hid(tester, '000987');
+      await settle(tester);
+      expect(find.text('Código no encontrado'), findsOneWidget);
+      expect(find.text('Dar de alta un producto'), findsOneWidget);
+      expect(find.text('Asignar a una variante existente'), findsOneWidget);
+      await tester.tap(
+        find.text(
+          create
+              ? 'Dar de alta un producto'
+              : 'Asignar a una variante existente',
+        ),
+      );
+      await settle(tester);
+      if (create) {
+        expect(
+          tester
+              .widget<ArticleFormScreen>(find.byType(ArticleFormScreen))
+              .initialBarcode,
+          '000987',
+        );
+        // Otro campo conserva foco y entrada; HID del catálogo está suspendido.
+        await tester.enterText(
+          find.byKey(const Key('article_name_field')),
+          'Otro texto',
+        );
+        await settle(tester);
+        expect(f.lookups, ['000987']);
+        await tester.tap(find.byTooltip('Cancelar'));
+        await settle(tester);
+        await tester.tap(find.text('DESCARTAR'));
+      } else {
+        expect(find.byType(InventoryBarcodeVariantSelector), findsOneWidget);
+        navigator.currentState!.pop();
+      }
+      await settle(tester);
+      expect(find.byType(InventoryBarcodeFlowScreen), findsNothing);
+      expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isTrue);
+      expect(await tester.runAsync(f.state), before);
+    });
+  }
+
+  flowTest('HID conserva cola aceptada y pausa admisión durante el recorrido', (
+    tester,
+  ) async {
+    await open(tester);
+    await hid(tester, '002');
+    await hid(tester, '001');
+    await settle(tester);
+    expect(f.lookups, ['002']);
+    expect(find.byType(ArticleFormScreen), findsOneWidget);
+    // Un callback tardío del campo cubierto tampoco admite una lectura.
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('article_search_field'), skipOffstage: false),
+    );
+    field.controller!.text = '003';
+    field.onSubmitted!('003');
+    field.controller!.clear();
+    await tester.tap(find.byTooltip('Cancelar'));
+    await settle(tester);
+    expect(f.lookups, ['002', '001']);
+    expect(find.byType(ArticleFormScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancelar'));
+    await settle(tester);
+    expect(tester.widget<TextField>(search()).focusNode!.hasFocus, isTrue);
+  });
+
+  flowTest(
+    'HID no captura fuera de pantalla ni navega tras consulta abandonada',
+    (tester) async {
+      final pending = Completer<void>();
+      f.beforeLookup = () => pending.future;
+      await open(tester);
+      await hid(tester, '002');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('article_search_field'), skipOffstage: false),
+      );
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: TextField())),
+      );
+      pending.complete();
+      field.onSubmitted!('001');
+      await settle(tester);
+      expect(f.lookups, ['002']);
+      expect(f.details, isEmpty);
+      expect(find.byType(ArticleFormScreen), findsNothing);
+    },
+  );
+
+  flowTest('HID pausa en segundo plano y recupera foco de ventana', (
+    tester,
+  ) async {
+    await open(tester);
+    final field = tester.widget<TextField>(search());
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    field.controller!.text = '002';
+    field.onSubmitted!('002');
+    await tester.pump();
+    expect(f.lookups, isEmpty);
+    field.controller!.clear();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(field.focusNode!.hasFocus, isTrue);
+    void windowFocus(bool focused) => tester.binding.handleViewFocusChanged(
+      ViewFocusEvent(
+        viewId: tester.view.viewId,
+        state: focused ? ViewFocusState.focused : ViewFocusState.unfocused,
+        direction: ViewFocusDirection.undefined,
+      ),
+    );
+    windowFocus(false);
+    field.controller!.text = '001';
+    field.onSubmitted!('001');
+    await tester.pump();
+    expect(f.lookups, isEmpty);
+    field.controller!.clear();
+    windowFocus(true);
+    await settle(tester);
+    expect(field.focusNode!.hasFocus, isTrue);
+    await hid(tester, '002');
+    await settle(tester);
+    expect(f.lookups, ['002']);
+  });
 
   Future<void> selector(WidgetTester tester, [String code = '00042']) async {
     await open(tester);
@@ -800,6 +1030,8 @@ void main() {
     callback(const BarcodeCapture(barcodes: [Barcode(rawValue: '001')]));
     expect(f.lookups, isEmpty);
     expect(camera.stops, greaterThanOrEqualTo(1));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(camera.starts, 2);
@@ -843,6 +1075,12 @@ void main() {
         if (close) {
           expect(camera.disposals, 1);
         } else {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.hidden,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
           tester.binding.handleAppLifecycleStateChanged(
             AppLifecycleState.resumed,
           );

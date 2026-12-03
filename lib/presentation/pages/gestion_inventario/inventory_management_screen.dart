@@ -13,6 +13,7 @@ import 'proveedores/proveedor_form_screen.dart';
 import '../../../application/import/articulo_import_batch_service.dart';
 import 'articulos/models/articulo_preview_form.dart';
 import 'articulos/inventory_barcode_flow_screen.dart';
+import 'articulos/inventory_barcode_search.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -210,7 +211,7 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
     final showingSearch = _selectedTab == 0 && _searchOpen;
     return Scaffold(
       appBar: AppBar(
-        title: showingSearch ? _buildSearchField() : _buildTitle(),
+        title: _selectedTab == 0 ? _buildSearchField() : _buildTitle(),
         centerTitle: true,
         actions: _buildAppBarActions(showingSearch),
         bottom: TabBar(
@@ -282,7 +283,7 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
               key: const Key('inventory_scan_barcode_button'),
               heroTag: 'inventory_scan_barcode',
               tooltip: 'Escanear código de barras',
-              onPressed: _scanningBarcode ? null : _openBarcodeFlow,
+              onPressed: _scanningBarcode ? null : () => _openBarcodeFlow(),
               child: const Icon(Icons.qr_code_scanner),
             ),
             const SizedBox(height: 12),
@@ -302,17 +303,14 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
   }
 
   Widget _buildSearchField() {
-    return TextField(
-      key: const Key('article_search_field'),
+    return InventoryBarcodeSearch(
+      labelText: _searchOpen ? null : 'GESTIÓN DEL INVENTARIO',
       controller: _searchController,
       focusNode: _searchFocusNode,
-      autofocus: true,
-      textInputAction: TextInputAction.search,
+      enabled:
+          !_scanningBarcode && !_openingArticlePreview && !_openingArticleForm,
       onChanged: _onSearchChanged,
-      decoration: const InputDecoration(
-        hintText: 'Buscar artículos',
-        border: InputBorder.none,
-      ),
+      onRead: (code) => _openBarcodeFlow(initialCode: code),
     );
   }
 
@@ -375,22 +373,21 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
     setState(() => _selectedTab = controller.index);
     if (_selectedTab != 0) {
       _searchFocusNode.unfocus();
-    } else if (_searchOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _searchFocusNode.requestFocus();
-      });
     }
   }
 
   void _openSearch() {
     setState(() => _searchOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _searchFocusNode.requestFocus();
+      if (mounted &&
+          _selectedTab == 0 &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _searchFocusNode.requestFocus();
+      }
     });
   }
 
   void _closeSearch() {
-    _searchFocusNode.unfocus();
     setState(() => _searchOpen = false);
   }
 
@@ -622,14 +619,23 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
   }
 
   bool _openingArticlePreview = false;
+  bool _openingArticleForm = false;
 
-  Future<void> _openBarcodeFlow() async {
-    if (_scanningBarcode || _selectedTab != 0) return;
+  Future<void> _openBarcodeFlow({String? initialCode}) async {
+    if (!mounted ||
+        _scanningBarcode ||
+        _openingArticlePreview ||
+        _openingArticleForm ||
+        _selectedTab != 0 ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     setState(() => _scanningBarcode = true);
     try {
       final message = await Navigator.of(context).push<String>(
         MaterialPageRoute(
           builder: (_) => InventoryBarcodeFlowScreen(
+            initialCode: initialCode,
             repository: widget.productoRepository,
             assign: (command) =>
                 (widget.productoCommandService ??
@@ -661,8 +667,8 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
     String productId, {
     String? initialVariantId,
   }) async {
-    if (_openingArticlePreview) return false;
-    _openingArticlePreview = true;
+    if (!mounted || _openingArticlePreview || _openingArticleForm) return false;
+    setState(() => _openingArticlePreview = true);
     try {
       final detail = await widget.productoRepository.obtenerDetalle(productId);
       if (detail == null ||
@@ -755,7 +761,7 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
       );
       return false;
     } finally {
-      _openingArticlePreview = false;
+      if (mounted) setState(() => _openingArticlePreview = false);
     }
   }
 
@@ -763,6 +769,8 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
     BuildContext context, {
     String? initialBarcode,
   }) async {
+    if (!mounted || _openingArticleForm || _openingArticlePreview) return;
+    setState(() => _openingArticleForm = true);
     try {
       final unitRepository =
           widget.unidadInventarioRepository ??
@@ -778,7 +786,7 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
           .whereType<UnidadInventario>()
           .where((unit) => unit.activa)
           .toList(growable: false);
-      if (!context.mounted) return;
+      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final saved = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => ArticleFormScreen(
@@ -804,6 +812,8 @@ class _InventoryManagementBodyState extends State<_InventoryManagementBody> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo abrir el alta de artículo.')),
       );
+    } finally {
+      if (mounted) setState(() => _openingArticleForm = false);
     }
   }
 

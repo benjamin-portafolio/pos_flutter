@@ -1,0 +1,467 @@
+{
+  "date": "2026-12-02",
+  "os": "Windows",
+  "head": "e759964",
+  "flutter": "3.44.4",
+  "dart": "3.12.2",
+  "full_run": {
+    "passed": 3837,
+    "duration": "29:27",
+    "skipped": 39,
+    "note": "Started before the final focus-listener adjustment; two new focus tests were then recompiled and passed in isolation. Full suite was not repeated after that adjustment.",
+    "failed": 86
+  },
+  "final_scope": {
+    "inventory_regression_passed": 67,
+    "analyze": "No issues found!",
+    "focus_and_pending_queue_passed": 2,
+    "diff_check": "passed"
+  },
+  "head_comparison": {
+    "failed_again": 82,
+    "selected_cases": 84,
+    "files": 24,
+    "passed_on_head_and_final_isolated": 2,
+    "method": "Six batches, four files per batch, --name anchored to the exact failed test names. Original tracked production sources read with git show HEAD:path; final bytes restored in finally, and their SHA256 hashes verified."
+  },
+  "full_only_focus_failures": [
+    "recuperación respeta control elegido, editable=false",
+    "recuperación respeta control elegido, editable=true"
+  ],
+  "full_only_focus_final_result": "2 passed in a new process with final sources",
+  "raw_local_logs": [
+    ".codex-inventory-hid-full.log",
+    ".codex-inventory-hid-head-failures.log",
+    ".codex-inventory-hid-final-focused.log",
+    ".codex-inventory-hid-focus-controls.log",
+    ".codex-inventory-hid-intermittent-final.log",
+    ".codex-inventory-hid-analyze.log"
+  ],
+  "final_source_sha256": {
+    "lib/presentation/pages/gestion_inventario/articulos/inventory_barcode_search.dart": "1044d51b38c74349e54c1fb15054f849d1541916d473bd5024f5a1135b6b92b0",
+    "lib/presentation/pages/gestion_inventario/inventory_management_screen.dart": "5851639f4cd6a8b61dc2715b51a42d8b270d790eb18e1f86b20e4d312ad721bf",
+    "lib/presentation/pages/gestion_inventario/articulos/inventory_barcode_flow_screen.dart": "2b74bc4736376c6ba784c722d6b5a539b6003ececeb221d81f0a53b710dd5542"
+  },
+  "cases": [
+    {
+      "file": "test/application/commands/articulos/offer_catalog_test.dart",
+      "name": "standalone diario en disco reabre intención y resultado con oferta/retiro sin duplicar",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/caja/cash_flow_test.dart",
+      "name": "fixtures compartidos: contrato, acumulación y total corrupto",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/articulos/offer_catalog_test.dart",
+      "name": "serverSync diario en disco reabre intención y resultado con oferta/retiro sin duplicar",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/proveedores/supplier_receipt_crash_test.dart",
+      "name": "SIGKILL before_commit: reapertura recupera cero o una aplicación y reintenta con identidad original",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/proveedores/supplier_receipt_crash_test.dart",
+      "name": "SIGKILL after_commit: reapertura recupera cero o una aplicación y reintenta con identidad original",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/edicion_masiva/recepcion_reapertura_test.dart",
+      "name": "standalone M30 cierre abrupto before commit y reapertura conserva cero o una aplicación",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/edicion_masiva/recepcion_reapertura_test.dart",
+      "name": "standalone M30 cierre abrupto after commit y reapertura conserva cero o una aplicación",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/edicion_masiva/recepcion_reapertura_test.dart",
+      "name": "serverSync M30 cierre abrupto before commit y reapertura conserva cero o una aplicación",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/edicion_masiva/recepcion_reapertura_test.dart",
+      "name": "serverSync M30 cierre abrupto after commit y reapertura conserva cero o una aplicación",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/finanzas/financial_flow_test.dart",
+      "name": "handlers idempotentes ecos no duplican ni cambian versión/importe",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/finanzas/financial_flow_test.dart",
+      "name": "handlers idempotentes colisión de identidad no sobrescribe",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/finanzas/financial_flow_test.dart",
+      "name": "handlers idempotentes desajuste de clasificación y dependencia inexistente",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/commands/finanzas/financial_flow_test.dart",
+      "name": "handlers idempotentes sobres inválidos rechazados (pares del contrato §6.1)",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/financial_sync_test.dart",
+      "name": "push: dependencia causal y dos registros sin conflicto de versión categoría → cash → transfer en orden y sin reenviar pendientes",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/financial_sync_test.dart",
+      "name": "propaga conflicto de categoría al registro sin borrar el dinero",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/financial_sync_test.dart",
+      "name": "revalidación conserva registros referenciados por categoría en colisión",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/financial_sync_test.dart",
+      "name": "eco vía pull solo avanza last_server_sequence",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/financial_sync_test.dart",
+      "name": "pull a un segundo cliente vacío con checkpoint atómico base vacía recibe categoría + cash + transfer desde since=0",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/financial_sync_test.dart",
+      "name": "pull a un segundo cliente vacío con checkpoint atómico fallo a mitad de página revierte página y checkpoint; retry aplica",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-renta-valid.json se parsea y serializa canónicamente",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-aportacion-valid.json se parsea y serializa canónicamente",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-nombre-100-valid.json se parsea y serializa canónicamente",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "normaliza NFKC+trim antes de validar longitud",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-nombre-101-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-nombre-vacio-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-nombre-no-string-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-direction-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-direction-ausente-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-nature-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "payload-nature-incompatible-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/categoria_financiera_creada_payload_test.dart",
+      "name": "sobre con aggregate_type ajeno no engaña al payload (contrato §6.1)",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "parsea un registro cash canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "parsea transfer con referencia y registro de ingreso",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "normaliza notas/referencia vacías o de solo espacios a null",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "acepta 500 code points en notas y el mayor importe seguro",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-notas-501-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-monto-cero-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-monto-negativo-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-monto-fraccionario-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-monto-superior-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-moneda-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-metodo-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-occurred-cero-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "entry-category-id-invalid.json se rechaza con error canónico",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/movimiento_financiero_registrado_payload_test.dart",
+      "name": "acepta dirección/naturaleza que solo difieren de la categoría (decisiones del handler)",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/payloads/sale_adjustment_contract_test.dart",
+      "name": "shared fixture digest (Dart and TypeScript pin the same bytes)",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_creado_payload_test.dart",
+      "name": "origin_variant_id lee y reemite la procedencia del recurso autogenerado",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_creado_payload_test.dart",
+      "name": "origin_variant_id omite la clave en recursos independientes",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_creado_payload_test.dart",
+      "name": "origin_variant_id lee como desconocido el alta legada sin procedencia",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload lee y reemite el descarte válido",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_creado_payload_test.dart",
+      "name": "origin_variant_id acepta el sobre del alta autogenerada con la misma procedencia",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload acepta el sobre completo con el agregado siendo el recurso",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload no incluye inventory_item_id en el payload",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_creado_payload_test.dart",
+      "name": "origin_variant_id rechaza procedencia que no es texto ni UUID v4",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload rechaza campos desconocidos",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_creado_payload_test.dart",
+      "name": "origin_variant_id no degrada a desconocido el alta legada con UUID no v4",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload rechaza policy_version distinta de 1 en descarte/descarte-policy-version-cero.json",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_creado_payload_test.dart",
+      "name": "origin_variant_id solo el alta establece procedencia",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload rechaza policy_version distinta de 1 en descarte/descarte-policy-version-invalida.json",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload exige policy_version",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload exige base_event_id",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload exige trigger_product_id",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload exige trigger_product_event_id",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload exige origin_variant_id",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload rechaza que el disparador sea el alta del recurso",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload rechaza procedencia no v4",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload declara referencias de entrega por variante y producto",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload rechaza un recurso no identificable al declarar referencias",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/recurso_inventario_descartado_payload_test.dart",
+      "name": "RecursoInventarioDescartadoPayload el origen del descarte usa la clave compartida con el alta",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/application/sync/sale_adjustment_availability_test.dart",
+      "name": "corrupt or absent installation metadata fails closed; writes are atomic",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/data/local/drift/offer_pricing_migration_test.dart",
+      "name": "muerte del proceso tras ALTER revierte transacción al reabrir",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/data/local/drift/shared_cash_migration_test.dart",
+      "name": "v11 acreditada -> v12 conserva caja, eventos, refs y rollback (not_required)",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/data/local/drift/shared_cash_migration_test.dart",
+      "name": "v11 acreditada -> v12 conserva caja, eventos, refs y rollback (pending)",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/data/local/drift/supplier_local_acceptance_test.dart",
+      "name": "F5 respaldo real entre directorios y reinicios: catálogo con proveedores, repositorios e interfaz",
+      "result_on_head": "passed_isolated_on_head_and_final"
+    },
+    {
+      "file": "test/data/local/drift/supplier_order_schema_test.dart",
+      "name": "firmas físicas acreditadas para receptor de recuperación",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/data/local/recovery/recovery_interruption_test.dart",
+      "name": "SIGKILL a exportador: origen/paquete válido conservados y regeneración desde corte",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/data/local/reports/reports_access_file_store_test.dart",
+      "name": "por defecto desactivado; persiste al recrear store y permite quitar/poner",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/data/local/recovery/recovery_capture_test.dart",
+      "name": "pending, failed, shared not_required, contrato desconocido y dependencia ausente bloquean sin alterar origen",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/performance/local_reads_test.dart",
+      "name": "same fixtures: cash snapshots and sale adjustment delivery states",
+      "result_on_head": "passed_isolated_on_head_and_final"
+    },
+    {
+      "file": "test/data/local/recovery/recovery_capture_test.dart",
+      "name": "venta/pago originales y snapshot histórico; reabre captura sin leer origen",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/presentation/pages/ajustes/sale_adjustment_form_test.dart",
+      "name": "all valid fixture intentions prepare and historical reports net once",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/presentation/pages/caja/caja_tabs_test.dart",
+      "name": "reinicio recupera todas las compras pendientes sin mezclarlas",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/presentation/pages/caja/offer_pricing_ui_test.dart",
+      "name": "reinicio SQLite en disco recupera oferta y snapshots en Caja",
+      "result_on_head": "failed_again"
+    },
+    {
+      "file": "test/presentation/pages/caja/physical_barcode_assignment_test.dart",
+      "name": "segundo plano conserva asignación y exige reanudar antes de agregar",
+      "result_on_head": "failed_again"
+    }
+  ]
+}

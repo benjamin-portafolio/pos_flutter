@@ -18,10 +18,14 @@ class InventoryBarcodeFlowScreen extends StatefulWidget {
     required this.assign,
     required this.openArticle,
     required this.createArticle,
+    this.initialCode,
     super.key,
   });
 
   final Future<void> Function(BuildContext, String code) createArticle;
+
+  /// HID entrega una lectura completa; null conserva la captura de cámara.
+  final String? initialCode;
   final ProductoRepository repository;
   final Future<void> Function(AsignarCodigoBarrasVarianteCommand) assign;
   final Future<bool> Function(BuildContext, String productId, String variantId)
@@ -48,9 +52,11 @@ class _InventoryBarcodeFlowScreenState
 
   Future<void> _scan() async {
     if (!mounted || !_active) return;
-    final raw = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
-    );
+    final raw =
+        widget.initialCode ??
+        await Navigator.of(context).push<String>(
+          MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+        );
     if (!mounted || !_active) return;
     if (raw == null) {
       Navigator.of(context).pop();
