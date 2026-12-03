@@ -10,6 +10,7 @@ import '../../../../domain/ventas/measured_sale_conditions.dart';
 import '../../../../domain/ventas/sale_draft.dart';
 import '../../articulos/sale_quantity_dialog.dart';
 import '../../articulos/sale_quantity_form_result.dart';
+import '../../basculas/scale_reading_diagnostic.dart';
 import '../models/sale_draft_display.dart';
 import 'sale_weighing_controller.dart';
 
@@ -269,6 +270,8 @@ class _SaleWeighingDialogState extends State<SaleWeighingDialog>
                   ),
                 if (c.error != null)
                   Semantics(liveRegion: true, child: Text(c.error!)),
+                if (c.rejectedFrameHex case final frameHex?)
+                  ScaleReadingDiagnostic(frameHex: frameHex),
               ],
             ),
           ),

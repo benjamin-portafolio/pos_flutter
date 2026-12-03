@@ -114,6 +114,7 @@ void main() {
     (frame: ' 10.000 kg\r', quantity: '10', amount: r'$500.00'),
     (frame: '10.000kg\r', quantity: '10', amount: r'$500.00'),
     (frame: '10.000  kg\r', quantity: '10', amount: r'$500.00'),
+    (frame: ' 1 0.310 kg\r', quantity: '10.31', amount: r'$515.50'),
     (frame: ' 12.345 kg\r', quantity: '12.345', amount: r'$617.25'),
     (frame: ' 12.345kg  \r', quantity: '12.345', amount: r'$617.25'),
     (frame: '40.000 kg\r', quantity: '40', amount: r'$2000.00'),
@@ -146,8 +147,8 @@ void main() {
       final protocol = RhinoBar8RsProtocol();
       for (final sample in [
         (frame: '  9.999 kg\r', quantity: '9.999', amount: r'$499.95'),
-        (frame: '10.000kg\r', quantity: '10', amount: r'$500.00'),
-        (frame: ' 12.345  kg  \r', quantity: '12.345', amount: r'$617.25'),
+        (frame: ' 1 0.310 kg\r', quantity: '10.31', amount: r'$515.50'),
+        (frame: ' 1 2.345 kg\r', quantity: '12.345', amount: r'$617.25'),
       ]) {
         if (gateway.reads.last.isCompleted) {
           now += const Duration(milliseconds: 250);
@@ -191,6 +192,18 @@ void main() {
         expect(enabled(tester), isFalse);
         expect(results, isEmpty);
 
+        await tester.tap(find.text('Detalles de la lectura rechazada'));
+        await tester.pumpAndSettle();
+        final hex = ascii
+            .encode(sample.frame)
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join(' ');
+        expect(find.text('Bytes (HEX): $hex'), findsOneWidget);
+        expect(find.text('Copiar lectura'), findsOneWidget);
+        expect(enabled(tester), isFalse);
+        expect(results, isEmpty);
+        expect(tester.takeException(), isNull);
+
         now += const Duration(milliseconds: 250);
         await tester.pump(const Duration(milliseconds: 250));
         gateway.reads.last.complete(
@@ -201,6 +214,7 @@ void main() {
         expect(find.text('Peso: 12.345 kg'), findsOneWidget);
         expect(find.text(r'Importe: $617.25'), findsOneWidget);
         expect(find.text(sample.error), findsNothing);
+        expect(find.text('Detalles de la lectura rechazada'), findsNothing);
         expect(enabled(tester), isTrue);
         await tester.tap(find.text('Aceptar'));
         await tester.pumpAndSettle();

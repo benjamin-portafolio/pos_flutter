@@ -11,6 +11,7 @@ import '../../../application/weighing/scale_session_service.dart';
 import '../../../application/weighing/scale_session_snapshot.dart';
 import '../../../application/weighing/scale_weight.dart';
 import 'scale_failure_message.dart';
+import 'scale_reading_diagnostic.dart';
 
 /// Read-only diagnostics. The lease always closes before a normal navigation.
 class ScaleTestScreen extends StatefulWidget {
@@ -207,6 +208,8 @@ class _ScaleTestScreenState extends State<ScaleTestScreen>
               Text(_paused ? 'Prueba detenida.' : 'Esperando lectura…'),
             if (_failure case final failure?)
               Text(scaleFailureMessage(failure)),
+            if (snapshot?.measurement?.rejectedFrameHex case final frameHex?)
+              ScaleReadingDiagnostic(frameHex: frameHex),
             if (!_paused && snapshot?.hasUsableWeight == true)
               const Text(
                 'Lectura recibida. Estabilidad no informada por el protocolo.',

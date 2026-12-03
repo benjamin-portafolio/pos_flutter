@@ -647,3 +647,133 @@ Queda pendiente probar una compilación actualizada en Windows con la báscula
 real a menos de 10 kg, exactamente 10 kg y más de 10 kg, comparando peso e
 importe. Si persiste, capturar bytes y mensaje de error antes de ampliar de nuevo
 el protocolo. No se generó ni instaló un ejecutable de Windows en este equipo.
+
+## Video del rechazo y captura de diagnóstico — 2026-12-03
+
+Se revisó `WhatsApp Video 2026-12-03 at 08.52.48.mp4`, facilitado por el
+usuario. La ventana sigue abierta: muestra «Formato de lectura no compatible»
+y oculta peso/importe, con Aceptar deshabilitado. También se observan lecturas
+válidas de 2.644 kg/$317.28 y 8.252 kg/$990.24 para ajo a $120/kg, además de
+un estado de peso cero/negativo. El video no muestra la pantalla de la báscula
+ni los bytes seriales; no acredita el valor exacto que produjo el rechazo.
+La revisión cuadro por cuadro muestra 9.836 kg/$1180.32 antes del error, con
+línea acumulada prevista de 10.214 kg/$1225.68: la vista sí admite una acumulación
+superior a 10 kg. Después aparece el rechazo de formato de una lectura nueva.
+El usuario confirma que el ejecutable fue compilado después del ajuste de
+espacios del 2 de diciembre. Por tanto, ese ajuste no resuelve el caso reportado
+y no se atribuye el fallo a un límite numérico ni a espacios sin nueva evidencia.
+
+Se añade diagnóstico bajo demanda en Caja y Configuración → Probar lectura:
+«Detalles de la lectura rechazada» permite ver y copiar los bytes HEX. Se
+conserva únicamente en memoria la observación actual de formato/unidad rechazado;
+una trama completa incluye CR, y una trama dañada o excesiva conserva solo el
+prefijo hasta el primer byte rechazado (máximo 65 bytes). No es un registro
+persistente ni una captura de tráfico de otras funciones. Una lectura válida
+posterior retira el detalle y recupera peso/importe. La interpretación del
+protocolo, frescura y aceptación permanecen sin cambios: los bytes de diagnóstico
+nunca se convierten por sí mismos en un peso aceptable.
+
+Pruebas nuevas: bytes exactos fragmentados, unidad rechazada, límite del prefijo,
+descarte de sufijos dañados, recuperación y despliegue del diagnóstico dentro
+del diálogo real sin habilitar Aceptar ni devolver una intención de venta.
+
+Para resolver el formato físico: usar esta compilación en el equipo con Rhino,
+abrir el detalle mientras aparece el rechazo y pulsar «Copiar lectura»; conservar
+el peso indicado en la pantalla de la báscula. Repetir por debajo de 10 kg,
+en 10 kg y por encima, sin superar la capacidad nominal. Al terminar esta fase
+inicial, la corrección definitiva seguía pendiente de esa evidencia. La captura
+física y la corrección posteriores se registran en la siguiente sección.
+
+Verificación de esta captura de diagnóstico:
+
+- `dart analyze`: sin incidencias.
+- Regresión de `test/data/weighing`, `test/application/weighing`,
+  `test/presentation/pages/basculas` y `test/presentation/pages/caja/weighing`:
+  **168 aprobadas, 1 omitida** (hardware optativo). Incluye la simulación hasta
+  SQLite/ticket, en ambos modos y venta en kg/g, y los casos nuevos de diagnóstico.
+- `flutter build windows --release`: aprobado (98.8 s), entrypoint normal.
+  No se ejecutó ni instaló la aplicación ni se accedió a datos del usuario.
+- ZIP completo generado en Downloads:
+  `POS-diagnostico-bascula-2026-12-03-090512.zip`, con `LEEME.txt`, ejecutable,
+  DLL y assets; integridad CRC verificada. SHA-256:
+  `57D515BBFE5CB4BF789C8635BB8C1D5A208D11FBF71B4D72A037FBAA2DED96D1`.
+  Es una compilación para recoger evidencia, no una corrección física acreditada.
+- `flutter test --reporter expanded`: **3842 aprobadas, 39 omitidas, 84 fallos**
+  en 30:12. Sin fallos de básculas/pesaje. La suite global permanece sin cerrar:
+  hay fixtures con rutas de macOS ausentes, archivos SQLite temporales bloqueados,
+  subprocesos no disponibles y fallos en recuperación, migraciones, informes,
+  precios de oferta y asignación de barcode en segundo plano. No se ejecutó una
+  comparación contra un árbol base ni se atribuyen todos esos fallos a una causa
+  común. El primer intento global no inició por una DLL SQLite aún usada al
+  terminar la regresión; el resultado anterior es la repetición completa.
+  Logs de esta tarea: `%TEMP%/pos-weight-dart-analyze-final.txt`,
+  `%TEMP%/pos-weight-focused-final.txt`, `%TEMP%/pos-weight-full-final.txt` y
+  `%TEMP%/pos-weight-build-final.txt`.
+- Formato Dart y `git diff --check`: sin errores. Las referencias nuevas tienen
+  consumidores en Caja, prueba de lectura y tests. Sin cambios de esquema,
+  sincronización ni comandos de venta.
+
+## Causa física y corrección del formato de decenas — 2026-12-03
+
+Se conectó la Rhino por CH340 en COM3 (9600/8N1). La captura consulta solo peso
+mediante el gateway y Win32 de producción; conserva datos en archivos temporales,
+sin abrir el POS ni acceder a bases, ventas o configuración del usuario.
+Cada etapa obtuvo diez tramas idénticas y cerró el puerto con éxito:
+
+| Etapa | ASCII recibido (CR final) | HEX | Interpretación |
+| --- | --- | --- | --- |
+| Plataforma vacía | `  0.000 kg` | `2020302e303030206b670d` | 0 g, no aceptable por peso cero |
+| Carga inferior a 10 kg | `  8.826 kg` | `2020382e383236206b670d` | 8826 g, válida |
+| Usuario indica 10.310 kg | ` 1 0.310 kg` | `203120302e333130206b670d` | Antes del ajuste: invalidFrame |
+| Código corregido; usuario confirma 10.766 kg | ` 1 0.766 kg` | `203120302e373636206b670d` | 10766 g, válida, sin error |
+
+**Causa confirmada:** la báscula intercala un espacio ASCII entre la decena y la
+unidad de kg. El ajuste previo de espacios junto a `kg` no cubría esa posición.
+La representación nueva corresponde al patrón exacto `^ ([1-9]) ([0-9])\.([0-9]{3}) kg$`:
+un espacio inicial, decena positiva, un espacio, unidad, punto, tres decimales,
+un espacio y `kg`. Se unen únicamente esos dos dígitos en ese patrón; después
+se aplica la conversión exacta existente. No se eliminan espacios arbitrarios
+ni se aceptan números separados en otros lugares, unidades omitidas, ruido o
+fragmentos de tramas dañadas. El patrón posicional cubre decenas 1–9; solo las
+lecturas de 10.310 y 10.766 kg tienen contraste físico con pantalla del usuario.
+No es una certificación de capacidad máxima ni de otras básculas.
+
+La evidencia estable está en `test/fixtures/weighing/rhino_bar8rs_2026_12_03.json`.
+Capturas originales de esta sesión en `%TEMP%/pos-scale-20261203-empty.jsonl`,
+`pos-scale-20261203-below10.jsonl`, `pos-scale-20261203-above10.jsonl` y
+`pos-scale-20261203-above10-fixed.jsonl`. La primera contiene además un error del
+arnés antes de abrir el puerto, corregido antes de las diez lecturas vacías;
+no es un error de comunicación de la báscula. El script temporal invoca las
+operaciones en una función superior para evitar capturar objetos no transferibles
+al isolate. La invocación usa `dart.exe` directamente para conservar el `&` del
+identificador PnP al pasar argumentos en Windows.
+
+Pruebas: reproducción de fixtures físicos, fragmentación en cada posición y
+byte a byte, CRLF, cruce sintético 9.999 → 10.000 → 12.345 → 40 → 8.826 kg y
+rechazo de variantes ambiguas. El diálogo muestra/acepta la trama real de 10.310
+kg como 10.31 kg/$515.50 a $50/kg. La simulación hasta comandos, eventos, SQLite
+y ticket reabierto incorpora esa captura y los otros cuatro pesos en ambos
+modos y venta en kg/g: acumulación 82.654 kg/$4132.70. Estas ventas son simuladas
+y aisladas. La comprobación física de esta fase cubre gateway/parser y contraste
+de pantalla; no se abrió ni confirmó una venta real ni se probó impresión física.
+
+Verificación final de la corrección:
+
+- `dart analyze`: sin incidencias (`%TEMP%/pos-scale-fix-analyze.txt`).
+- `flutter test` sobre las cuatro carpetas de básculas/pesaje: **181 aprobadas,
+  1 omitida** por hardware optativo (`%TEMP%/pos-scale-fix-focused-final.txt`).
+  La última corrida incluye el fixture físico de 10.766 kg y la simulación de
+  cinco agregados hasta reapertura del ticket. La ejecución individual previa
+  de esa simulación también pasó sus cuatro combinaciones modo/unidad.
+- `flutter build windows --release`: aprobado (83.2 s), entrypoint normal
+  (`%TEMP%/pos-scale-fix-build.txt`). No se lanzó el ejecutable ni se modificaron
+  datos del usuario. La lectura física usó el gateway/parser de producción.
+- No se repitió la suite global tras este ajuste focalizado del parser. La
+  corrida general anterior de esta tarea terminó con 3842 aprobadas, 39 omitidas
+  y 84 fallos ajenos a las suites de básculas/pesaje; no se declara cierre global.
+- ZIP corregido: `Downloads/POS-pesaje-corregido-2026-12-03-114756.zip`, con
+  ejecutable, DLL, assets y `LEEME.txt`. SHA-256:
+  `84F1F70E732E7F664505FE2858B7C8D1CB8C7E697EF6EDECBEB82690C4DB23BD`.
+  Sustituye al ZIP de diagnóstico anterior para comprobar esta corrección.
+- Formato Dart, referencias y `git diff --check`: verificados. No cambia Drift,
+  cálculo monetario, captura manual, eventos, sincronización ni configuración.

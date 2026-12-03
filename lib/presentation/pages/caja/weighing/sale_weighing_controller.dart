@@ -70,6 +70,9 @@ class SaleWeighingController extends ChangeNotifier {
       _session?.hasFreshWeight == true;
   bool get stopping => _stopping != null;
 
+  String? get rejectedFrameHex =>
+      _session?.snapshot.measurement?.rejectedFrameHex;
+
   void _changed() {
     revision++;
     _presented = null;

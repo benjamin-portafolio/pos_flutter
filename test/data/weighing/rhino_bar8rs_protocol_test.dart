@@ -13,23 +13,25 @@ void main() {
   test(
     'replays physically captured bytes, retaining exact weight and unit',
     () {
-      final fixture =
-          jsonDecode(
-                File(
-                  'test/fixtures/weighing/rhino_bar8rs_2026_10_20.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      for (final row in fixture['observed'] as List) {
-        final hex = row['hex'] as String;
-        final reading = parser.add([
-          for (var i = 0; i < hex.length; i += 2)
-            int.parse(hex.substring(i, i + 2), radix: 16),
-        ]).single;
-        expect(reading.weight!.grams, row['grams']);
-        expect(reading.weight!.decimalPlaces, 3);
-        expect(reading.stability, ScaleStability.unknown);
-        expect(reading.isValid, row['grams'] > 0);
+      for (final date in ['2026_10_20', '2026_12_03']) {
+        final fixture =
+            jsonDecode(
+                  File(
+                    'test/fixtures/weighing/rhino_bar8rs_$date.json',
+                  ).readAsStringSync(),
+                )
+                as Map<String, dynamic>;
+        for (final row in fixture['observed'] as List) {
+          final hex = row['hex'] as String;
+          final reading = parser.add([
+            for (var i = 0; i < hex.length; i += 2)
+              int.parse(hex.substring(i, i + 2), radix: 16),
+          ]).single;
+          expect(reading.weight!.grams, row['grams']);
+          expect(reading.weight!.decimalPlaces, 3);
+          expect(reading.stability, ScaleStability.unknown);
+          expect(reading.isValid, row['grams'] > 0);
+        }
       }
       expect(RhinoBar8RsProtocol.weightRequest, [0x50]);
     },
@@ -64,6 +66,43 @@ void main() {
       ascii.encode('  9.999 kg\r 10.000 kg\r 12.345 kg\r 40.000 kg\r'),
     );
     expect(readings.map((r) => r.weight!.grams), [9999, 10000, 12345, 40000]);
+    expect(readings.every((r) => r.isValid), isTrue);
+  });
+
+  test('captured split tens frame survives every split and byte delivery', () {
+    final frame = ascii.encode(' 1 0.310 kg\r');
+    for (var split = 0; split <= frame.length; split++) {
+      parser.reset();
+      final reading = [
+        ...parser.add(frame.sublist(0, split)),
+        ...parser.add(frame.sublist(split)),
+      ].single;
+      expect(reading.isValid, isTrue);
+      expect(reading.weight!.grams, 10310);
+      expect(reading.weight!.coefficient, BigInt.from(10310));
+      expect(reading.weight!.decimalPlaces, 3);
+      expect(reading.rejectedFrameHex, isNull);
+    }
+    parser.reset();
+    final readings = [
+      for (final byte in ascii.encode(' 1 0.310 kg\r\n')) ...parser.add([byte]),
+    ];
+    expect(readings.single.weight!.grams, 10310);
+  });
+
+  test('synthetic split tens retain exact grams at boundary and return', () {
+    final readings = parser.add(
+      ascii.encode(
+        '  9.999 kg\r 1 0.000 kg\r 1 2.345 kg\r 4 0.000 kg\r  8.826 kg\r',
+      ),
+    );
+    expect(readings.map((r) => r.weight!.grams), [
+      9999,
+      10000,
+      12345,
+      40000,
+      8826,
+    ]);
     expect(readings.every((r) => r.isValid), isTrue);
   });
 
@@ -147,6 +186,16 @@ void main() {
     '10.000kg ERROR',
     '10,000kg',
     '10.000 ',
+    '1 0.310 kg',
+    ' 1  0.310 kg',
+    ' 1 0.310kg',
+    ' 1 0.31 kg',
+    ' 1 0.3100 kg',
+    ' 0 1.234 kg',
+    ' 1 0.310 lb',
+    ' 1 0.310 KG',
+    'noise 1 0.310 kg',
+    ' 1 0.310 kg ERROR',
     '',
   ]) {
     test('synthetic unknown format is invalid: "$text"', () {
@@ -205,5 +254,34 @@ void main() {
     parser.add(ascii.encode('0.'));
     parser.reset();
     expect(parser.add(ascii.encode('278 kg\r')).single.isValid, isFalse);
+  });
+
+  test('rejected format retains exact fragmented bytes for diagnosis', () {
+    final frame = ascii.encode('10,000 kg\r');
+    expect(parser.add(frame.sublist(0, 4)), isEmpty);
+    final reading = parser.add(frame.sublist(4)).single;
+    expect(reading.failure, ScaleFailure.invalidFrame);
+    expect(reading.weight, isNull);
+    expect(reading.rejectedFrameHex, '31 30 2c 30 30 30 20 6b 67 0d');
+    final recovered = parser.add(ascii.encode('12.345kg\r')).single;
+    expect(recovered.weight!.grams, 12345);
+    expect(recovered.rejectedFrameHex, isNull);
+  });
+
+  test('diagnostic retains unsupported unit without treating it as kg', () {
+    final reading = parser.add(ascii.encode('10.000 KG\r')).single;
+    expect(reading.failure, ScaleFailure.unsupportedUnit);
+    expect(reading.rejectedFrameHex, '31 30 2e 30 30 30 20 4b 47 0d');
+    expect(reading.weight, isNull);
+  });
+
+  test('diagnostic bounds noisy frames and never accepts their suffix', () {
+    final oversized = parser.add(List.filled(100000, 65)).single;
+    expect(oversized.rejectedFrameHex!.split(' '), hasLength(65));
+    expect(parser.add(ascii.encode('10.000kg\r')), isEmpty);
+    final noisy = parser.add([0xff, ...ascii.encode('10.000kg\r')]).single;
+    expect(noisy.rejectedFrameHex, 'ff');
+    expect(noisy.weight, isNull);
+    expect(parser.add(ascii.encode('10.000kg\r')).single.isValid, isTrue);
   });
 }

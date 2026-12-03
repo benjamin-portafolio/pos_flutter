@@ -1,0 +1,14 @@
+{
+  "model": "Rhino BAR-8RS",
+  "serial": "COM3, CH340, 9600/8N1, no flow control",
+  "request_hex": "50",
+  "delimiter_hex": "0d",
+  "stability": "unknown: no verified flag",
+  "observed": [
+    {"phase": "platform empty", "hex": "2020302e303030206b670d", "grams": 0, "repeated_observations": 10},
+    {"phase": "load below 10 kg", "hex": "2020382e383236206b670d", "grams": 8826, "repeated_observations": 10},
+    {"phase": "user reports display 10.310 kg; original parser rejects", "hex": "203120302e333130206b670d", "grams": 10310, "display_kg_reported_by_user": "10.310", "repeated_observations": 10},
+    {"phase": "corrected parser, user confirms display 10.766 kg", "hex": "203120302e373636206b670d", "grams": 10766, "display_kg_reported_by_user": "10.766", "repeated_observations": 10}
+  ],
+  "limits": "The display was explicitly reported by the user for 10.310 and 10.766 kg. Other split-tens weights in tests are synthetic. No overload, negative, calibration or other unit was physically verified. No sale or payment was created."
+}

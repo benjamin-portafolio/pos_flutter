@@ -22,7 +22,7 @@ import 'sale_weighing_controller_test.dart' show profile;
 void main() {
   for (final mode in AppMode.values) {
     for (final inGrams in [false, true]) {
-      test('simula bytes 9.999/10/12.345/40 kg hasta ticket reabierto '
+      test('simula bytes 9.999/10/10.310/12.345/40 kg hasta ticket reabierto '
           '${mode.name}, venta en ${inGrams ? 'g' : 'kg'}', () async {
         final directory = await Directory.systemTemp.createTemp('high-weight-');
         final path = '${directory.path}/test.sqlite';
@@ -77,9 +77,10 @@ void main() {
           var totalGrams = 0;
           for (final sample in [
             (frame: '  9.999 kg\r', grams: 9999),
-            (frame: '10.000kg\r', grams: 10000),
-            (frame: ' 12.345  kg\r', grams: 12345),
-            (frame: '40.000kg  \r\n', grams: 40000),
+            (frame: ' 1 0.000 kg\r', grams: 10000),
+            (frame: ' 1 0.310 kg\r', grams: 10310),
+            (frame: ' 1 2.345 kg\r', grams: 12345),
+            (frame: ' 4 0.000 kg\r\n', grams: 40000),
           ]) {
             frame = sample.frame;
             final controller = SaleWeighingController(
@@ -118,7 +119,7 @@ void main() {
               await controller.stop();
             }
           }
-          expect(closes, 4);
+          expect(closes, 5);
           // Isolated synthetic confirmation; no real payment or printing.
           await harness.confirm();
           await harness.db.close();
@@ -127,15 +128,15 @@ void main() {
             final sale = (await ConfirmedSaleRepositoryImpl(
               DriftConfirmedSaleStore(reopened),
             ).watchSales().first).single;
-            expect(sale.items.single.measuredQuantityAtomic, 72344);
-            expect(sale.totalMinor, 361720);
+            expect(sale.items.single.measuredQuantityAtomic, 82654);
+            expect(sale.totalMinor, 413270);
             final ticket = SaleReceiptDisplay(sale).ticket;
             expect(
               ticket.itemRows.single[2],
-              inGrams ? '72344 g' : '72.344 kg',
+              inGrams ? '82654 g' : '82.654 kg',
             );
-            expect(ticket.itemRows.single[3], r'$3617.20');
-            expect(ticket.totals, contains(('Total general', r'$3617.20')));
+            expect(ticket.itemRows.single[3], r'$4132.70');
+            expect(ticket.totals, contains(('Total general', r'$4132.70')));
           } finally {
             await reopened.close();
           }
