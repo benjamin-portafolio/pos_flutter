@@ -1,3 +1,4 @@
+import '../sync/payloads/supplier_order_layout_saved_payload.dart';
 import '../sync/payloads/caja_compartida_actualizada_payload.dart';
 import '../sync/payloads/supplier_receipt_confirmed_payload.dart';
 import '../sync/payloads/supplier_order_closed_payload.dart';
@@ -70,6 +71,8 @@ class RecoveryEventContract {
 
   static bool supports(String type) => _aggregates.containsKey(type);
   static const _aggregates = <String, String>{
+    SupplierOrderLayoutSavedPayload.eventType:
+        SupplierOrderLayoutSavedPayload.aggregateType,
     SupplierOrderDraftSavedPayload.eventType: 'supplier_order',
     SupplierOrderConfirmedPayload.eventType: 'supplier_order',
     SupplierOrderCancelledPayload.eventType: 'supplier_order',
@@ -126,6 +129,10 @@ class RecoveryEventContract {
 
   static Iterable<String> dependencies(String type, Map<String, Object?> json) {
     switch (type) {
+      case SupplierOrderLayoutSavedPayload.eventType:
+        final p = SupplierOrderLayoutSavedPayload.fromJson(json);
+        _shape(json, p.toJson(), '', type);
+        return [...p.dependencyEventIds, ?p.baseEventId];
       case SupplierOrderDraftSavedPayload.eventType:
         final p = SupplierOrderDraftSavedPayload.fromJson(json);
         _shape(json, p.toJson(), '', type);

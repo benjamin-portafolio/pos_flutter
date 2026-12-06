@@ -582,7 +582,10 @@ class DriftSupplierOrderStore implements SupplierOrderProjectionStore {
       AND NOT EXISTS (SELECT 1 FROM recipe_components rc WHERE rc.variant_id=v.id)
       AND (p.sale_mode='unit' AND u.dimension='count' OR
         p.sale_mode='measured' AND (SELECT dimension FROM units su WHERE su.unit_id=p.sale_unit_id)=u.dimension AND u.dimension IN ('mass','volume'))
-    ORDER BY s.name,p.name,v.sort_order''';
+    ORDER BY s.name,s.id,
+      (SELECT li.position FROM supplier_order_layout_items li WHERE li.layout_id=s.id AND li.variant_id=v.id) IS NULL,
+      (SELECT li.position FROM supplier_order_layout_items li WHERE li.layout_id=s.id AND li.variant_id=v.id),
+      p.name,p.id,v.sort_order,v.id''';
   @override
   Future<List<ReplenishmentCandidate>> candidates() async {
     final rows = await db.customSelect(catalogSql).get();

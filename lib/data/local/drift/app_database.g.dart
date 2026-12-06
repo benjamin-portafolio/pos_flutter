@@ -27085,6 +27085,796 @@ class SaleReconciliationEffectsCompanion
   }
 }
 
+class $SupplierOrderLayoutsTable extends SupplierOrderLayouts
+    with TableInfo<$SupplierOrderLayoutsTable, SupplierOrderLayout> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SupplierOrderLayoutsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _createdEventIdMeta = const VerificationMeta(
+    'createdEventId',
+  );
+  @override
+  late final GeneratedColumn<String> createdEventId = GeneratedColumn<String>(
+    'created_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastEventIdMeta = const VerificationMeta(
+    'lastEventId',
+  );
+  @override
+  late final GeneratedColumn<String> lastEventId = GeneratedColumn<String>(
+    'last_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastServerSequenceMeta =
+      const VerificationMeta('lastServerSequence');
+  @override
+  late final GeneratedColumn<int> lastServerSequence = GeneratedColumn<int>(
+    'last_server_sequence',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _supplierIdMeta = const VerificationMeta(
+    'supplierId',
+  );
+  @override
+  late final GeneratedColumn<String> supplierId = GeneratedColumn<String>(
+    'supplier_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'UNIQUE REFERENCES suppliers (id) ON DELETE RESTRICT',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    supplierId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'supplier_order_layouts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SupplierOrderLayout> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('created_event_id')) {
+      context.handle(
+        _createdEventIdMeta,
+        createdEventId.isAcceptableOrUnknown(
+          data['created_event_id']!,
+          _createdEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_event_id')) {
+      context.handle(
+        _lastEventIdMeta,
+        lastEventId.isAcceptableOrUnknown(
+          data['last_event_id']!,
+          _lastEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_server_sequence')) {
+      context.handle(
+        _lastServerSequenceMeta,
+        lastServerSequence.isAcceptableOrUnknown(
+          data['last_server_sequence']!,
+          _lastServerSequenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('supplier_id')) {
+      context.handle(
+        _supplierIdMeta,
+        supplierId.isAcceptableOrUnknown(data['supplier_id']!, _supplierIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_supplierIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SupplierOrderLayout map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SupplierOrderLayout(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      createdEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_event_id'],
+      ),
+      lastEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_event_id'],
+      ),
+      lastServerSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_server_sequence'],
+      ),
+      supplierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}supplier_id'],
+      )!,
+    );
+  }
+
+  @override
+  $SupplierOrderLayoutsTable createAlias(String alias) {
+    return $SupplierOrderLayoutsTable(attachedDatabase, alias);
+  }
+}
+
+class SupplierOrderLayout extends DataClass
+    implements Insertable<SupplierOrderLayout> {
+  /// Unique global ID generated on the device as a UUID
+  final String id;
+
+  /// Logical deletion flag (active = true means not deleted)
+  final bool active;
+
+  /// Version for optimistic concurrency control and conflict resolution
+  final int version;
+
+  /// Reference to the event that created this record
+  final String? createdEventId;
+
+  /// Reference to the last event that modified this record
+  final String? lastEventId;
+
+  /// Sync cursor representing the official server sequence
+  final int? lastServerSequence;
+
+  /// Proveedor propietario. id coincide con supplierId en este agregado.
+  final String supplierId;
+  const SupplierOrderLayout({
+    required this.id,
+    required this.active,
+    required this.version,
+    this.createdEventId,
+    this.lastEventId,
+    this.lastServerSequence,
+    required this.supplierId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['active'] = Variable<bool>(active);
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || createdEventId != null) {
+      map['created_event_id'] = Variable<String>(createdEventId);
+    }
+    if (!nullToAbsent || lastEventId != null) {
+      map['last_event_id'] = Variable<String>(lastEventId);
+    }
+    if (!nullToAbsent || lastServerSequence != null) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence);
+    }
+    map['supplier_id'] = Variable<String>(supplierId);
+    return map;
+  }
+
+  SupplierOrderLayoutsCompanion toCompanion(bool nullToAbsent) {
+    return SupplierOrderLayoutsCompanion(
+      id: Value(id),
+      active: Value(active),
+      version: Value(version),
+      createdEventId: createdEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdEventId),
+      lastEventId: lastEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastEventId),
+      lastServerSequence: lastServerSequence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastServerSequence),
+      supplierId: Value(supplierId),
+    );
+  }
+
+  factory SupplierOrderLayout.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SupplierOrderLayout(
+      id: serializer.fromJson<String>(json['id']),
+      active: serializer.fromJson<bool>(json['active']),
+      version: serializer.fromJson<int>(json['version']),
+      createdEventId: serializer.fromJson<String?>(json['createdEventId']),
+      lastEventId: serializer.fromJson<String?>(json['lastEventId']),
+      lastServerSequence: serializer.fromJson<int?>(json['lastServerSequence']),
+      supplierId: serializer.fromJson<String>(json['supplierId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'active': serializer.toJson<bool>(active),
+      'version': serializer.toJson<int>(version),
+      'createdEventId': serializer.toJson<String?>(createdEventId),
+      'lastEventId': serializer.toJson<String?>(lastEventId),
+      'lastServerSequence': serializer.toJson<int?>(lastServerSequence),
+      'supplierId': serializer.toJson<String>(supplierId),
+    };
+  }
+
+  SupplierOrderLayout copyWith({
+    String? id,
+    bool? active,
+    int? version,
+    Value<String?> createdEventId = const Value.absent(),
+    Value<String?> lastEventId = const Value.absent(),
+    Value<int?> lastServerSequence = const Value.absent(),
+    String? supplierId,
+  }) => SupplierOrderLayout(
+    id: id ?? this.id,
+    active: active ?? this.active,
+    version: version ?? this.version,
+    createdEventId: createdEventId.present
+        ? createdEventId.value
+        : this.createdEventId,
+    lastEventId: lastEventId.present ? lastEventId.value : this.lastEventId,
+    lastServerSequence: lastServerSequence.present
+        ? lastServerSequence.value
+        : this.lastServerSequence,
+    supplierId: supplierId ?? this.supplierId,
+  );
+  SupplierOrderLayout copyWithCompanion(SupplierOrderLayoutsCompanion data) {
+    return SupplierOrderLayout(
+      id: data.id.present ? data.id.value : this.id,
+      active: data.active.present ? data.active.value : this.active,
+      version: data.version.present ? data.version.value : this.version,
+      createdEventId: data.createdEventId.present
+          ? data.createdEventId.value
+          : this.createdEventId,
+      lastEventId: data.lastEventId.present
+          ? data.lastEventId.value
+          : this.lastEventId,
+      lastServerSequence: data.lastServerSequence.present
+          ? data.lastServerSequence.value
+          : this.lastServerSequence,
+      supplierId: data.supplierId.present
+          ? data.supplierId.value
+          : this.supplierId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierOrderLayout(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('supplierId: $supplierId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    supplierId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SupplierOrderLayout &&
+          other.id == this.id &&
+          other.active == this.active &&
+          other.version == this.version &&
+          other.createdEventId == this.createdEventId &&
+          other.lastEventId == this.lastEventId &&
+          other.lastServerSequence == this.lastServerSequence &&
+          other.supplierId == this.supplierId);
+}
+
+class SupplierOrderLayoutsCompanion
+    extends UpdateCompanion<SupplierOrderLayout> {
+  final Value<String> id;
+  final Value<bool> active;
+  final Value<int> version;
+  final Value<String?> createdEventId;
+  final Value<String?> lastEventId;
+  final Value<int?> lastServerSequence;
+  final Value<String> supplierId;
+  final Value<int> rowid;
+  const SupplierOrderLayoutsCompanion({
+    this.id = const Value.absent(),
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    this.supplierId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SupplierOrderLayoutsCompanion.insert({
+    required String id,
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    required String supplierId,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       supplierId = Value(supplierId);
+  static Insertable<SupplierOrderLayout> custom({
+    Expression<String>? id,
+    Expression<bool>? active,
+    Expression<int>? version,
+    Expression<String>? createdEventId,
+    Expression<String>? lastEventId,
+    Expression<int>? lastServerSequence,
+    Expression<String>? supplierId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (active != null) 'active': active,
+      if (version != null) 'version': version,
+      if (createdEventId != null) 'created_event_id': createdEventId,
+      if (lastEventId != null) 'last_event_id': lastEventId,
+      if (lastServerSequence != null)
+        'last_server_sequence': lastServerSequence,
+      if (supplierId != null) 'supplier_id': supplierId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SupplierOrderLayoutsCompanion copyWith({
+    Value<String>? id,
+    Value<bool>? active,
+    Value<int>? version,
+    Value<String?>? createdEventId,
+    Value<String?>? lastEventId,
+    Value<int?>? lastServerSequence,
+    Value<String>? supplierId,
+    Value<int>? rowid,
+  }) {
+    return SupplierOrderLayoutsCompanion(
+      id: id ?? this.id,
+      active: active ?? this.active,
+      version: version ?? this.version,
+      createdEventId: createdEventId ?? this.createdEventId,
+      lastEventId: lastEventId ?? this.lastEventId,
+      lastServerSequence: lastServerSequence ?? this.lastServerSequence,
+      supplierId: supplierId ?? this.supplierId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (createdEventId.present) {
+      map['created_event_id'] = Variable<String>(createdEventId.value);
+    }
+    if (lastEventId.present) {
+      map['last_event_id'] = Variable<String>(lastEventId.value);
+    }
+    if (lastServerSequence.present) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
+    }
+    if (supplierId.present) {
+      map['supplier_id'] = Variable<String>(supplierId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierOrderLayoutsCompanion(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('supplierId: $supplierId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SupplierOrderLayoutItemsTable extends SupplierOrderLayoutItems
+    with TableInfo<$SupplierOrderLayoutItemsTable, SupplierOrderLayoutItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SupplierOrderLayoutItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _layoutIdMeta = const VerificationMeta(
+    'layoutId',
+  );
+  @override
+  late final GeneratedColumn<String> layoutId = GeneratedColumn<String>(
+    'layout_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES supplier_order_layouts (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _variantIdMeta = const VerificationMeta(
+    'variantId',
+  );
+  @override
+  late final GeneratedColumn<String> variantId = GeneratedColumn<String>(
+    'variant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES product_variants (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [layoutId, variantId, position];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'supplier_order_layout_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SupplierOrderLayoutItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('layout_id')) {
+      context.handle(
+        _layoutIdMeta,
+        layoutId.isAcceptableOrUnknown(data['layout_id']!, _layoutIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_layoutIdMeta);
+    }
+    if (data.containsKey('variant_id')) {
+      context.handle(
+        _variantIdMeta,
+        variantId.isAcceptableOrUnknown(data['variant_id']!, _variantIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_variantIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {layoutId, variantId};
+  @override
+  SupplierOrderLayoutItem map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SupplierOrderLayoutItem(
+      layoutId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}layout_id'],
+      )!,
+      variantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}variant_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $SupplierOrderLayoutItemsTable createAlias(String alias) {
+    return $SupplierOrderLayoutItemsTable(attachedDatabase, alias);
+  }
+}
+
+class SupplierOrderLayoutItem extends DataClass
+    implements Insertable<SupplierOrderLayoutItem> {
+  /// Configuración propietaria; eliminarla retira todas sus posiciones.
+  final String layoutId;
+
+  /// Variante identificada independientemente de su nombre o proveedor actual.
+  final String variantId;
+
+  /// Posición no negativa, única dentro del listado del proveedor.
+  final int position;
+  const SupplierOrderLayoutItem({
+    required this.layoutId,
+    required this.variantId,
+    required this.position,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['layout_id'] = Variable<String>(layoutId);
+    map['variant_id'] = Variable<String>(variantId);
+    map['position'] = Variable<int>(position);
+    return map;
+  }
+
+  SupplierOrderLayoutItemsCompanion toCompanion(bool nullToAbsent) {
+    return SupplierOrderLayoutItemsCompanion(
+      layoutId: Value(layoutId),
+      variantId: Value(variantId),
+      position: Value(position),
+    );
+  }
+
+  factory SupplierOrderLayoutItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SupplierOrderLayoutItem(
+      layoutId: serializer.fromJson<String>(json['layoutId']),
+      variantId: serializer.fromJson<String>(json['variantId']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'layoutId': serializer.toJson<String>(layoutId),
+      'variantId': serializer.toJson<String>(variantId),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  SupplierOrderLayoutItem copyWith({
+    String? layoutId,
+    String? variantId,
+    int? position,
+  }) => SupplierOrderLayoutItem(
+    layoutId: layoutId ?? this.layoutId,
+    variantId: variantId ?? this.variantId,
+    position: position ?? this.position,
+  );
+  SupplierOrderLayoutItem copyWithCompanion(
+    SupplierOrderLayoutItemsCompanion data,
+  ) {
+    return SupplierOrderLayoutItem(
+      layoutId: data.layoutId.present ? data.layoutId.value : this.layoutId,
+      variantId: data.variantId.present ? data.variantId.value : this.variantId,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierOrderLayoutItem(')
+          ..write('layoutId: $layoutId, ')
+          ..write('variantId: $variantId, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(layoutId, variantId, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SupplierOrderLayoutItem &&
+          other.layoutId == this.layoutId &&
+          other.variantId == this.variantId &&
+          other.position == this.position);
+}
+
+class SupplierOrderLayoutItemsCompanion
+    extends UpdateCompanion<SupplierOrderLayoutItem> {
+  final Value<String> layoutId;
+  final Value<String> variantId;
+  final Value<int> position;
+  final Value<int> rowid;
+  const SupplierOrderLayoutItemsCompanion({
+    this.layoutId = const Value.absent(),
+    this.variantId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SupplierOrderLayoutItemsCompanion.insert({
+    required String layoutId,
+    required String variantId,
+    required int position,
+    this.rowid = const Value.absent(),
+  }) : layoutId = Value(layoutId),
+       variantId = Value(variantId),
+       position = Value(position);
+  static Insertable<SupplierOrderLayoutItem> custom({
+    Expression<String>? layoutId,
+    Expression<String>? variantId,
+    Expression<int>? position,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (layoutId != null) 'layout_id': layoutId,
+      if (variantId != null) 'variant_id': variantId,
+      if (position != null) 'position': position,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SupplierOrderLayoutItemsCompanion copyWith({
+    Value<String>? layoutId,
+    Value<String>? variantId,
+    Value<int>? position,
+    Value<int>? rowid,
+  }) {
+    return SupplierOrderLayoutItemsCompanion(
+      layoutId: layoutId ?? this.layoutId,
+      variantId: variantId ?? this.variantId,
+      position: position ?? this.position,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (layoutId.present) {
+      map['layout_id'] = Variable<String>(layoutId.value);
+    }
+    if (variantId.present) {
+      map['variant_id'] = Variable<String>(variantId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierOrderLayoutItemsCompanion(')
+          ..write('layoutId: $layoutId, ')
+          ..write('variantId: $variantId, ')
+          ..write('position: $position, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SupplierOrdersTable extends SupplierOrders
     with TableInfo<$SupplierOrdersTable, SupplierOrderRow> {
   @override
@@ -30433,6 +31223,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SaleDeliveryIncidentsTable(this);
   late final $SaleReconciliationEffectsTable saleReconciliationEffects =
       $SaleReconciliationEffectsTable(this);
+  late final $SupplierOrderLayoutsTable supplierOrderLayouts =
+      $SupplierOrderLayoutsTable(this);
+  late final $SupplierOrderLayoutItemsTable supplierOrderLayoutItems =
+      $SupplierOrderLayoutItemsTable(this);
   late final $SupplierOrdersTable supplierOrders = $SupplierOrdersTable(this);
   late final $SupplierOrderItemsTable supplierOrderItems =
       $SupplierOrderItemsTable(this);
@@ -30617,6 +31411,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     saleAdjustmentIntents,
     saleDeliveryIncidents,
     saleReconciliationEffects,
+    supplierOrderLayouts,
+    supplierOrderLayoutItems,
     supplierOrders,
     supplierOrderItems,
     supplierReceipts,
@@ -30694,6 +31490,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [
         TableUpdate('variant_inventory_memory', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'supplier_order_layouts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('supplier_order_layout_items', kind: UpdateKind.delete),
       ],
     ),
   ]);
@@ -34658,6 +35463,32 @@ final class $$ProductVariantsTableReferences
   }
 
   static MultiTypedResultKey<
+    $SupplierOrderLayoutItemsTable,
+    List<SupplierOrderLayoutItem>
+  >
+  _supplierOrderLayoutItemsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.supplierOrderLayoutItems,
+        aliasName:
+            'product_variants__id__supplier_order_layout_items__variant_id',
+      );
+
+  $$SupplierOrderLayoutItemsTableProcessedTableManager
+  get supplierOrderLayoutItemsRefs {
+    final manager = $$SupplierOrderLayoutItemsTableTableManager(
+      $_db,
+      $_db.supplierOrderLayoutItems,
+    ).filter((f) => f.variantId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _supplierOrderLayoutItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
     $SupplierOrderItemsTable,
     List<SupplierOrderItemRow>
   >
@@ -34919,6 +35750,33 @@ class $$ProductVariantsTableFilterComposer
               }) => $$VariantInventoryMemoryTableFilterComposer(
                 $db: $db,
                 $table: $db.variantInventoryMemory,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> supplierOrderLayoutItemsRefs(
+    Expression<bool> Function($$SupplierOrderLayoutItemsTableFilterComposer f)
+    f,
+  ) {
+    final $$SupplierOrderLayoutItemsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierOrderLayoutItems,
+          getReferencedColumn: (t) => t.variantId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierOrderLayoutItemsTableFilterComposer(
+                $db: $db,
+                $table: $db.supplierOrderLayoutItems,
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
                 $removeJoinBuilderFromRootComposer:
@@ -35332,6 +36190,33 @@ class $$ProductVariantsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> supplierOrderLayoutItemsRefs<T extends Object>(
+    Expression<T> Function($$SupplierOrderLayoutItemsTableAnnotationComposer a)
+    f,
+  ) {
+    final $$SupplierOrderLayoutItemsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierOrderLayoutItems,
+          getReferencedColumn: (t) => t.variantId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierOrderLayoutItemsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.supplierOrderLayoutItems,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> supplierOrderItemsRefs<T extends Object>(
     Expression<T> Function($$SupplierOrderItemsTableAnnotationComposer a) f,
   ) {
@@ -35379,6 +36264,7 @@ class $$ProductVariantsTableTableManager
             bool variantSuppliersRefs,
             bool saleItemsRefs,
             bool variantInventoryMemoryRefs,
+            bool supplierOrderLayoutItemsRefs,
             bool supplierOrderItemsRefs,
           })
         > {
@@ -35503,6 +36389,7 @@ class $$ProductVariantsTableTableManager
                 variantSuppliersRefs = false,
                 saleItemsRefs = false,
                 variantInventoryMemoryRefs = false,
+                supplierOrderLayoutItemsRefs = false,
                 supplierOrderItemsRefs = false,
               }) {
                 return PrefetchHooks(
@@ -35512,6 +36399,8 @@ class $$ProductVariantsTableTableManager
                     if (variantSuppliersRefs) db.variantSuppliers,
                     if (saleItemsRefs) db.saleItems,
                     if (variantInventoryMemoryRefs) db.variantInventoryMemory,
+                    if (supplierOrderLayoutItemsRefs)
+                      db.supplierOrderLayoutItems,
                     if (supplierOrderItemsRefs) db.supplierOrderItems,
                   ],
                   addJoins:
@@ -35649,6 +36538,27 @@ class $$ProductVariantsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (supplierOrderLayoutItemsRefs)
+                        await $_getPrefetchedData<
+                          ProductVariantRow,
+                          $ProductVariantsTable,
+                          SupplierOrderLayoutItem
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProductVariantsTableReferences
+                              ._supplierOrderLayoutItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProductVariantsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).supplierOrderLayoutItemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.variantId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (supplierOrderItemsRefs)
                         await $_getPrefetchedData<
                           ProductVariantRow,
@@ -35697,6 +36607,7 @@ typedef $$ProductVariantsTableProcessedTableManager =
         bool variantSuppliersRefs,
         bool saleItemsRefs,
         bool variantInventoryMemoryRefs,
+        bool supplierOrderLayoutItemsRefs,
         bool supplierOrderItemsRefs,
       })
     >;
@@ -36334,6 +37245,31 @@ final class $$SuppliersTableReferences
     );
   }
 
+  static MultiTypedResultKey<
+    $SupplierOrderLayoutsTable,
+    List<SupplierOrderLayout>
+  >
+  _supplierOrderLayoutsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.supplierOrderLayouts,
+        aliasName: 'suppliers__id__supplier_order_layouts__supplier_id',
+      );
+
+  $$SupplierOrderLayoutsTableProcessedTableManager
+  get supplierOrderLayoutsRefs {
+    final manager = $$SupplierOrderLayoutsTableTableManager(
+      $_db,
+      $_db.supplierOrderLayouts,
+    ).filter((f) => f.supplierId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _supplierOrderLayoutsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$SupplierOrdersTable, List<SupplierOrderRow>>
   _supplierOrdersRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.supplierOrders,
@@ -36423,6 +37359,31 @@ class $$SuppliersTableFilterComposer
           }) => $$VariantSuppliersTableFilterComposer(
             $db: $db,
             $table: $db.variantSuppliers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> supplierOrderLayoutsRefs(
+    Expression<bool> Function($$SupplierOrderLayoutsTableFilterComposer f) f,
+  ) {
+    final $$SupplierOrderLayoutsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.supplierOrderLayouts,
+      getReferencedColumn: (t) => t.supplierId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierOrderLayoutsTableFilterComposer(
+            $db: $db,
+            $table: $db.supplierOrderLayouts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -36580,6 +37541,32 @@ class $$SuppliersTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> supplierOrderLayoutsRefs<T extends Object>(
+    Expression<T> Function($$SupplierOrderLayoutsTableAnnotationComposer a) f,
+  ) {
+    final $$SupplierOrderLayoutsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierOrderLayouts,
+          getReferencedColumn: (t) => t.supplierId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierOrderLayoutsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.supplierOrderLayouts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> supplierOrdersRefs<T extends Object>(
     Expression<T> Function($$SupplierOrdersTableAnnotationComposer a) f,
   ) {
@@ -36621,6 +37608,7 @@ class $$SuppliersTableTableManager
           SupplierRow,
           PrefetchHooks Function({
             bool variantSuppliersRefs,
+            bool supplierOrderLayoutsRefs,
             bool supplierOrdersRefs,
           })
         > {
@@ -36692,11 +37680,16 @@ class $$SuppliersTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({variantSuppliersRefs = false, supplierOrdersRefs = false}) {
+              ({
+                variantSuppliersRefs = false,
+                supplierOrderLayoutsRefs = false,
+                supplierOrdersRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (variantSuppliersRefs) db.variantSuppliers,
+                    if (supplierOrderLayoutsRefs) db.supplierOrderLayouts,
                     if (supplierOrdersRefs) db.supplierOrders,
                   ],
                   addJoins: null,
@@ -36717,6 +37710,27 @@ class $$SuppliersTableTableManager
                                 table,
                                 p0,
                               ).variantSuppliersRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.supplierId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (supplierOrderLayoutsRefs)
+                        await $_getPrefetchedData<
+                          SupplierRow,
+                          $SuppliersTable,
+                          SupplierOrderLayout
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SuppliersTableReferences
+                              ._supplierOrderLayoutsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SuppliersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).supplierOrderLayoutsRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.supplierId == item.id,
@@ -36766,6 +37780,7 @@ typedef $$SuppliersTableProcessedTableManager =
       SupplierRow,
       PrefetchHooks Function({
         bool variantSuppliersRefs,
+        bool supplierOrderLayoutsRefs,
         bool supplierOrdersRefs,
       })
     >;
@@ -53078,6 +54093,894 @@ typedef $$SaleReconciliationEffectsTableProcessedTableManager =
       SaleReconciliationEffect,
       PrefetchHooks Function({bool eventId})
     >;
+typedef $$SupplierOrderLayoutsTableCreateCompanionBuilder =
+    SupplierOrderLayoutsCompanion Function({
+      required String id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      required String supplierId,
+      Value<int> rowid,
+    });
+typedef $$SupplierOrderLayoutsTableUpdateCompanionBuilder =
+    SupplierOrderLayoutsCompanion Function({
+      Value<String> id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      Value<String> supplierId,
+      Value<int> rowid,
+    });
+
+final class $$SupplierOrderLayoutsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SupplierOrderLayoutsTable,
+          SupplierOrderLayout
+        > {
+  $$SupplierOrderLayoutsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SuppliersTable _supplierIdTable(_$AppDatabase db) => db.suppliers
+      .createAlias('supplier_order_layouts__supplier_id__suppliers__id');
+
+  $$SuppliersTableProcessedTableManager get supplierId {
+    final $_column = $_itemColumn<String>('supplier_id')!;
+
+    final manager = $$SuppliersTableTableManager(
+      $_db,
+      $_db.suppliers,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_supplierIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $SupplierOrderLayoutItemsTable,
+    List<SupplierOrderLayoutItem>
+  >
+  _supplierOrderLayoutItemsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.supplierOrderLayoutItems,
+    aliasName:
+        'supplier_order_layouts__id__supplier_order_layout_items__layout_id',
+  );
+
+  $$SupplierOrderLayoutItemsTableProcessedTableManager
+  get supplierOrderLayoutItemsRefs {
+    final manager = $$SupplierOrderLayoutItemsTableTableManager(
+      $_db,
+      $_db.supplierOrderLayoutItems,
+    ).filter((f) => f.layoutId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _supplierOrderLayoutItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SupplierOrderLayoutsTableFilterComposer
+    extends Composer<_$AppDatabase, $SupplierOrderLayoutsTable> {
+  $$SupplierOrderLayoutsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SuppliersTableFilterComposer get supplierId {
+    final $$SuppliersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplierId,
+      referencedTable: $db.suppliers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SuppliersTableFilterComposer(
+            $db: $db,
+            $table: $db.suppliers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> supplierOrderLayoutItemsRefs(
+    Expression<bool> Function($$SupplierOrderLayoutItemsTableFilterComposer f)
+    f,
+  ) {
+    final $$SupplierOrderLayoutItemsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierOrderLayoutItems,
+          getReferencedColumn: (t) => t.layoutId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierOrderLayoutItemsTableFilterComposer(
+                $db: $db,
+                $table: $db.supplierOrderLayoutItems,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$SupplierOrderLayoutsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SupplierOrderLayoutsTable> {
+  $$SupplierOrderLayoutsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SuppliersTableOrderingComposer get supplierId {
+    final $$SuppliersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplierId,
+      referencedTable: $db.suppliers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SuppliersTableOrderingComposer(
+            $db: $db,
+            $table: $db.suppliers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierOrderLayoutsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SupplierOrderLayoutsTable> {
+  $$SupplierOrderLayoutsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => column,
+  );
+
+  $$SuppliersTableAnnotationComposer get supplierId {
+    final $$SuppliersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplierId,
+      referencedTable: $db.suppliers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SuppliersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.suppliers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> supplierOrderLayoutItemsRefs<T extends Object>(
+    Expression<T> Function($$SupplierOrderLayoutItemsTableAnnotationComposer a)
+    f,
+  ) {
+    final $$SupplierOrderLayoutItemsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierOrderLayoutItems,
+          getReferencedColumn: (t) => t.layoutId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierOrderLayoutItemsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.supplierOrderLayoutItems,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$SupplierOrderLayoutsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SupplierOrderLayoutsTable,
+          SupplierOrderLayout,
+          $$SupplierOrderLayoutsTableFilterComposer,
+          $$SupplierOrderLayoutsTableOrderingComposer,
+          $$SupplierOrderLayoutsTableAnnotationComposer,
+          $$SupplierOrderLayoutsTableCreateCompanionBuilder,
+          $$SupplierOrderLayoutsTableUpdateCompanionBuilder,
+          (SupplierOrderLayout, $$SupplierOrderLayoutsTableReferences),
+          SupplierOrderLayout,
+          PrefetchHooks Function({
+            bool supplierId,
+            bool supplierOrderLayoutItemsRefs,
+          })
+        > {
+  $$SupplierOrderLayoutsTableTableManager(
+    _$AppDatabase db,
+    $SupplierOrderLayoutsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SupplierOrderLayoutsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SupplierOrderLayoutsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SupplierOrderLayoutsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                Value<String> supplierId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SupplierOrderLayoutsCompanion(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                supplierId: supplierId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                required String supplierId,
+                Value<int> rowid = const Value.absent(),
+              }) => SupplierOrderLayoutsCompanion.insert(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                supplierId: supplierId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SupplierOrderLayoutsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({supplierId = false, supplierOrderLayoutItemsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (supplierOrderLayoutItemsRefs)
+                      db.supplierOrderLayoutItems,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (supplierId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.supplierId,
+                                    referencedTable:
+                                        $$SupplierOrderLayoutsTableReferences
+                                            ._supplierIdTable(db),
+                                    referencedColumn:
+                                        $$SupplierOrderLayoutsTableReferences
+                                            ._supplierIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (supplierOrderLayoutItemsRefs)
+                        await $_getPrefetchedData<
+                          SupplierOrderLayout,
+                          $SupplierOrderLayoutsTable,
+                          SupplierOrderLayoutItem
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SupplierOrderLayoutsTableReferences
+                              ._supplierOrderLayoutItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SupplierOrderLayoutsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).supplierOrderLayoutItemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.layoutId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SupplierOrderLayoutsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SupplierOrderLayoutsTable,
+      SupplierOrderLayout,
+      $$SupplierOrderLayoutsTableFilterComposer,
+      $$SupplierOrderLayoutsTableOrderingComposer,
+      $$SupplierOrderLayoutsTableAnnotationComposer,
+      $$SupplierOrderLayoutsTableCreateCompanionBuilder,
+      $$SupplierOrderLayoutsTableUpdateCompanionBuilder,
+      (SupplierOrderLayout, $$SupplierOrderLayoutsTableReferences),
+      SupplierOrderLayout,
+      PrefetchHooks Function({
+        bool supplierId,
+        bool supplierOrderLayoutItemsRefs,
+      })
+    >;
+typedef $$SupplierOrderLayoutItemsTableCreateCompanionBuilder =
+    SupplierOrderLayoutItemsCompanion Function({
+      required String layoutId,
+      required String variantId,
+      required int position,
+      Value<int> rowid,
+    });
+typedef $$SupplierOrderLayoutItemsTableUpdateCompanionBuilder =
+    SupplierOrderLayoutItemsCompanion Function({
+      Value<String> layoutId,
+      Value<String> variantId,
+      Value<int> position,
+      Value<int> rowid,
+    });
+
+final class $$SupplierOrderLayoutItemsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SupplierOrderLayoutItemsTable,
+          SupplierOrderLayoutItem
+        > {
+  $$SupplierOrderLayoutItemsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SupplierOrderLayoutsTable _layoutIdTable(_$AppDatabase db) =>
+      db.supplierOrderLayouts.createAlias(
+        'supplier_order_layout_items__layout_id__supplier_order_layouts__id',
+      );
+
+  $$SupplierOrderLayoutsTableProcessedTableManager get layoutId {
+    final $_column = $_itemColumn<String>('layout_id')!;
+
+    final manager = $$SupplierOrderLayoutsTableTableManager(
+      $_db,
+      $_db.supplierOrderLayouts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_layoutIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ProductVariantsTable _variantIdTable(_$AppDatabase db) =>
+      db.productVariants.createAlias(
+        'supplier_order_layout_items__variant_id__product_variants__id',
+      );
+
+  $$ProductVariantsTableProcessedTableManager get variantId {
+    final $_column = $_itemColumn<String>('variant_id')!;
+
+    final manager = $$ProductVariantsTableTableManager(
+      $_db,
+      $_db.productVariants,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_variantIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SupplierOrderLayoutItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $SupplierOrderLayoutItemsTable> {
+  $$SupplierOrderLayoutItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SupplierOrderLayoutsTableFilterComposer get layoutId {
+    final $$SupplierOrderLayoutsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.layoutId,
+      referencedTable: $db.supplierOrderLayouts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierOrderLayoutsTableFilterComposer(
+            $db: $db,
+            $table: $db.supplierOrderLayouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ProductVariantsTableFilterComposer get variantId {
+    final $$ProductVariantsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.variantId,
+      referencedTable: $db.productVariants,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductVariantsTableFilterComposer(
+            $db: $db,
+            $table: $db.productVariants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierOrderLayoutItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SupplierOrderLayoutItemsTable> {
+  $$SupplierOrderLayoutItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SupplierOrderLayoutsTableOrderingComposer get layoutId {
+    final $$SupplierOrderLayoutsTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.layoutId,
+          referencedTable: $db.supplierOrderLayouts,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierOrderLayoutsTableOrderingComposer(
+                $db: $db,
+                $table: $db.supplierOrderLayouts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$ProductVariantsTableOrderingComposer get variantId {
+    final $$ProductVariantsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.variantId,
+      referencedTable: $db.productVariants,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductVariantsTableOrderingComposer(
+            $db: $db,
+            $table: $db.productVariants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierOrderLayoutItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SupplierOrderLayoutItemsTable> {
+  $$SupplierOrderLayoutItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  $$SupplierOrderLayoutsTableAnnotationComposer get layoutId {
+    final $$SupplierOrderLayoutsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.layoutId,
+          referencedTable: $db.supplierOrderLayouts,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierOrderLayoutsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.supplierOrderLayouts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$ProductVariantsTableAnnotationComposer get variantId {
+    final $$ProductVariantsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.variantId,
+      referencedTable: $db.productVariants,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductVariantsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.productVariants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierOrderLayoutItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SupplierOrderLayoutItemsTable,
+          SupplierOrderLayoutItem,
+          $$SupplierOrderLayoutItemsTableFilterComposer,
+          $$SupplierOrderLayoutItemsTableOrderingComposer,
+          $$SupplierOrderLayoutItemsTableAnnotationComposer,
+          $$SupplierOrderLayoutItemsTableCreateCompanionBuilder,
+          $$SupplierOrderLayoutItemsTableUpdateCompanionBuilder,
+          (SupplierOrderLayoutItem, $$SupplierOrderLayoutItemsTableReferences),
+          SupplierOrderLayoutItem,
+          PrefetchHooks Function({bool layoutId, bool variantId})
+        > {
+  $$SupplierOrderLayoutItemsTableTableManager(
+    _$AppDatabase db,
+    $SupplierOrderLayoutItemsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SupplierOrderLayoutItemsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SupplierOrderLayoutItemsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SupplierOrderLayoutItemsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> layoutId = const Value.absent(),
+                Value<String> variantId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SupplierOrderLayoutItemsCompanion(
+                layoutId: layoutId,
+                variantId: variantId,
+                position: position,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String layoutId,
+                required String variantId,
+                required int position,
+                Value<int> rowid = const Value.absent(),
+              }) => SupplierOrderLayoutItemsCompanion.insert(
+                layoutId: layoutId,
+                variantId: variantId,
+                position: position,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SupplierOrderLayoutItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({layoutId = false, variantId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (layoutId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.layoutId,
+                                referencedTable:
+                                    $$SupplierOrderLayoutItemsTableReferences
+                                        ._layoutIdTable(db),
+                                referencedColumn:
+                                    $$SupplierOrderLayoutItemsTableReferences
+                                        ._layoutIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (variantId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.variantId,
+                                referencedTable:
+                                    $$SupplierOrderLayoutItemsTableReferences
+                                        ._variantIdTable(db),
+                                referencedColumn:
+                                    $$SupplierOrderLayoutItemsTableReferences
+                                        ._variantIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SupplierOrderLayoutItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SupplierOrderLayoutItemsTable,
+      SupplierOrderLayoutItem,
+      $$SupplierOrderLayoutItemsTableFilterComposer,
+      $$SupplierOrderLayoutItemsTableOrderingComposer,
+      $$SupplierOrderLayoutItemsTableAnnotationComposer,
+      $$SupplierOrderLayoutItemsTableCreateCompanionBuilder,
+      $$SupplierOrderLayoutItemsTableUpdateCompanionBuilder,
+      (SupplierOrderLayoutItem, $$SupplierOrderLayoutItemsTableReferences),
+      SupplierOrderLayoutItem,
+      PrefetchHooks Function({bool layoutId, bool variantId})
+    >;
 typedef $$SupplierOrdersTableCreateCompanionBuilder =
     SupplierOrdersCompanion Function({
       required String id,
@@ -56219,6 +58122,13 @@ class $AppDatabaseManager {
       $$SaleReconciliationEffectsTableTableManager(
         _db,
         _db.saleReconciliationEffects,
+      );
+  $$SupplierOrderLayoutsTableTableManager get supplierOrderLayouts =>
+      $$SupplierOrderLayoutsTableTableManager(_db, _db.supplierOrderLayouts);
+  $$SupplierOrderLayoutItemsTableTableManager get supplierOrderLayoutItems =>
+      $$SupplierOrderLayoutItemsTableTableManager(
+        _db,
+        _db.supplierOrderLayoutItems,
       );
   $$SupplierOrdersTableTableManager get supplierOrders =>
       $$SupplierOrdersTableTableManager(_db, _db.supplierOrders);

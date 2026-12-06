@@ -1,3 +1,4 @@
+import 'recovery_supplier_order_layout_validator.dart';
 import 'recovery_supplier_order_validator.dart';
 import '../sync/payloads/cotizacion_recuperada_payload.dart';
 import '../sync/payloads/cotizacion_guardada_payload.dart';
@@ -428,6 +429,7 @@ class RecoveryDiagnostic {
       }
     }
     try {
+      RecoverySupplierOrderLayoutValidator.validate(snapshot);
       RecoverySupplierOrderValidator.validate(snapshot);
     } catch (e) {
       d.block('supplier_order_projection_mismatch', '$e');

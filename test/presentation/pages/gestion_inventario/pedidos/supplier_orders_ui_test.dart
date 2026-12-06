@@ -6,6 +6,7 @@ import 'package:pos_flutter/data/repositories/drift_supplier_order_repository.da
 import 'package:pos_flutter/application/sync/projections/supplier_order_projection_store.dart';
 import 'package:pos_flutter/application/commands/proveedores/supplier_order_command_service.dart';
 import 'package:pos_flutter/presentation/pages/gestion_inventario/pedidos/supplier_orders_screen.dart';
+import 'package:pos_flutter/presentation/pages/gestion_inventario/pedidos/supplier_order_editor_screen.dart';
 import 'package:pos_flutter/presentation/pages/gestion_inventario/pedidos/supplier_order_variant_search_screen.dart';
 import '../../../../support/product_supplier_harness.dart';
 import '../../../../support/supplier_order_harness.dart';
@@ -19,7 +20,9 @@ void main() {
         'S3 $width medido=$measured: preparar, editar, navegar, recuperar y confirmar sin acciones futuras',
         (tester) async {
           final h = ProductSupplierHarness();
-          await tester.runAsync(() => seedOrders(h, measured: measured));
+          final supplier = await tester.runAsync(
+            () => seedOrders(h, measured: measured),
+          );
           getIt.registerSingleton<SupplierOrderRepository>(
             DriftSupplierOrderRepository(h.db),
           );
@@ -50,14 +53,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('1 producto · 1 por reponer'), findsOneWidget);
           expect(find.textContaining('Sugerido:'), findsNothing);
-          await tester.tap(find.byType(ExpansionTile).first);
-          await tester.pumpAndSettle();
-          expect(
-            find.textContaining(
-              measured ? 'Sugerido: 4 kg' : 'Sugerido: 4 pza',
-            ),
-            findsOneWidget,
+          final supplierTile = find.byKey(
+            ValueKey('supplier_suggestions_$supplier'),
           );
+          expect(find.byType(ExpansionTile), findsNothing);
+          expect(find.text('Café'), findsNothing);
           expect(tester.takeException(), isNull);
           await tester.ensureVisible(find.text('Borradores'));
           await tester.pumpAndSettle();
@@ -74,15 +74,23 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('Sugerencias'));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Preparar pedido'));
+          await tester.ensureVisible(supplierTile);
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Preparar pedido'));
+          await tester.tap(supplierTile);
           await tester.pumpAndSettle();
+          final editor = tester.widget<SupplierOrderEditorScreen>(
+            find.byType(SupplierOrderEditorScreen),
+          );
+          expect(editor.initialDocument!.supplierId, supplier);
+          expect(
+            editor.initialDocument!.items.single.quantityAtomic,
+            measured ? 4000 : 4,
+          );
           expect(await h.db.select(h.db.supplierOrders).get(), isEmpty);
           await tester.pageBack();
           await tester.pumpAndSettle();
           expect(await h.db.select(h.db.supplierOrders).get(), isEmpty);
-          await tester.tap(find.text('Preparar pedido'));
+          await tester.tap(supplierTile);
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.widgetWithText(TextField, 'Notas'));
           await tester.enterText(
@@ -95,7 +103,7 @@ void main() {
           await tester.tap(find.text('Salir sin guardar'));
           await tester.pumpAndSettle();
           expect(await h.db.select(h.db.supplierOrders).get(), isEmpty);
-          await tester.tap(find.text('Preparar pedido'));
+          await tester.tap(supplierTile);
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.widgetWithText(TextField, 'Notas'));
           await tester.pumpAndSettle();

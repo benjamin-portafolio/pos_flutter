@@ -1,3 +1,5 @@
+import 'projections/supplier_order_layout_store.dart';
+import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'inventory_deletion_conflict_restorer.dart';
 import 'payloads/recurso_inventario_eliminado_payload.dart';
 import 'projections/supplier_order_projection_store.dart';
@@ -37,6 +39,7 @@ import 'projections/inventory_projection_store.dart';
 
 class SyncConflictProjectionCleaner {
   SyncConflictProjectionCleaner({
+    this.supplierOrderLayoutStore,
     this.supplierOrderStore,
     this.clienteProjectionStore,
     this.proveedorProjectionStore,
@@ -61,6 +64,7 @@ class SyncConflictProjectionCleaner {
        _categoriaEliminadaConflictProjectionRestorer =
            categoriaEliminadaConflictProjectionRestorer;
 
+  final SupplierOrderLayoutStore? supplierOrderLayoutStore;
   final SupplierOrderProjectionStore? supplierOrderStore;
   final ClienteProjectionStore? clienteProjectionStore;
   final ProveedorProjectionStore? proveedorProjectionStore;
@@ -78,6 +82,10 @@ class SyncConflictProjectionCleaner {
   Future<void> hideConflictProjection(SyncEvent event) async {
     if (SupplierOrderOperation.eventTypes.contains(event.eventType)) {
       await supplierOrderStore?.restore(event);
+      return;
+    }
+    if (event.eventType == SupplierOrderLayoutSavedPayload.eventType) {
+      await supplierOrderLayoutStore?.restore(event);
       return;
     }
     if (SaleAdjustmentSyncContract.supports(event.eventType)) {

@@ -24,6 +24,8 @@ class DriftSupplierOrderRepository
     db.suppliers,
     db.variantSuppliers,
     db.recipeComponents,
+    db.supplierOrderLayouts,
+    db.supplierOrderLayoutItems,
     db.supplierOrders,
     db.supplierOrderItems,
     db.supplierReceipts,

@@ -1,3 +1,4 @@
+import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'supplier_order_operation.dart';
 import 'payloads/recurso_inventario_eliminado_payload.dart';
 import 'sync_capability_store.dart';
@@ -226,6 +227,23 @@ class SyncPushService {
         );
       }
     }
+    if (events.any(
+      (e) => e.eventType == SupplierOrderLayoutSavedPayload.eventType,
+    )) {
+      final health = await SyncHealthService(
+        endpointConfig: _endpointConfig,
+        client: _client,
+        capabilityStore: _capabilityStore,
+      ).check();
+      if (!health.isAvailable ||
+          !health.capabilities.contains(
+            SupplierOrderLayoutSavedPayload.capability,
+          )) {
+        throw const SyncPushException(
+          'Actualiza el servidor para sincronizar el orden de pedidos. Se conservan los cambios pendientes.',
+        );
+      }
+    }
     final needsSuppliers = events.any(
       (e) => switch (e.eventType) {
         ProveedorCreadoPayload.eventType ||
@@ -344,6 +362,8 @@ class SyncPushService {
           rejectedIds.add(event.eventId);
           if (event.eventType == RecursoInventarioEliminadoPayload.eventType ||
               event.aggregateType == 'supplier_order' ||
+              event.aggregateType ==
+                  SupplierOrderLayoutSavedPayload.aggregateType ||
               event.aggregateType == ProveedorCreadoPayload.aggregateType ||
               event.aggregateType == ProductoCreadoPayload.aggregateType ||
               event.eventType ==
@@ -452,6 +472,9 @@ class SyncPushService {
         return CajaCerradaPayload.fromJson(
           event.payload,
         ).dependencyEventIds.any(eventIds.contains);
+      case SupplierOrderLayoutSavedPayload.eventType:
+        final p = SupplierOrderLayoutSavedPayload.fromJson(event.payload);
+        return [...p.dependencyEventIds, ?p.baseEventId].any(eventIds.contains);
       case ProveedorActualizadoPayload.eventType:
         return eventIds.contains(
           ProveedorActualizadoPayload.fromJson(event.payload).baseEventId,

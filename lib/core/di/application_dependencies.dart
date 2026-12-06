@@ -1,3 +1,7 @@
+import '../../application/sync/projections/supplier_order_layout_store.dart';
+import '../../application/sync/payloads/supplier_order_layout_saved_payload.dart';
+import '../../application/sync/handlers/supplier_order_layout_event_handler.dart';
+import '../../application/commands/proveedores/supplier_order_layout_command_service.dart';
 import '../../application/barcode_printing/barcode_print_catalog.dart';
 import '../../application/barcode_printing/barcode_print_renderer.dart';
 import '../../application/barcode_printing/barcode_print_output.dart';
@@ -277,6 +281,22 @@ void registerApplicationDependencies(
       eventStore: getIt<LocalEventStore>(),
       commandContext: getIt<LocalCommandContext>(),
       config: getIt<AppConfigController>(),
+    ),
+  );
+  getIt.registerLazySingleton<SupplierOrderLayoutEventHandler>(
+    () => SupplierOrderLayoutEventHandler(getIt<SupplierOrderLayoutStore>()),
+  );
+  getIt.registerLazySingleton<SupplierOrderLayoutCommandService>(
+    () => SupplierOrderLayoutCommandService(
+      store: getIt<SupplierOrderLayoutStore>(),
+      events: getIt<LocalEventStore>(),
+      context: getIt<LocalCommandContext>(),
+      config: getIt<AppConfigController>(),
+      history: getIt<SyncedEventHistory>(),
+      requireCompatible: () =>
+          getIt<SupplierReplenishmentAvailability>().requireCompatible(
+            capability: SupplierOrderLayoutSavedPayload.capability,
+          ),
     ),
   );
   getIt.registerLazySingleton<SupplierOrderEventHandler>(
@@ -577,6 +597,8 @@ void registerApplicationDependencies(
   getIt.registerLazySingleton<EventProcessor>(
     () => EventProcessor(
       handlers: {
+        SupplierOrderLayoutSavedPayload.eventType:
+            getIt<SupplierOrderLayoutEventHandler>().apply,
         ProveedorCreadoPayload.eventType:
             getIt<ProveedorCreadoEventHandler>().apply,
         ProveedorActualizadoPayload.eventType:
@@ -637,6 +659,7 @@ void registerApplicationDependencies(
       accountBalanceBaselineProjectionStore:
           getIt<AccountBalanceBaselineProjectionStore>(),
       customerCreditStore: getIt<CustomerCreditStore>(),
+      supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),
       confirmedSaleStore: getIt<ConfirmedSaleStore>(),
@@ -685,6 +708,7 @@ void registerApplicationDependencies(
       cashProjectionStore: getIt<CashProjectionStore>(),
       accountBalanceBaselineProjectionStore:
           getIt<AccountBalanceBaselineProjectionStore>(),
+      supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),
       syncPersistence: getIt<SyncPersistence>(),
@@ -707,6 +731,7 @@ void registerApplicationDependencies(
   getIt.registerLazySingleton<SyncConflictProjectionCleaner>(
     () => SyncConflictProjectionCleaner(
       proveedorProjectionStore: getIt<ProveedorProjectionStore>(),
+      supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),
       espacioProjectionStore: getIt<EspacioProjectionStore>(),

@@ -1,3 +1,6 @@
+import 'tables/supplier_order_layouts.dart';
+import 'tables/supplier_order_layout_items.dart';
+import 'supplier_order_layout_schema.dart';
 import 'barcode_schema.dart';
 import 'supplier_order_schema.dart';
 import 'tables/supplier_orders.dart';
@@ -140,6 +143,8 @@ const _preserveRestoredDatabaseFileName = '.pos_db_restored';
     SaleAdjustmentIntents,
     SaleDeliveryIncidents,
     SaleReconciliationEffects,
+    SupplierOrderLayouts,
+    SupplierOrderLayoutItems,
     SupplierOrders,
     SupplierOrderItems,
     SupplierReceipts,
@@ -171,7 +176,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -181,6 +186,9 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(sql);
       }
       for (final sql in supplierOrderTriggers) {
+        await customStatement(sql);
+      }
+      for (final sql in supplierOrderLayoutRevisionTriggers) {
         await customStatement(sql);
       }
       await _seedInventoryUnits();

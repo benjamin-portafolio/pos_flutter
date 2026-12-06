@@ -1,3 +1,5 @@
+import 'supplier_order_layout_screen.dart';
+import '../../../../application/sync/projections/supplier_order_layout_store.dart';
 import 'confirm_supplier_order_draft_deletion.dart';
 import '../../../../application/commands/proveedores/cancel_supplier_order_command.dart';
 import 'supplier_order_detail_screen.dart';
@@ -300,36 +302,48 @@ class _SupplierOrdersScreenState extends State<SupplierOrdersScreen> {
                           children: groups.values
                               .map(
                                 (rows) => Card(
-                                  child: ExpansionTile(
-                                    key: PageStorageKey(
+                                  child: ListTile(
+                                    key: ValueKey(
                                       'supplier_suggestions_${rows.first.supplierId}',
                                     ),
                                     title: Text(rows.first.supplierName),
                                     subtitle: Text(
                                       '${rows.length} ${rows.length == 1 ? 'producto' : 'productos'} · ${rows.where((c) => c.suggestedAtomic > 0).length} por reponer',
                                     ),
-                                    children: [
-                                      ...rows.map(
-                                        (c) => ListTile(
-                                          title: Text(
-                                            '${c.productName} ${c.variantName ?? ''}',
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (getIt
+                                            .isRegistered<
+                                              SupplierOrderLayoutStore
+                                            >())
+                                          IconButton(
+                                            tooltip: 'Orden predeterminado',
+                                            icon: const Icon(Icons.swap_vert),
+                                            onPressed: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    SupplierOrderLayoutScreen(
+                                                      supplierId:
+                                                          rows.first.supplierId,
+                                                      supplierName: rows
+                                                          .first
+                                                          .supplierName,
+                                                    ),
+                                              ),
+                                            ),
                                           ),
-                                          subtitle: Text(
-                                            'Saldo: ${candidateQuantity(c, c.balanceAtomic)} · Objetivo: ${candidateQuantity(c, c.targetAtomic!)} · Pendiente: ${candidateQuantity(c, c.pendingAtomic)} ${c.unitSymbol}\nSugerido: ${candidateQuantity(c, c.suggestedAtomic)} ${c.unitSymbol}',
-                                          ),
-                                        ),
-                                      ),
-                                      FilledButton(
-                                        onPressed:
-                                            busy ||
-                                                !rows.any(
-                                                  (c) => c.suggestedAtomic > 0,
-                                                )
-                                            ? null
-                                            : () => _prepare(rows),
-                                        child: const Text('Preparar pedido'),
-                                      ),
-                                    ],
+                                        const Icon(Icons.chevron_right),
+                                      ],
+                                    ),
+                                    onTap:
+                                        busy ||
+                                            !rows.any(
+                                              (c) => c.suggestedAtomic > 0,
+                                            )
+                                        ? null
+                                        : () => _prepare(rows),
                                   ),
                                 ),
                               )

@@ -2,6 +2,21 @@
 // Mapeo cerrado y revisable; no reflexión del esquema en tiempo de ejecución.
 // timestamps de proyección del servidor se asignan en S4 con origen=import.
 const recoveryColumns = <String, Map<String, String>>{
+  'supplier_order_layouts': {
+    "active": "boolean",
+    "version": "integer",
+    "created_event_id": "uuid",
+    "last_event_id": "uuid",
+    "last_server_sequence": "bigint",
+    "id": "uuid",
+    "supplier_id": "uuid",
+  },
+  'supplier_order_layout_items': {
+    "layout_id": "uuid",
+    "variant_id": "uuid",
+    "position": "bigint",
+  },
+
   'supplier_receipts': {
     "active": "boolean",
     "version": "integer",

@@ -86,6 +86,12 @@ void main() {
         db.customStatement("DELETE FROM supplier_orders WHERE id='o'"),
         throwsA(isA<Exception>()),
       );
+      await db.customStatement(
+        "INSERT INTO supplier_order_layouts(id,supplier_id) VALUES('s','s')",
+      );
+      await db.customStatement(
+        "INSERT INTO supplier_order_layout_items(layout_id,variant_id,position) VALUES('s','v',0)",
+      );
       final snapshot = await DriftRecoverySnapshotSource(db).capture(
         privateDirectory: Directory('${temp.path}/capture'),
         mode: mode,
@@ -93,7 +99,7 @@ void main() {
         appRevision: 'S1',
         cancellation: RecoveryCancellation(),
       );
-      expect((snapshot.cut['source'] as Map)['schema_version'], 15);
+      expect((snapshot.cut['source'] as Map)['schema_version'], 16);
       final diagnostic = await RecoveryDiagnostic.inspect(
         snapshot,
         RecoveryCancellation(),
@@ -119,6 +125,8 @@ void main() {
       final before = sql.sqlite3.open(backup.path);
       final all = {
         for (final t in [
+          'supplier_order_layouts',
+          'supplier_order_layout_items',
           'supplier_orders',
           'supplier_order_items',
           'supplier_receipts',

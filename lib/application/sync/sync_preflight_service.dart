@@ -1,3 +1,4 @@
+import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'supplier_order_operation.dart';
 import 'payloads/producto_creado_payload.dart';
 import 'payloads/producto_actualizado_payload.dart';
@@ -86,7 +87,10 @@ class SyncPreflightService {
     // A sparse preflight does not establish the supplier catalog required by
     // product snapshots. Pull the ordered history before projecting those states.
     if (response.events.any((e) {
-      if (SupplierOrderOperation.eventTypes.contains(e.eventType)) return true;
+      if (e.eventType == SupplierOrderLayoutSavedPayload.eventType ||
+          SupplierOrderOperation.eventTypes.contains(e.eventType)) {
+        return true;
+      }
       if (e.eventType == ProductoCreadoPayload.eventType) {
         return ProductoCreadoPayload.fromJson(e.payload).supplierIds.isNotEmpty;
       }

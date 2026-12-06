@@ -33,6 +33,8 @@ class RecoveryLogicalSchema {
     'sale_payments': ['payment_id'],
     'sale_reconciliation_effects': ['effect_id'],
     'sales': ['sale_id'],
+    'supplier_order_layouts': ['id'],
+    'supplier_order_layout_items': ['layout_id', 'variant_id'],
     'supplier_orders': ['id'],
     'supplier_receipts': ['id'],
     'supplier_receipt_items': ['id'],

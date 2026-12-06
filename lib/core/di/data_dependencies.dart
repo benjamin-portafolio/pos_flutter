@@ -1,3 +1,5 @@
+import '../../application/sync/projections/supplier_order_layout_store.dart';
+import '../../data/local/drift/drift_supplier_order_layout_store.dart';
 import '../../application/recovery/recovery_admin_client.dart';
 import '../../application/recovery/server_activity_client.dart';
 import '../../data/local/recovery/http_recovery_admin_client.dart';
@@ -238,6 +240,9 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
   );
   getIt.registerLazySingleton<ClienteDao>(
     () => getIt<AppDatabase>().clienteDao,
+  );
+  getIt.registerLazySingleton<SupplierOrderLayoutStore>(
+    () => DriftSupplierOrderLayoutStore(getIt<AppDatabase>()),
   );
   getIt.registerLazySingleton<SupplierOrderProjectionStore>(
     () => DriftSupplierOrderStore(getIt<AppDatabase>()),

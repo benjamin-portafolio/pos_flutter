@@ -1,3 +1,6 @@
+import 'revalidation/supplier_order_layout_pending_validator.dart';
+import 'projections/supplier_order_layout_store.dart';
+import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'projections/supplier_order_projection_store.dart';
 import 'supplier_order_operation.dart';
 import 'revalidation/supplier_order_pending_validator.dart';
@@ -64,6 +67,7 @@ class PendingEventRevalidator {
     CashProjectionStore? cashProjectionStore,
     AccountBalanceBaselineProjectionStore?
     accountBalanceBaselineProjectionStore,
+    SupplierOrderLayoutStore? supplierOrderLayoutStore,
     SupplierOrderProjectionStore? supplierOrderStore,
     ClienteProjectionStore? clienteProjectionStore,
     ProveedorProjectionStore? proveedorProjectionStore,
@@ -121,6 +125,12 @@ class PendingEventRevalidator {
       cashProjectionStore,
     );
     _validators = {
+      if (supplierOrderLayoutStore != null)
+        SupplierOrderLayoutSavedPayload.eventType:
+            SupplierOrderLayoutPendingValidator(
+              supplierOrderLayoutStore,
+              syncedEventHistory,
+            ),
       OperacionVentaConciliadaPayload.eventType:
           SaleAdjustmentPendingEventValidator(syncedEventHistory),
       VentaAnuladaPayload.eventType: SaleAdjustmentPendingEventValidator(

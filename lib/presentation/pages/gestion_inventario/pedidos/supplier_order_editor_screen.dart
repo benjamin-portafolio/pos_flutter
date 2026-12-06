@@ -1,3 +1,5 @@
+import 'supplier_order_layout_screen.dart';
+import '../../../../application/sync/projections/supplier_order_layout_store.dart';
 import '../../../../application/sync/payloads/supplier_order_draft_saved_payload.dart';
 import 'confirm_supplier_order_draft_deletion.dart';
 import 'supplier_order_detail_screen.dart';
@@ -411,6 +413,24 @@ class _SupplierOrderEditorScreenState extends State<SupplierOrderEditorScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(o == null ? 'Pedido' : o.document.supplierNameSnapshot),
+          actions: [
+            if (o != null && getIt.isRegistered<SupplierOrderLayoutStore>())
+              IconButton(
+                tooltip: 'Orden predeterminado',
+                icon: const Icon(Icons.swap_vert),
+                onPressed: busy || editingId != null
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SupplierOrderLayoutScreen(
+                            supplierId: o.document.supplierId,
+                            supplierName: o.document.supplierNameSnapshot,
+                          ),
+                        ),
+                      ),
+              ),
+          ],
         ),
         bottomNavigationBar: o == null
             ? null

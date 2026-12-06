@@ -29,6 +29,8 @@ const supplierOrderTables = <String>[
 ];
 
 const supplierOrderTableNames = <String>[
+  'supplier_order_layouts',
+  'supplier_order_layout_items',
   'supplier_orders',
   'supplier_order_items',
   'supplier_receipts',

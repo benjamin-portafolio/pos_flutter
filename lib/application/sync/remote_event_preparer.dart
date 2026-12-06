@@ -1,3 +1,4 @@
+import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'supplier_order_operation.dart';
 import 'payloads/recurso_inventario_eliminado_payload.dart';
 import 'payloads/proveedor_creado_payload.dart';
@@ -37,6 +38,37 @@ class RemoteEventPreparer {
       pending.map((event) => event.eventId).toList(growable: false),
     );
 
+    // Undo dependent layouts before a pending catalog projection is replaced.
+    final failedCatalog = <String>{
+      for (final local in pending)
+        if (local.eventId != officialEvent.eventId &&
+            local.aggregateType == officialEvent.aggregateType &&
+            local.aggregateId == officialEvent.aggregateId &&
+            {'product', 'supplier'}.contains(local.aggregateType))
+          local.eventId,
+    };
+    for (final local in pending) {
+      if (local.eventType != SupplierOrderLayoutSavedPayload.eventType) {
+        continue;
+      }
+      final p = SupplierOrderLayoutSavedPayload.fromJson(local.payload);
+      if ([...p.dependencyEventIds, ?p.baseEventId].any(failedCatalog.contains)) {
+        failedCatalog.add(local.eventId);
+      }
+    }
+    for (final local in pending.reversed) {
+      if (local.eventType != SupplierOrderLayoutSavedPayload.eventType ||
+          !failedCatalog.contains(local.eventId)) {
+        continue;
+      }
+      await _conflictProjectionCleaner.hideConflictProjection(local);
+      await _syncPersistence.updateEventSyncStatus(
+        local.eventId,
+        'conflict',
+        rejectionReason: 'El catálogo usado para ordenar cambió oficialmente.',
+      );
+    }
+
     if (SupplierOrderOperation.eventTypes.contains(officialEvent.eventType)) {
       for (final local in pending.reversed) {
         if (local.aggregateType != 'supplier_order' ||
@@ -50,6 +82,22 @@ class RemoteEventPreparer {
           'conflict',
           rejectionReason:
               'El pedido cambió oficialmente; revisa la intención local.',
+        );
+      }
+    }
+    if (officialEvent.eventType == SupplierOrderLayoutSavedPayload.eventType) {
+      for (final local in pending.reversed) {
+        if (local.aggregateType !=
+                SupplierOrderLayoutSavedPayload.aggregateType ||
+            local.aggregateId != officialEvent.aggregateId ||
+            local.eventId == officialEvent.eventId) {
+          continue;
+        }
+        await _conflictProjectionCleaner.hideConflictProjection(local);
+        await _syncPersistence.updateEventSyncStatus(
+          local.eventId,
+          'conflict',
+          rejectionReason: 'El orden del proveedor cambió en otro dispositivo.',
         );
       }
     }

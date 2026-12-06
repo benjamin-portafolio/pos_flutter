@@ -1,3 +1,5 @@
+import 'projections/supplier_order_layout_store.dart';
+import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'payloads/recurso_inventario_eliminado_payload.dart';
 import 'projections/supplier_order_projection_store.dart';
 import 'supplier_order_operation.dart';
@@ -47,6 +49,7 @@ class ServerEchoAcknowledger {
     this.accountBalanceBaselineProjectionStore,
     this.confirmedSaleStore,
     this.customerCreditStore,
+    this.supplierOrderLayoutStore,
     this.supplierOrderStore,
     this.clienteProjectionStore,
     this.proveedorProjectionStore,
@@ -67,6 +70,7 @@ class ServerEchoAcknowledger {
   final CashProjectionStore? cashProjectionStore;
   final AccountBalanceBaselineProjectionStore?
   accountBalanceBaselineProjectionStore;
+  final SupplierOrderLayoutStore? supplierOrderLayoutStore;
   final SupplierOrderProjectionStore? supplierOrderStore;
   final ClienteProjectionStore? clienteProjectionStore;
   final ProveedorProjectionStore? proveedorProjectionStore;
@@ -84,6 +88,13 @@ class ServerEchoAcknowledger {
     if (SupplierOrderOperation.eventTypes.contains(event.eventType)) {
       await supplierOrderStore?.acknowledge(event.aggregateId, serverSequence);
       await supplierOrderStore?.acknowledgeEffects(event);
+      return;
+    }
+    if (event.eventType == SupplierOrderLayoutSavedPayload.eventType) {
+      await supplierOrderLayoutStore?.acknowledge(
+        event.aggregateId,
+        serverSequence,
+      );
       return;
     }
     await cashProjectionStore?.acknowledge(event.eventId, serverSequence);

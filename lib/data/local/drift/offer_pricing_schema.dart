@@ -1,3 +1,4 @@
+import 'recognized_supplier_order_layout_sql.dart';
 import 'recognized_compact_barcode_sql.dart';
 import 'recognized_barcode_date_tables.dart';
 import 'barcode_schema.dart';
@@ -430,6 +431,35 @@ bool hasRecognizedCompactBarcodeSchema(Database db) {
   return _compactBarcodeFingerprints.any((f) => _same(_fingerprint(db), f));
 }
 
+bool hasRecognizedSupplierOrderLayoutSchema(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 16) {
+    return false;
+  }
+  final additions = sqlite3.openInMemory();
+  try {
+    for (final sql in recognizedSupplierOrderLayoutSql.values) {
+      additions.execute(sql);
+    }
+    final extra = _fingerprint(additions);
+    final actual = _fingerprint(db);
+    if (!extra.entries.every((e) => actual[e.key] == e.value)) return false;
+    actual.removeWhere((key, _) => extra.containsKey(key));
+    if (_compactBarcodeFingerprints.isEmpty) {
+      additions.execute('PRAGMA user_version = 15');
+      hasRecognizedCompactBarcodeSchema(additions);
+    }
+    return _compactBarcodeFingerprints.any((f) => _same(actual, f));
+  } finally {
+    additions.close();
+  }
+}
+
+void _addSupplierOrderLayoutSchema(Database db) {
+  for (final sql in recognizedSupplierOrderLayoutSql.values) {
+    db.execute(sql);
+  }
+}
+
 void _addSupplierOrderSchema(Database db) {
   db.execute(
     'ALTER TABLE product_variants ADD COLUMN current_supplier_id TEXT NULL',
@@ -467,7 +497,8 @@ Future<void> prepareAppDatabase(
           hasRecognizedSharedCashSchema(inspection) ||
           hasRecognizedBarcodeSchema(inspection) ||
           hasRecognizedBarcodeDateSchema(inspection) ||
-          hasRecognizedCompactBarcodeSchema(inspection);
+          hasRecognizedCompactBarcodeSchema(inspection) ||
+          hasRecognizedSupplierOrderLayoutSchema(inspection);
       legacy =
           inspection.select('PRAGMA user_version').single['user_version'] ==
               8 &&
@@ -482,7 +513,7 @@ Future<void> prepareAppDatabase(
     final probe = sqlite3.open(file.path, mode: OpenMode.readOnly);
     final version = probe.select('PRAGMA user_version').single['user_version'];
     probe.close();
-    if (version == 15) return;
+    if (version == 16) return;
   }
   if (!legacy && !current) {
     throw StateError(
@@ -493,7 +524,8 @@ Future<void> prepareAppDatabase(
   try {
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (!(hasRecognizedCompactBarcodeSchema(db) ||
+      if (!(hasRecognizedSupplierOrderLayoutSchema(db) ||
+          hasRecognizedCompactBarcodeSchema(db) ||
           hasRecognizedBarcodeDateSchema(db) ||
           hasRecognizedBarcodeSchema(db) ||
           hasRecognizedSharedCashSchema(db) ||
@@ -505,7 +537,7 @@ Future<void> prepareAppDatabase(
       }
       _validate(db);
       final version = db.select('PRAGMA user_version').single['user_version'];
-      if (version == 15) {
+      if (version == 16) {
         db.execute('COMMIT');
         return;
       }
@@ -523,11 +555,12 @@ Future<void> prepareAppDatabase(
       if (version < 12) db.execute(sharedCashColumnDdl);
       if (version < 13) _addBarcodeSchema(db);
       if (version < 14) _addBarcodeDates(db);
-      _addCompactBarcodes(db);
+      if (version < 15) _addCompactBarcodes(db);
+      _addSupplierOrderLayoutSchema(db);
       afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 15');
+      db.execute('PRAGMA user_version = 16');
       _validate(db);
-      if (!hasRecognizedCompactBarcodeSchema(db)) {
+      if (!hasRecognizedSupplierOrderLayoutSchema(db)) {
         throw StateError('Esquema migrado inesperado.');
       }
       db.execute('COMMIT');
