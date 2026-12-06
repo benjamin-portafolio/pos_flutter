@@ -48,6 +48,8 @@ import '../../sync/projections/variant_inventory_tracking_store.dart';
 import '../local_command_context.dart';
 import 'inventory_resource_resolver.dart';
 import 'recurso_recuperacion_resultado.dart';
+import '../inventario/inventory_command_service.dart';
+import '../inventario/establecer_existencias_inventario_command.dart';
 
 class ProductoCommandService {
   ProductoCommandService({
@@ -261,13 +263,13 @@ class ProductoCommandService {
   }
 
   /// Relee el agregado completo bajo la misma transacción que aplica el evento.
-  /// Devuelve false si el estado comercial final ya es idéntico.
+  /// Devuelve false si el catálogo y las existencias solicitadas ya coinciden.
   Future<bool> actualizarArticuloDesdeCsv(
     ActualizarArticuloCsvCommand command,
   ) => _transactionalImportStore.runInTransaction(() async {
-    final entry = await _prepareActualizacionCsv(command);
-    if (entry == null) return false;
-    await _eventStore.appendAndApply(entry.event, refs: entry.refs);
+    final entries = await _prepareActualizacionCsv(command);
+    if (entries == null) return false;
+    await _eventStore.appendAndApplyAll(entries);
     return true;
   });
 
@@ -301,7 +303,7 @@ class ProductoCommandService {
     return store as LocalTransactionalEventStore;
   }
 
-  Future<LocalEventAppend?> _prepareActualizacionCsv(
+  Future<List<LocalEventAppend>?> _prepareActualizacionCsv(
     ActualizarArticuloCsvCommand command,
   ) async {
     final product = await _obtenerBaseEdicion(command.productId);
@@ -330,11 +332,15 @@ class ProductoCommandService {
       changes[change.variantId] = change;
     }
 
-    // No usar _snapshotForEdit: el CSV no promueve proveedores legados a [].
+    // Solo incorporar explícitamente un proveedor promueve el conjunto legado;
+    // editar otros campos conserva su ausencia.
     final current = await _productoProjectionStore!.snapshot(product.id);
-    final before = command.variantes.any((v) => v.offerPrice.establecer)
-        ? current.withKnownOfferPrice()
+    final suppliers = command.variantes.any((v) => v.actualizarProveedorActual)
+        ? current.withKnownSuppliers()
         : current;
+    final before = command.variantes.any((v) => v.offerPrice.establecer)
+        ? suppliers.withKnownOfferPrice()
+        : suppliers;
     final activeIds = before.variantes.map((v) => v.id).toSet();
     if (!activeIds.containsAll(command.retiros.keys)) {
       throw StateError(
@@ -344,11 +350,17 @@ class ProductoCommandService {
     if (activeIds.length == command.retiros.length) {
       throw const FormatException('El artículo debe conservar una variante.');
     }
+    final nuevosRecursos = <_InventoryBinding>[];
     final variants = <ProductoCreadoVariante>[
       for (final v in before.variantes)
         if (!command.retiros.containsKey(v.id))
           if (changes[v.id] case final change?)
-            await _aplicarCambioVarianteCsv(v, change, before.saleConfiguration)
+            await _aplicarCambioVarianteCsv(
+              v,
+              change,
+              before.saleConfiguration,
+              nuevosRecursos,
+            )
           else
             v,
     ];
@@ -374,31 +386,80 @@ class ProductoCommandService {
         for (final id in inventoryIds)
           ProductoCreadoInventarioDependencia(
             refId: id,
-            dependsOnEventId: await _pendingCreationDependency(id),
+            dependsOnEventId:
+                nuevosRecursos
+                    .where((b) => b.inventoryItemId == id)
+                    .firstOrNull
+                    ?.creationEventId ??
+                await _pendingCreationDependency(id),
           ),
       ],
       dependenciasProveedores: await _supplierDependencies(variants),
     );
-    if (ProductoActualizadoPayload.sameState(before, after)) return null;
+    final ajustes = <LocalEventAppend>[];
+    for (final v in variants) {
+      final change = changes[v.id];
+      if (change?.existenciasAtomic == null ||
+          nuevosRecursos.any((b) => b.inventoryItemId == v.inventoryItemId)) {
+        continue;
+      }
+      final base = change!.baseExistencias;
+      if (v.inventoryItemId == null ||
+          base == null ||
+          base.inventoryItemId != v.inventoryItemId) {
+        throw const FormatException(
+          'Falta la base de existencias. Vuelve a revisar el archivo.',
+        );
+      }
+      final adjustment =
+          await InventoryCommandService(
+            eventStore: _eventStore,
+            commandContext: _commandContext,
+            inventoryProjectionStore: _inventoryProjectionStore!,
+          ).prepararAjusteExistencias(
+            EstablecerExistenciasInventarioCommand(
+              base: base,
+              cantidadAtomic: change.existenciasAtomic!,
+            ),
+          );
+      if (adjustment != null) ajustes.add(adjustment);
+    }
+    if (ProductoActualizadoPayload.sameState(before, after)) {
+      return ajustes.isEmpty ? null : ajustes;
+    }
     final payload = ProductoActualizadoPayload(
       baseEventId: command.baseEventId,
       before: before,
       after: after,
     );
-    return LocalEventAppend(
-      event: await _updateEvent(product, payload),
-      refs: _buildArticleRefs(
-        productId: product.id,
-        payload: after,
-        updatePayload: payload,
+    final event = await _updateEvent(product, payload);
+    return [
+      for (final binding in nuevosRecursos)
+        _inventoryCreationAppend(
+          binding: binding,
+          productName: after.nombre,
+          variantName: variants
+              .singleWhere((v) => v.id == binding.variantId)
+              .nombre,
+          createdAt: event.createdAtLocal,
+        ),
+      ...ajustes,
+      LocalEventAppend(
+        event: event,
+        refs: _buildArticleRefs(
+          productId: product.id,
+          payload: after,
+          updatePayload: payload,
+        ),
       ),
-    );
+    ];
   }
 
   Future<ProductoCreadoVariante> _aplicarCambioVarianteCsv(
     ProductoCreadoVariante actual,
     ActualizarArticuloVarianteCsvCommand cambio,
     SaleConfiguration venta,
+    List<_InventoryBinding> nuevosRecursos,
   ) async {
     final seleccionado = cambio.recursoInventarioId;
     var recurso = actual.inventoryItemId;
@@ -407,53 +468,80 @@ class ProductoCommandService {
       recurso = null;
     } else if (cambio.seguimiento == true &&
         (recurso == null || seleccionado != null)) {
-      if (seleccionado == null) {
+      if (seleccionado == null && cambio.unidadInventarioId == null) {
         throw const FormatException(
           'Indica el recurso existente que se enlazará.',
         );
       }
-      final item = await _inventoryProjectionStore?.findItemById(seleccionado);
-      if (item == null) {
+      final item = seleccionado == null
+          ? null
+          : await _inventoryProjectionStore?.findItemById(seleccionado);
+      if (seleccionado != null && item == null) {
         throw const FormatException('El recurso seleccionado no existe.');
+      }
+      final unitId = cambio.unidadInventarioId ?? item!.defaultUnitId;
+      final unit = await _unidadInventarioRepository.obtenerUnidadPorId(unitId);
+      if (unit == null || !unit.activa) {
+        throw const FormatException('Unidad de inventario no disponible.');
       }
       final resolution = await _resolveResource(
         variantId: actual.id,
         currentInventoryItemId: recurso,
-        requiredUnitId: item.defaultUnitId,
+        requiredUnitId: unit.id,
         saleConfiguration: venta,
         selectedInventoryItemId: seleccionado,
       );
-      if (resolution is! RecursoRecuperableResultado) {
+      if (resolution is RecursoNuevoResultado &&
+          cambio.unidadInventarioId != null &&
+          receta.isEmpty) {
+        final binding = _InventoryBinding(
+          variantIndex: nuevosRecursos.length,
+          variantId: actual.id,
+          inventoryItemId: _uuid.v4(),
+          creationEventId: _uuid.v4(),
+          movementId: (cambio.existenciasAtomic ?? 0) > 0 ? _uuid.v4() : null,
+          unit: unit,
+          initialQuantityAtomic: (cambio.existenciasAtomic ?? 0) > 0
+              ? cambio.existenciasAtomic
+              : null,
+        );
+        nuevosRecursos.add(binding);
+        recurso = binding.inventoryItemId;
+      } else if (resolution is! RecursoRecuperableResultado) {
         final motivo = switch (resolution) {
           RecursoNoDisponibleResultado(:final motivo) => motivo,
           RecursoSeleccionRequeridaResultado(:final motivo) => motivo,
           _ => 'El recurso indicado no está disponible.',
         };
         throw FormatException(motivo);
-      }
-      if (receta.isNotEmpty) {
-        final cantidadDirecta = switch (venta) {
-          UnitSaleConfiguration() => 1,
-          MeasuredSaleConfiguration(:final priceReferenceQuantityAtomic) =>
-            priceReferenceQuantityAtomic,
-        };
-        if (receta.length != 1 ||
-            receta.single.inventoryItemId != seleccionado ||
-            receta.single.quantityAtomic != cantidadDirecta) {
-          throw const FormatException(
-            'La receta no tiene un único recurso equivalente al seguimiento directo.',
-          );
+      } else {
+        if (receta.isNotEmpty) {
+          final cantidadDirecta = switch (venta) {
+            UnitSaleConfiguration() => 1,
+            MeasuredSaleConfiguration(:final priceReferenceQuantityAtomic) =>
+              priceReferenceQuantityAtomic,
+          };
+          if (receta.length != 1 ||
+              receta.single.inventoryItemId != resolution.inventoryItemId ||
+              receta.single.quantityAtomic != cantidadDirecta) {
+            throw const FormatException(
+              'La receta no tiene un único recurso equivalente al seguimiento directo.',
+            );
+          }
+          receta = const [];
         }
-        receta = const [];
+        recurso = resolution.inventoryItemId;
       }
-      recurso = resolution.inventoryItemId;
     }
     if (cambio.replenishment.hasTarget &&
         cambio.replenishment.targetAtomic != null) {
-      final item = recurso == null
+      final nuevo = nuevosRecursos
+          .where((b) => b.inventoryItemId == recurso)
+          .firstOrNull;
+      final item = recurso == null || nuevo != null
           ? null
           : await _inventoryProjectionStore!.findItemById(recurso);
-      if (item == null) {
+      if (item == null && nuevo == null) {
         if (cambio.replenishment.targetAtomic !=
                 actual.replenishment.targetAtomic ||
             cambio.targetUnitId != null) {
@@ -462,11 +550,12 @@ class ProductoCommandService {
           );
         }
       } else {
-        if (item.defaultUnitId != cambio.targetUnitId) {
+        final unitId = nuevo?.unit.id ?? item!.defaultUnitId;
+        if (unitId != cambio.targetUnitId) {
           throw const FormatException('La unidad del objetivo cambió.');
         }
         final unit = await _unidadInventarioRepository.obtenerUnidadPorId(
-          item.defaultUnitId,
+          unitId,
         );
         if (unit == null || !unit.activa) {
           throw const FormatException('Unidad no disponible.');
@@ -476,6 +565,23 @@ class ProductoCommandService {
           unit,
         );
       }
+    }
+    var proveedores = actual.proveedores;
+    if (cambio.actualizarProveedorActual) {
+      final supplierId = cambio.replenishment.supplierId;
+      final costo = cambio.precioCosteMinor;
+      if (supplierId == null || costo == null) {
+        throw const FormatException(
+          'El proveedor actual requiere un precio de coste.',
+        );
+      }
+      final pareja = ProveedorVariante(
+        proveedorId: supplierId,
+        precioInformadoMenor: costo,
+        fechaInformadaMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+      );
+      await _validarProveedorIncorporado(pareja);
+      proveedores = _superponerProveedor(proveedores ?? const [], pareja);
     }
     return ProductoCreadoVariante.create(
       id: actual.id,
@@ -510,7 +616,7 @@ class ProductoCommandService {
       knowsMinimumStock: actual.knowsMinimumStock,
       componentesReceta: receta,
       proveedores: _actualizarPrecioProveedorPrincipal(
-        proveedores: actual.proveedores,
+        proveedores: proveedores,
         costoAnterior: actual.costoEstandarMenor,
         costoNuevo: cambio.precioCosteMinor,
         proveedorPrincipalId: cambio.replenishment.hasSupplier
@@ -773,9 +879,9 @@ class ProductoCommandService {
       }
       var updated = 0;
       for (final command in actualizaciones) {
-        final entry = await _prepareActualizacionCsv(command);
-        if (entry != null) {
-          entries.add(entry);
+        final prepared = await _prepareActualizacionCsv(command);
+        if (prepared != null) {
+          entries.addAll(prepared);
           updated++;
         }
       }

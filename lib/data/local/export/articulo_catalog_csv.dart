@@ -187,14 +187,14 @@ abstract final class ArticuloCatalogCsv {
         obligatoria: 'no',
         valoresPermitidos: 'si; no; vacío',
         descripcion:
-            'Retira solo la variante identificada. Mantén otra variante activa; no mezcles con reposición.',
+            'Retira la variante identificada; si es la última activa, elimina el producto completo. Los datos comerciales de esa fila se ignoran.',
       ),
       'proveedor_actual': const _NotaColumna(
         columna: 'proveedor_actual',
         obligatoria: 'no',
-        valoresPermitidos: 'nombre de proveedor asociado; RETIRAR; vacío',
+        valoresPermitidos: 'nombre de proveedor existente; RETIRAR; vacío',
         descripcion:
-            'Vacío conserva; RETIRAR quita la asignación; nombre establece un proveedor existente asociado con precio y fecha válidos. El mismo nombre del proveedor actual conserva su identidad; otros nombres repetidos se rechazan. No crea proveedores ni cotizaciones. Para un nombre literal RETIRAR o que comience con =, antepón =. Configurar requiere variante existente.',
+            'Vacío conserva; RETIRAR quita la asignación; nombre establece un proveedor existente como actual y comparte precio_coste con su cotización, creando la relación si falta. Coste vacío usa su cotización existente; sin cotización exige coste. El mismo nombre del actual conserva su identidad; otros nombres repetidos se rechazan. No crea proveedores. Para un nombre literal RETIRAR o que comience con =, antepón =. Configurar requiere variante existente.',
       ),
       'existencias_objetivo': const _NotaColumna(
         columna: 'existencias_objetivo',
@@ -234,9 +234,11 @@ abstract final class ArticuloCatalogCsv {
       'unidad_venta' =>
         'g, kg, ml o l para fraccion; vacía para unidad. En existentes no puede cambiar.',
       'seguimiento_existencias' =>
-        'si o no. En existentes debe coincidir; el formato simplificado no activa ni desactiva seguimiento.',
+        'si activa y no desactiva. Al activar recupera el recurso anterior o crea uno nuevo; una recuperación ambigua requiere usar el editor. La cantidad de existencias se aplica si se indica y el seguimiento queda activo.',
+      'precio_coste' =>
+        'Coste estándar de la variante. Al indicar proveedor_actual se comparte con su cotización, creando la relación si falta. Si el coste está vacío usa la cotización existente del proveedor indicado; sin proveedor indicado, vacío significa coste desconocido.',
       'existencias' =>
-        'En altas es obligatoria con seguimiento. En existentes es informativa: vacía o cantidad válida, nunca ajusta el saldo ni se compara como cambio.',
+        'En altas es obligatoria con seguimiento. Al actualizar con seguimiento, una cantidad establece el saldo físico en la unidad de inventario mediante ajuste por diferencia; cero vacía el saldo y vacío conserva. Al activar seguimiento también aplica la cantidad indicada. Si el saldo cambia tras revisar, exige revisar de nuevo. Sin seguimiento no modifica saldos.',
       'codigo_barras' =>
         'Texto de hasta 32 dígitos; conserva ceros iniciales. si en altas y actualizaciones: '
             'asigna un código por variante después de confirmar. Revisar o cancelar antes '

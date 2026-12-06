@@ -1,7 +1,9 @@
 import '../../domain/articulos/proveedor_variante.dart';
 import '../../domain/inventario/unidad_inventario.dart';
+import '../commands/inventario/base_existencias_inventario.dart';
 
-/// Campos comparables y de identidad; no contiene saldos ni historial.
+/// Identidad y valores observados para revisar cambios, incluido el saldo
+/// cuando el formato permite actualizarlo. No contiene historial.
 class ArticuloImportVarianteLocal {
   const ArticuloImportVarianteLocal({
     required this.id,
@@ -11,6 +13,8 @@ class ArticuloImportVarianteLocal {
     this.currentSupplierId,
     this.targetStockAtomic,
     this.inventoryUnit,
+    this.recoveryInventoryUnit,
+    this.baseExistencias,
     this.proveedores = const [],
     this.offerPriceMinor,
     this.knowsOfferPrice = false,
@@ -29,6 +33,10 @@ class ArticuloImportVarianteLocal {
   final String? currentSupplierId;
   final int? targetStockAtomic;
   final UnidadInventario? inventoryUnit;
+
+  /// Unidad del último recurso recordado, para reactivar sin cambiar su saldo.
+  final UnidadInventario? recoveryInventoryUnit;
+  final BaseExistenciasInventario? baseExistencias;
   final List<ProveedorVariante> proveedores;
   final int? offerPriceMinor;
   final bool knowsOfferPrice;

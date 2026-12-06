@@ -198,7 +198,14 @@ void main() {
               reader: DriftArticuloImportCatalogReader(h.db),
             ).preparar(csv);
             expect(csvReview.errores, isEmpty);
-            expect(csvReview.productosConCambios, isEmpty);
+            // El simplificado comparte ahora la cotización indicada (0) con
+            // el coste estándar desconocido; la revisión sigue sin escribir.
+            expect(csvReview.productosConCambios, hasLength(1));
+            final propuesta =
+                csvReview.productosConCambios.single.variantes.single;
+            expect(propuesta.precioCosteMinor, 0);
+            expect(propuesta.replenishment.supplierId, supplier);
+            expect((await state()).variantes.single.costoEstandarMenor, isNull);
             final count = (await h.db.select(h.db.events).get()).length;
             await save();
             await save(

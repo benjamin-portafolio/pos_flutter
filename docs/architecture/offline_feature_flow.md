@@ -687,11 +687,21 @@ en magnitud de la unidad real de inventario y `proveedor_actual` por nombre.
 Vacío conserva proveedor/objetivo, `RETIRAR` retira y cantidad/nombre establece.
 La unidad se captura y revalida internamente; los nombres ambiguos no reasignan
 identidades. El mismo nombre del proveedor actual conserva su ID. El formato
-nuevo conserva retiro de variantes y no ofrece eliminación completa ni enlace
-explícito de recursos. Los contratos históricos de 10/12/14/16 columnas y CSV v2
+nuevo permite activar/desactivar seguimiento recuperando el recurso recordado
+o creando uno con las existencias indicadas. El objetivo puede establecerse al activar;
+desactivar conserva saldo y configuración dormida. Retirar la última variante
+activa elimina el producto completo, con revisión previa. El proveedor por nombre
+queda seleccionado como actual y comparte precio_coste con su cotización,
+creando la relación si falta; sin coste usa la cotización existente o exige coste
+si tampoco hay cotización. La categoría existente se actualiza por nombre.
+No ofrece selección explícita de recursos ambiguos. Los contratos históricos de 10/12/14/16 columnas y CSV v2
 (22 columnas con acciones, UUID y objetivo atómico) siguen admitidos con sus
 reglas originales. Exportar/reimportar el mismo catálogo no modifica la
-configuración. No se crean relaciones ni cotizaciones al importar.
+configuración cuando coste estándar y cotización actual ya coinciden.
+En el simplificado, `existencias` establece el saldo físico final mediante un
+ajuste por diferencia (vacío conserva y cero vacía). Captura la base de saldo
+en la revisión y la valida al guardar para no sobrescribir ventas o movimientos
+concurrentes. Recursos, ajustes y cambios de catálogo comparten la transacción.
 Ver [formato y verificación](../testing/csv_simplificado_verificacion.md).
 
 `SupplierReplenishmentAvailability` acredita `supplier_replenishment_v1` en el

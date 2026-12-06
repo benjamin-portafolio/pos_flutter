@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/commands/articulos/crear_articulo_command.dart';
 import 'package:pos_flutter/application/commands/articulos/crear_articulo_variante_command.dart';
@@ -18,6 +18,12 @@ import 'package:pos_flutter/data/repositories/unidad_inventario_repository_impl.
 import 'package:pos_flutter/domain/articulos/proveedor_variante.dart';
 import 'package:pos_flutter/domain/articulos/sale_configuration.dart';
 import 'package:pos_flutter/domain/inventario/inventory_unit_ids.dart';
+import 'package:pos_flutter/application/sync/projections/categoria_projection_store.dart';
+import 'package:pos_flutter/domain/categorias/color_categoria.dart';
+import 'package:pos_flutter/application/commands/inventario/inventory_command_service.dart';
+import 'package:pos_flutter/application/commands/inventario/registrar_movimiento_inventario_command.dart';
+import 'package:pos_flutter/domain/inventario/tipo_movimiento_inventario.dart';
+import 'package:pos_flutter/application/sync/payloads/movimiento_inventario_registrado_payload.dart';
 
 import '../../support/product_supplier_harness.dart';
 
@@ -77,7 +83,7 @@ void main() {
                   for (final id in [supplier, other])
                     ProveedorVariante(
                       proveedorId: id,
-                      precioInformadoMenor: 0,
+                      precioInformadoMenor: id == supplier ? 500 : 0,
                       fechaInformadaMs: 100,
                     ),
                 ],
@@ -107,6 +113,7 @@ void main() {
         final result = await batch.importar(
           report.productos,
           actualizaciones: report.productosConCambios,
+          eliminaciones: report.eliminaciones,
           omitidos: report.productosSinCambios,
           onProgress: (_) {},
         );
@@ -217,14 +224,14 @@ void main() {
       );
 
       test(
-        'proveedor inexistente, no asociado y nombre ambiguo rechazan sin escribir',
+        'proveedor inexistente y nombre ambiguo rechazan sin escribir',
         () async {
           await h.supplier('Sin relación');
           await h.supplierCommands.crearProveedor(
             const CrearProveedorCommand(nombre: 'Alternativo'),
           );
           final before = await h.db.select(h.db.events).get();
-          for (final name in ['Desconocido', 'Sin relación', 'Alternativo']) {
+          for (final name in ['Desconocido', 'Alternativo']) {
             final report = await review({'proveedor_actual': name});
             expect(report.errores, isNotEmpty, reason: name);
             expect(report.productosConCambios, isEmpty);
@@ -244,22 +251,424 @@ void main() {
       );
 
       test(
-        'cantidad inválida y cambios de seguimiento rechazan antes de guardar',
+        'existencias establece saldo por diferencia, cero vacía y vacío conserva',
         () async {
-          final before = await h.db.select(h.db.events).get();
-          for (final qty in ['-1', 'NaN', '1.0001', '9007199254740992']) {
-            final report = await review({'existencias_objetivo': qty});
-            expect(
-              report.errores.any((e) => e.columna == 'existencias_objetivo'),
-              isTrue,
-            );
-            expect(report.productosConCambios, isEmpty);
-          }
-          expect(
-            (await review({'seguimiento_existencias': 'no'})).errores,
-            isNotEmpty,
+          final product = (await h.db.select(h.db.products).get()).single;
+          final v = (await h.db.select(h.db.productVariants).get()).single;
+          final count =
+              (await h.db.select(h.db.inventoryMovements).get()).length;
+          await apply(await review({'existencias': '1.25'}));
+          var balance = await h.tracking.inventory.findBalanceByItemId(
+            v.inventoryItemId!,
           );
-          expect(await h.db.select(h.db.events).get(), before);
+          expect(balance!.quantityOnHandAtomic, 1250);
+          expect(balance.quantityAvailableAtomic, 1250);
+          expect(
+            (await h.db.select(h.db.products).get()).single.lastEventId,
+            product.lastEventId,
+          );
+          final event = h.appends.last.event;
+          expect(
+            event.eventType,
+            MovimientoInventarioRegistradoPayload.eventType,
+          );
+          expect(
+            MovimientoInventarioRegistradoPayload.fromJson(
+              event.payload,
+            ).movement.quantityDeltaAtomic,
+            -1250,
+          );
+          expect(
+            (await h.db.select(h.db.inventoryMovements).get()).length,
+            count + 1,
+          );
+          expect((await review({})).productosConCambios, isEmpty);
+          await apply(await review({'existencias': '0'}));
+          balance = await h.tracking.inventory.findBalanceByItemId(
+            v.inventoryItemId!,
+          );
+          expect(balance!.quantityOnHandAtomic, 0);
+          final before = await h.db.select(h.db.inventoryMovements).get();
+          await apply(await review({'existencias': '', 'precio_venta': '11'}));
+          expect(await h.db.select(h.db.inventoryMovements).get(), before);
+          expect(
+            (await h.db.select(h.db.eventRefs).get()).isEmpty,
+            mode == AppMode.standalone,
+          );
+          expect(
+            (await h.db.select(h.db.events).get()).every(
+              (e) =>
+                  e.deliveryStatus ==
+                  (mode == AppMode.standalone ? 'not_required' : 'pending'),
+            ),
+            isTrue,
+          );
+        },
+      );
+
+      test(
+        'saldo cambiado tras revisión rechaza y conserva el movimiento concurrente',
+        () async {
+          final report = await review({
+            'existencias': '1',
+            'precio_venta': '11',
+          });
+          final v = (await h.db.select(h.db.productVariants).get()).single;
+          await InventoryCommandService(
+            eventStore: h.events,
+            commandContext: h.tracking.context,
+            inventoryProjectionStore: h.tracking.inventory,
+          ).registrarMovimiento(
+            RegistrarMovimientoInventarioCommand(
+              inventoryItemId: v.inventoryItemId!,
+              movementType: TipoMovimientoInventario.manualAdjustment,
+              quantityDeltaAtomic: -500,
+              movementReason: 'Movimiento concurrente',
+            ),
+          );
+          final events = await h.db.select(h.db.events).get();
+          final result = await batch.importar(
+            [],
+            actualizaciones: report.productosConCambios,
+            onProgress: (_) {},
+          );
+          expect(result.productosFallidos, 1);
+          expect(result.lotesFallidos.single.motivo, contains('cambiaron'));
+          expect(await h.db.select(h.db.events).get(), events);
+          expect(
+            (await h.tracking.inventory.findBalanceByItemId(
+              v.inventoryItemId!,
+            ))!.quantityOnHandAtomic,
+            2000,
+          );
+          expect(
+            (await h.db.select(h.db.productVariants).get())
+                .single
+                .salePriceMinor,
+            1000,
+          );
+        },
+      );
+
+      test(
+        'fallo comercial revierte también el ajuste de existencias ya aplicado',
+        () async {
+          final report = await review({
+            'existencias': '1',
+            'precio_venta': '11',
+          });
+          final balances = await h.db.select(h.db.inventoryBalances).get();
+          final movements = await h.db.select(h.db.inventoryMovements).get();
+          final events = await h.db.select(h.db.events).get();
+          h.failAfterProductApply = true;
+          final result = await batch.importar(
+            [],
+            actualizaciones: report.productosConCambios,
+            onProgress: (_) {},
+          );
+          expect(result.productosFallidos, 1);
+          expect(await h.db.select(h.db.inventoryBalances).get(), balances);
+          expect(await h.db.select(h.db.inventoryMovements).get(), movements);
+          expect(await h.db.select(h.db.events).get(), events);
+        },
+      );
+
+      test('existencias inválidas rechazan sin crear movimientos', () async {
+        final events = await h.db.select(h.db.events).get();
+        for (final cantidad in ['-1', 'NaN', '1.0001', '9007199254740992']) {
+          final report = await review({'existencias': cantidad});
+          expect(report.errores.any((e) => e.columna == 'existencias'), isTrue);
+          expect(report.productosConCambios, isEmpty);
+        }
+        expect(await h.db.select(h.db.events).get(), events);
+      });
+
+      test('cantidad inválida rechaza antes de guardar', () async {
+        final before = await h.db.select(h.db.events).get();
+        for (final qty in ['-1', 'NaN', '1.0001', '9007199254740992']) {
+          final report = await review({'existencias_objetivo': qty});
+          expect(
+            report.errores.any((e) => e.columna == 'existencias_objetivo'),
+            isTrue,
+          );
+          expect(report.productosConCambios, isEmpty);
+        }
+        expect(await h.db.select(h.db.events).get(), before);
+      });
+
+      test(
+        'desactiva y recupera el mismo recurso y su unidad sin tocar saldos',
+        () async {
+          final before = (await h.db.select(h.db.productVariants).get()).single;
+          final balances = await h.db.select(h.db.inventoryBalances).get();
+          final movements = await h.db.select(h.db.inventoryMovements).get();
+          await apply(await review({'seguimiento_existencias': 'no'}));
+          var v = (await h.db.select(h.db.productVariants).get()).single;
+          expect(v.inventoryItemId, isNull);
+          expect(v.targetStockAtomic, 3500);
+          await apply(
+            await review({
+              'seguimiento_existencias': 'si',
+              'existencias_objetivo': '4.125',
+              'existencias': '',
+            }),
+          );
+          v = (await h.db.select(h.db.productVariants).get()).single;
+          expect(v.inventoryItemId, before.inventoryItemId);
+          expect(v.targetStockAtomic, 4125);
+          expect(await h.db.select(h.db.inventoryItems).get(), hasLength(1));
+          expect(await h.db.select(h.db.inventoryBalances).get(), balances);
+          expect(await h.db.select(h.db.inventoryMovements).get(), movements);
+          expect((await review({})).productosConCambios, isEmpty);
+          await apply(await review({'seguimiento_existencias': 'no'}));
+          await apply(
+            await review({
+              'seguimiento_existencias': 'si',
+              'existencias': '1.125',
+            }),
+          );
+          final recovered =
+              (await h.db.select(h.db.productVariants).get()).single;
+          expect(recovered.inventoryItemId, before.inventoryItemId);
+          expect(
+            (await h.tracking.inventory.findBalanceByItemId(
+              recovered.inventoryItemId!,
+            ))!.quantityOnHandAtomic,
+            1125,
+          );
+        },
+      );
+
+      test(
+        'activa seguimiento nuevo con objetivo y existencias iniciales',
+        () async {
+          await h.commands.crearArticulo(
+            const CrearArticuloCommand.conVariantes(
+              nombre: 'Sin seguimiento',
+              variantes: [
+                CrearArticuloVarianteCommand(
+                  nombre: null,
+                  precioVenta: '10',
+                  costoEstandar: null,
+                ),
+              ],
+            ),
+          );
+          final r = await rows();
+          final row = r.skip(1).singleWhere((c) => c[3] == 'Sin seguimiento');
+          row[10] = 'si';
+          row[11] = '99';
+          row[12] = '8';
+          final report = await preparation.preparar(_csv([r.first, row]));
+          await apply(report);
+          final v = (await h.db.select(h.db.productVariants).get()).singleWhere(
+            (v) => v.productId == row[0],
+          );
+          expect(v.inventoryItemId, isNotNull);
+          expect(v.targetStockAtomic, 8);
+          final item = (await h.db.select(h.db.inventoryItems).get())
+              .singleWhere((i) => i.id == v.inventoryItemId);
+          expect(item.defaultUnitId, InventoryUnitIds.piece);
+          final balance = await h.tracking.tracking.balanceOf(item.id);
+          expect(balance?.quantityOnHandAtomic, 99);
+          expect(balance?.quantityAvailableAtomic, 99);
+          final count = (await h.db.select(h.db.events).get()).length;
+          final repeated = await preparation.preparar(_csv([r.first, row]));
+          expect(repeated.productosConCambios, isEmpty);
+          expect((await h.db.select(h.db.events).get()).length, count);
+        },
+      );
+
+      test(
+        'fallo de producto revierte recurso, objetivo, proveedor y coste juntos',
+        () async {
+          await h.commands.crearArticulo(
+            const CrearArticuloCommand.conVariantes(
+              nombre: 'Rollback CSV',
+              variantes: [
+                CrearArticuloVarianteCommand(
+                  nombre: null,
+                  precioVenta: '10',
+                  costoEstandar: null,
+                ),
+              ],
+            ),
+          );
+          final r = await rows();
+          final row = r.skip(1).singleWhere((c) => c[3] == 'Rollback CSV');
+          row[10] = 'si';
+          row[12] = '8';
+          row[14] = 'Alternativo';
+          row[9] = '7';
+          final report = await preparation.preparar(_csv([r.first, row]));
+          expect(report.errores, isEmpty);
+          final events = await h.db.select(h.db.events).get();
+          final items = await h.db.select(h.db.inventoryItems).get();
+          final balances = await h.db.select(h.db.inventoryBalances).get();
+          final relations = await h.db.select(h.db.variantSuppliers).get();
+          h.failAfterProductApply = true;
+          final result = await batch.importar(
+            [],
+            actualizaciones: report.productosConCambios,
+            onProgress: (_) {},
+          );
+          expect(result.productosFallidos, 1);
+          expect(await h.db.select(h.db.events).get(), events);
+          expect(await h.db.select(h.db.inventoryItems).get(), items);
+          expect(await h.db.select(h.db.inventoryBalances).get(), balances);
+          expect(await h.db.select(h.db.variantSuppliers).get(), relations);
+          final v = (await h.db.select(h.db.productVariants).get()).singleWhere(
+            (v) => v.productId == row[0],
+          );
+          expect(v.inventoryItemId, isNull);
+          expect(v.currentSupplierId, isNull);
+          expect(v.standardCostMinor, isNull);
+        },
+      );
+
+      test(
+        'asocia proveedor existente, lo selecciona y comparte el mismo coste',
+        () async {
+          final nuevo = await h.supplier('Nuevo asociado');
+          await apply(
+            await review({
+              'proveedor_actual': 'Nuevo asociado',
+              'precio_coste': '5',
+            }),
+          );
+          var v = (await h.db.select(h.db.productVariants).get()).single;
+          expect(v.currentSupplierId, nuevo);
+          expect(v.standardCostMinor, 500);
+          var relation = (await h.db.select(h.db.variantSuppliers).get())
+              .singleWhere((s) => s.supplierId == nuevo);
+          expect(relation.quotedPriceMinor, 500);
+          expect(relation.quotedAtMs, greaterThan(100));
+          // Cambiar proveedor con coste idéntico también actualiza su cotización.
+          await apply(await review({'proveedor_actual': 'Alternativo'}));
+          v = (await h.db.select(h.db.productVariants).get()).single;
+          relation = (await h.db.select(h.db.variantSuppliers).get())
+              .singleWhere((s) => s.supplierId == other);
+          expect(v.currentSupplierId, other);
+          expect(relation.quotedPriceMinor, v.standardCostMinor);
+          expect((await review({})).productosConCambios, isEmpty);
+        },
+      );
+
+      test(
+        'proveedor con coste vacío usa su cotización; sin cotización pide coste',
+        () async {
+          await h.supplier('Sin cotización');
+          final invalid = await review({
+            'proveedor_actual': 'Sin cotización',
+            'precio_coste': '',
+          });
+          expect(
+            invalid.errores.any(
+              (e) => e.motivo.contains('Indica precio_coste'),
+            ),
+            isTrue,
+          );
+          await apply(
+            await review({
+              'proveedor_actual': 'Alternativo',
+              'precio_coste': '',
+            }),
+          );
+          final v = (await h.db.select(h.db.productVariants).get()).single;
+          expect(v.currentSupplierId, other);
+          expect(v.standardCostMinor, 0);
+        },
+      );
+
+      test(
+        'mismo proveedor y coste repara cotización distinta sin cambiar identidad',
+        () async {
+          await (h.db.update(
+            h.db.variantSuppliers,
+          )..where((s) => s.supplierId.equals(supplier))).write(
+            const VariantSuppliersCompanion(quotedPriceMinor: Value(200)),
+          );
+          final report = await review({});
+          expect(report.productosConCambios, hasLength(1));
+          await apply(report);
+          final v = (await h.db.select(h.db.productVariants).get()).single;
+          final relations = await h.db.select(h.db.variantSuppliers).get();
+          expect(v.currentSupplierId, supplier);
+          expect(v.standardCostMinor, 500);
+          expect(
+            relations
+                .singleWhere((s) => s.supplierId == supplier)
+                .quotedPriceMinor,
+            500,
+          );
+          expect(
+            relations
+                .singleWhere((s) => s.supplierId == other)
+                .quotedPriceMinor,
+            0,
+          );
+          expect((await review({})).productosConCambios, isEmpty);
+        },
+      );
+
+      test(
+        'categoría existente se asigna y vacío retira sin cambiar proveedor',
+        () async {
+          const categoryId = 'f1000000-0000-4000-8000-000000000001';
+          await h.tracking.categories.insert(
+            const CategoriaProjection(
+              id: categoryId,
+              nombre: 'Dulces',
+              color: ColorCategoria.amber,
+              orden: 0,
+              active: true,
+              version: 1,
+              createdEventId: null,
+              lastEventId: null,
+              lastServerSequence: 1,
+            ),
+          );
+          await apply(await review({'categoria': ' dulces '}));
+          expect(
+            (await h.db.select(h.db.products).get()).single.categoryId,
+            categoryId,
+          );
+          await apply(await review({'categoria': ''}));
+          expect(
+            (await h.db.select(h.db.products).get()).single.categoryId,
+            isNull,
+          );
+          expect(
+            (await h.db.select(h.db.productVariants).get())
+                .single
+                .currentSupplierId,
+            supplier,
+          );
+        },
+      );
+
+      test(
+        'retirar última variante elimina el producto e ignora datos comerciales',
+        () async {
+          final balances = await h.db.select(h.db.inventoryBalances).get();
+          final report = await review({
+            'eliminar_variante': 'si',
+            'proveedor_actual': 'No existe',
+            'existencias_objetivo': 'inválido',
+            'seguimiento_existencias': 'no',
+          });
+          expect(report.eliminaciones, hasLength(1));
+          expect(report.productosConCambios, isEmpty);
+          await apply(report);
+          expect(
+            (await h.db.select(h.db.products).get()).single.active,
+            isFalse,
+          );
+          expect(
+            (await h.db.select(h.db.productVariants).get()).single.active,
+            isFalse,
+          );
+          expect(await h.db.select(h.db.inventoryBalances).get(), balances);
         },
       );
 

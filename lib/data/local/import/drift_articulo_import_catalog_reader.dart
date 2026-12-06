@@ -1,4 +1,5 @@
 import '../../../domain/articulos/proveedor_variante.dart';
+import '../../../application/commands/inventario/base_existencias_inventario.dart';
 import '../../../application/import/articulo_import_proveedor.dart';
 import '../drift/drift_producto_projection_store.dart';
 import '../../../application/import/articulo_catalog_import_service.dart';
@@ -90,11 +91,26 @@ class DriftArticuloImportCatalogReader implements ArticuloImportCatalogReader {
                 );
           }
         }
+        final memorias = <String, String>{};
+        for (
+          var i = 0;
+          solicitud.resolverNombresProveedores && i < ids.length;
+          i += 400
+        ) {
+          final rows = await (db.select(
+            db.variantInventoryMemory,
+          )..where((m) => m.variantId.isIn(ids.skip(i).take(400)))).get();
+          for (final m in rows) {
+            memorias[m.variantId] = m.inventoryItemId;
+          }
+        }
         final itemIds = {
+          ...memorias.values,
           ...delProducto.map((v) => v.inventoryItemId),
           ...porIdentidad.map((v) => v.inventoryItemId),
         }.whereType<String>().toList();
         final items = <String, InventoryItemRow>{};
+        final balances = <String, InventoryBalanceRow>{};
         for (var i = 0; i < itemIds.length; i += 400) {
           final rows = await (db.select(
             db.inventoryItems,
@@ -102,7 +118,31 @@ class DriftArticuloImportCatalogReader implements ArticuloImportCatalogReader {
           for (final item in rows) {
             items[item.id] = item;
           }
+          if (solicitud.resolverNombresProveedores) {
+            final stockRows =
+                await (db.select(db.inventoryBalances)..where(
+                      (b) => b.inventoryItemId.isIn(itemIds.skip(i).take(400)),
+                    ))
+                    .get();
+            for (final balance in stockRows) {
+              balances[balance.inventoryItemId] = balance;
+            }
+          }
         }
+
+        BaseExistenciasInventario? baseExistencias(String? id) {
+          final item = items[id];
+          final balance = balances[id];
+          return item == null || balance == null
+              ? null
+              : BaseExistenciasInventario(
+                  inventoryItemId: item.id,
+                  unitId: item.defaultUnitId,
+                  cantidadAtomic: balance.quantityOnHandAtomic,
+                  balanceEventId: balance.lastEventId,
+                );
+        }
+
         UnidadInventario? inventoryUnit(String? itemId) {
           final unit = unidades
               .where((u) => u.unitId == items[itemId]?.defaultUnitId)
@@ -133,6 +173,10 @@ class DriftArticuloImportCatalogReader implements ArticuloImportCatalogReader {
               currentSupplierId: v.currentSupplierId,
               targetStockAtomic: v.targetStockAtomic,
               inventoryUnit: inventoryUnit(v.inventoryItemId),
+              recoveryInventoryUnit: inventoryUnit(memorias[v.id]),
+              baseExistencias: baseExistencias(
+                v.inventoryItemId ?? memorias[v.id],
+              ),
               proveedores: List.unmodifiable(suppliers[v.id] ?? []),
               offerPriceMinor: v.offerPriceMinor,
               knowsOfferPrice:

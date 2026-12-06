@@ -88,7 +88,9 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
                 const SizedBox(height: 16),
               ],
               const Text(
-                BulkImportReview.instrucciones,
+                'Usa la plantilla o el catálogo exportado para crear y actualizar '
+                'artículos. Conserva ambos IDs al editar. Revisa los cambios de '
+                'catálogo, existencias y eliminaciones antes de confirmar.',
                 key: Key('bulk_import_intro'),
                 style: TextStyle(height: 1.4),
               ),
@@ -417,6 +419,9 @@ class _ReglasDelArchivo extends StatelessWidget {
               '• Venta por fracción: solo g, kg, ml o l.\n'
               '• En altas con seguimiento de existencias la columna "existencias" es '
               'obligatoria, y 0 es válido.\n'
+              '• En actualizaciones con seguimiento, existencias establece el saldo '
+              'físico mediante un ajuste por diferencia; vacío conserva. Una venta '
+              'o movimiento posterior a la revisión exige revisar de nuevo.\n'
               '• La categoría se busca por nombre y debe existir: no se crean '
               'al importar.\n'
               '• En codigo_barras escribe si para asignar un código por '
@@ -424,18 +429,20 @@ class _ReglasDelArchivo extends StatelessWidget {
               'Revisar o cancelar antes de confirmar no consume códigos. Los '
               'consumidos no se devuelven si falla el guardado.\n'
               '• Máximo 500 filas por archivo.\n'
-              '• Proveedor actual: escribe el nombre de un proveedor ya asociado '
-              'a la variante con cotización válida. Los nombres ambiguos se '
+              '• Proveedor actual: escribe el nombre de un proveedor existente. '
+              'precio_coste se comparte con su cotización y crea la asociación si falta. '
+              'Sin coste se usa su cotización existente. Los nombres ambiguos se '
               'rechazan; el mismo nombre del actual conserva su asignación.\n'
               '• Existencias objetivo: nivel deseado de reposición, en la misma '
               'unidad de inventario que existencias. Ejemplo: 1.5 para 1.5 kg. '
               'Cero es válido. No modifica el saldo.\n'
               '• En proveedor_actual y existencias_objetivo, vacío conserva y '
               'RETIRAR quita la configuración. Configurar requiere variante existente.\n'
-              '• eliminar_variante=si retira solo esa variante; debe quedar otra '
-              'activa. Vacía proveedor y objetivo de esa fila.\n'
-              '• Usa la aplicación para cambiar seguimiento, enlazar recursos '
-              'o eliminar productos completos. Quitar filas del archivo no elimina productos.',
+              '• eliminar_variante=si retira esa variante; si es la última activa, '
+              'elimina el producto completo. Ignora los datos comerciales de esa fila.\n'
+              '• seguimiento_existencias=si activa y no desactiva. Al activar '
+              'recupera el recurso anterior o crea uno con las existencias indicadas; una '
+              'recuperación ambigua requiere el editor. Quitar filas del archivo no elimina productos.',
 
               style: TextStyle(height: 1.5, fontSize: 13),
             ),

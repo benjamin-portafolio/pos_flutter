@@ -325,24 +325,9 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
     var target = '';
     var unitId = '';
     var targetAction = 'conservar';
-    final nombre = campos[14].trim();
-    final objetivo = campos[12].trim();
-    if (campos[15].trim().toLowerCase() == 'si' &&
-        (nombre.isNotEmpty || objetivo.isNotEmpty)) {
-      error(
-        'eliminar_variante',
-        'No mezcles retiro de variante con reposición.',
-      );
-    }
-    if (local != null &&
-        campos[15].trim().toLowerCase() != 'si' &&
-        campos[10].trim().toLowerCase() !=
-            (local.seguimientoExistencias ? 'si' : 'no')) {
-      error(
-        'seguimiento_existencias',
-        'El formato simplificado no activa ni desactiva seguimiento. Usa el editor de la aplicación.',
-      );
-    }
+    final retirar = campos[15].trim().toLowerCase() == 'si';
+    final nombre = retirar ? '' : campos[14].trim();
+    final objetivo = retirar ? '' : campos[12].trim();
     if (nombre.toUpperCase() == 'RETIRAR') {
       supplierAction = 'retirar';
     } else if (nombre.isNotEmpty) {
@@ -352,7 +337,10 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
           .toList();
       // Un nombre igual al actual expresa conservación, incluso si hay otros
       // proveedores homónimos. Nunca se reasigna a otro ID por coincidencia.
-      if (!coincidencias.any((p) => p.id == local?.currentSupplierId)) {
+      if (coincidencias.any((p) => p.id == local?.currentSupplierId)) {
+        supplier = local!.currentSupplierId!;
+        supplierAction = 'establecer';
+      } else {
         if (coincidencias.length != 1) {
           error(
             'proveedor_actual',
@@ -369,19 +357,32 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
     if (objetivo.toUpperCase() == 'RETIRAR') {
       targetAction = 'retirar';
     } else if (objetivo.isNotEmpty) {
-      final unit = local?.inventoryUnit;
+      final unit =
+          _unidadSeguimientoSimplificada(campos, catalogo) ??
+          local?.inventoryUnit ??
+          local?.recoveryInventoryUnit;
       if (unit == null) {
         error(
           'existencias_objetivo',
-          'Configura el objetivo sobre una variante existente con seguimiento y unidad de inventario válida.',
+          'El objetivo requiere seguimiento_existencias=si y una unidad de inventario válida.',
         );
       } else {
         try {
           target = const InventoryQuantityCodec()
               .parseNonNegativeAtomic(objetivo, unit)
               .toString();
-          unitId = unit.id;
-          targetAction = 'establecer';
+          if (campos[10].trim() == 'si') {
+            unitId = unit.id;
+            targetAction = 'establecer';
+          } else if (target == local?.targetStockAtomic?.toString()) {
+            target = ''; // El objetivo exportado se conserva al desactivar.
+          } else {
+            target = '';
+            error(
+              'existencias_objetivo',
+              'Activa seguimiento_existencias para establecer un objetivo nuevo.',
+            );
+          }
         } on FormatException catch (e) {
           error('existencias_objetivo', e.message);
         }
@@ -404,6 +405,28 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
       unitId,
       targetAction,
     ];
+  }
+
+  UnidadInventario? _unidadSeguimientoSimplificada(
+    List<String> campos,
+    ArticuloImportCatalogo catalogo,
+  ) {
+    final local = catalogo.variantesPorId[campos[1].trim()];
+    if (local == null || campos[10].trim() != 'si') return null;
+    if (local.inventoryUnit != null) return local.inventoryUnit;
+    if (local.recoveryInventoryUnit != null) return local.recoveryInventoryUnit;
+    final producto = catalogo.productosPorId[campos[0].trim()];
+    if (producto == null) return null;
+    return catalogo.unidades
+        .where(
+          (u) =>
+              u.activa &&
+              (producto.modoVenta == SaleMode.measured
+                  ? u.id == producto.unidadVentaId
+                  : u.dimension == DimensionUnidad.count &&
+                        u.factorAtomico == 1),
+        )
+        .firstOrNull;
   }
 
   ArticuloImportReporte _revisarFilas(
@@ -539,7 +562,8 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
           }
           if (seguimiento == 'si' &&
               variante?.seguimientoExistencias == false &&
-              recurso.isEmpty) {
+              recurso.isEmpty &&
+              !simplificado) {
             error(
               'recurso_inventario_id',
               'Indica el recurso existente que se enlazará.',
@@ -561,7 +585,9 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
         formatoNuevo: formatoNuevo,
         variantId: existente ? variantId : null,
         unidadInventarioExistente: simplificado
-            ? catalogo.variantesPorId[variantId]?.inventoryUnit
+            ? catalogo.variantesPorId[variantId]?.inventoryUnit ??
+                  catalogo.variantesPorId[variantId]?.recoveryInventoryUnit ??
+                  _unidadSeguimientoSimplificada(originales, catalogo)
             : null,
       );
       if (fila != null &&
@@ -615,7 +641,19 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
               'target_stock_atomic': target,
           });
           final local = catalogo.variantesPorId[variantId];
+          if (simplificado && patch.supplierId != null) {
+            final relacion = local?.proveedores
+                .where((p) => p.proveedorId == patch.supplierId)
+                .firstOrNull;
+            fila.precioCosteMinor ??= relacion?.precioInformadoMenor;
+            if (fila.precioCosteMinor == null) {
+              throw const FormatException(
+                'Indica precio_coste para asociar el proveedor y compartir su precio con el coste estándar.',
+              );
+            }
+          }
           if (patch.supplierId != null &&
+              !simplificado &&
               (local == null ||
                   !local.proveedores.any(
                     (p) => p.proveedorId == patch.supplierId,
@@ -626,7 +664,9 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
           }
           final unitId = campos[20].trim();
           if (patch.hasTarget && patch.targetAtomic != null) {
-            final unit = local?.inventoryUnit;
+            final unit = simplificado
+                ? _unidadSeguimientoSimplificada(originales, catalogo)
+                : local?.inventoryUnit;
             if (unit == null) {
               if (local == null ||
                   patch.targetAtomic != local.targetStockAtomic ||
@@ -750,6 +790,18 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
       final activas = actual.variantes
           .where((v) => v.activa && !bajas.containsKey(v.id))
           .toList();
+      if (simplificado &&
+          activas.isEmpty &&
+          grupo.isEmpty &&
+          bajas.isNotEmpty) {
+        eliminaciones.add(
+          ArticuloImportEliminacion(
+            actual: actual,
+            lineas: List.unmodifiable(bajas.values.toList()..sort()),
+          ),
+        );
+        continue;
+      }
       if (activas.isEmpty) {
         error(
           primera,
@@ -806,6 +858,23 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
               generarCodigoBarras: fila.generarCodigoBarras,
               seguimiento: seguimientoPorVariante[fila.variantId],
               recursoInventarioId: recursos[fila.variantId],
+              unidadInventario: simplificado
+                  ? _unidadSeguimientoSimplificada(
+                      filas[fila.linea - 2],
+                      catalogo,
+                    )
+                  : null,
+              actualizarProveedorActual:
+                  simplificado && fila.replenishment.supplierId != null,
+              existenciasAtomic:
+                  simplificado &&
+                      fila.seguimiento &&
+                      filas[fila.linea - 2][11].trim().isNotEmpty
+                  ? fila.existenciasAtomic
+                  : null,
+              baseExistencias: simplificado
+                  ? catalogo.variantesPorId[fila.variantId]?.baseExistencias
+                  : null,
             ),
         ]),
       );
@@ -818,6 +887,22 @@ class ArticuloImportCsv implements ArticuloCatalogImportService {
             final v = catalogo.variantesPorId[fila.variantId]!;
             final seguimiento = seguimientoPorVariante[fila.variantId];
             return fila.generarCodigoBarras ||
+                (simplificado &&
+                    fila.seguimiento &&
+                    filas[fila.linea - 2][11].trim().isNotEmpty &&
+                    fila.existenciasAtomic !=
+                        (v.baseExistencias?.cantidadAtomic ?? 0)) ||
+                (simplificado &&
+                    fila.replenishment.supplierId != null &&
+                    v.proveedores
+                            .where(
+                              (p) =>
+                                  p.proveedorId ==
+                                  fila.replenishment.supplierId,
+                            )
+                            .firstOrNull
+                            ?.precioInformadoMenor !=
+                        fila.precioCosteMinor) ||
                 (fila.replenishment.hasSupplier &&
                     fila.replenishment.supplierId != v.currentSupplierId) ||
                 (fila.replenishment.hasTarget &&
@@ -1536,7 +1621,7 @@ class _Fila {
   final UnidadInventario? unidadVenta;
   final String? nombreVariante;
   final int precioVentaMinor;
-  final int? precioCosteMinor;
+  int? precioCosteMinor;
   final bool seguimiento;
   final int existenciasAtomic;
   final String? codigoBarras;

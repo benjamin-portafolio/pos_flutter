@@ -1,7 +1,9 @@
 import '../sync/payloads/supplier_replenishment_patch.dart';
 import '../edicion_masiva/cambio_explicito.dart';
+import '../../domain/inventario/unidad_inventario.dart';
+import '../commands/inventario/base_existencias_inventario.dart';
 
-/// Cambios de catálogo y seguimiento de una variante identificada.
+/// Cambios de catálogo, seguimiento y existencias de una variante identificada.
 class ArticuloImportVarianteCambio {
   const ArticuloImportVarianteCambio({
     required this.id,
@@ -16,6 +18,10 @@ class ArticuloImportVarianteCambio {
     this.generarCodigoBarras = false,
     this.seguimiento,
     this.recursoInventarioId,
+    this.unidadInventario,
+    this.actualizarProveedorActual = false,
+    this.existenciasAtomic,
+    this.baseExistencias,
   });
   final String id;
   final int linea;
@@ -31,4 +37,12 @@ class ArticuloImportVarianteCambio {
   final bool generarCodigoBarras;
   final bool? seguimiento;
   final String? recursoInventarioId;
+
+  /// Unidad revisada para crear o recuperar seguimiento desde el simplificado.
+  final UnidadInventario? unidadInventario;
+  final bool actualizarProveedorActual;
+
+  /// Vacío conserva; cero establece un saldo físico de cero.
+  final int? existenciasAtomic;
+  final BaseExistenciasInventario? baseExistencias;
 }

@@ -20,6 +20,7 @@ import 'editar_recurso_inventario_command.dart';
 import 'registrar_movimiento_inventario_command.dart';
 import 'registrar_entrada_confirmada_command.dart';
 import 'registrar_entrada_confirmada_result.dart';
+import 'establecer_existencias_inventario_command.dart';
 import '../local_command_context.dart';
 
 class InventoryCommandService {
@@ -43,6 +44,50 @@ class InventoryCommandService {
   final Uuid _uuid;
   final SyncedEventHistory? _history;
   final VariantInventoryTrackingStore? _trackingStore;
+
+  /// Prepara el ajuste dentro de la transacción de importación que lo aplicará.
+  /// Nunca sustituye silenciosamente la base revisada por el saldo vigente.
+  Future<LocalEventAppend?> prepararAjusteExistencias(
+    EstablecerExistenciasInventarioCommand command,
+  ) async {
+    final base = command.base;
+    final item = await _inventoryProjectionStore.findItemById(
+      base.inventoryItemId,
+    );
+    final balance = await _inventoryProjectionStore.findBalanceByItemId(
+      base.inventoryItemId,
+    );
+    if (item == null ||
+        !item.active ||
+        item.defaultUnitId != base.unitId ||
+        balance == null ||
+        balance.lastEventId != base.balanceEventId ||
+        balance.quantityOnHandAtomic != base.cantidadAtomic) {
+      throw const InventoryProjectionConflict(
+        'Las existencias o su unidad cambiaron. Vuelve a revisar el archivo.',
+      );
+    }
+    final unit = await _inventoryProjectionStore.findUnitById(base.unitId);
+    if (unit == null || !unit.active || command.cantidadAtomic < 0) {
+      throw const FormatException(
+        'Existencias o unidad de inventario inválidas.',
+      );
+    }
+    final delta = command.cantidadAtomic - balance.quantityOnHandAtomic;
+    if (delta == 0) return null;
+    return _movementAppend(
+      item: item,
+      movementType: TipoMovimientoInventario.manualAdjustment,
+      quantityDeltaAtomic: delta,
+      reason: 'Actualización de existencias por CSV',
+      baseEventId:
+          item.lastEventId ??
+          item.createdEventId ??
+          (throw StateError('El recurso no tiene un evento base trazable.')),
+      baseVersion: item.version,
+      baseServerSequence: item.lastServerSequence,
+    );
+  }
 
   Future<void> eliminarRecurso(EliminarRecursoInventarioCommand command) async {
     final store = _eventStore;

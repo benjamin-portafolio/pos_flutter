@@ -17,14 +17,26 @@ product_id,variant_id,categoria,nombre_articulo,tipo_venta,unidad_venta,nombre_v
   detiene la carga antes de guardar ese lote. Los consumidos no se reutilizan.
   Ver [contrato y verificación CSV](csv_import_verification.md).
 - `precio_oferta` vacío retira la oferta; debe ser positivo y <= precio de venta.
-- `existencias` inicializa inventario en altas; en ediciones es informativa.
+- `existencias` inicializa inventario en altas. En el formato simplificado,
+  al actualizar con seguimiento activo indica el saldo físico final deseado;
+  vacío conserva y cero vacía el saldo. Sobre recursos existentes registra
+  `manual_adjustment` por la diferencia, sin reescribir movimientos anteriores.
+  Se captura identidad, unidad, cantidad y evento del saldo durante la revisión;
+  si una venta o movimiento cambia esa base, rechaza el lote y exige revisar.
+  Activar seguimiento permite indicar existencias sobre el recurso recuperado
+  o inicializar el nuevo. Sin seguimiento no modifica saldos. Los CSV históricos
+  conservan su interpretación informativa en actualizaciones.
 - `existencias_objetivo` usa la misma unidad de inventario que `existencias`,
   aunque la unidad de venta sea distinta. En kg, `1.5` representa 1.5 kg y se
   convierte internamente a 1500 átomos. Cero es válido; vacío conserva y
   `RETIRAR` elimina el objetivo. No mueve inventario ni sustituye el mínimo.
 - `proveedor_actual` vacío conserva; un nombre identifica un proveedor existente
-  asociado a la variante con cotización válida; `RETIRAR` elimina la asignación.
-  No crea proveedores, relaciones ni precios. Nombres se comparan con NFKC,
+  y lo establece como actual; `RETIRAR` elimina la asignación.
+  `precio_coste` se guarda como coste estándar y como cotización de ese proveedor,
+  creando la relación si falta. Si el coste está vacío usa su cotización existente;
+  si tampoco hay cotización, exige un coste. Cambiar proveedor con el mismo coste
+  también actualiza su cotización. Otros proveedores y sus precios se conservan.
+  No crea proveedores. Nombres se comparan con NFKC,
   trim y minúsculas. El mismo nombre del actual conserva su ID incluso ante
   homónimos; cualquier otra coincidencia múltiple se rechaza. Para sustituirlo
   por un homónimo, distinguir primero los nombres o usar la app/formato antiguo.
@@ -35,11 +47,19 @@ product_id,variant_id,categoria,nombre_articulo,tipo_venta,unidad_venta,nombre_v
   requiere unidad de inventario disponible y se revalida al aplicar, incluida
   concurrencia posterior a la revisión. Una configuración dormida sin unidad se
   exporta con objetivo vacío y se conserva al editar otros datos.
-- `eliminar_variante=si` retira solo esa variante; debe quedar otra activa y se
-  deben vaciar proveedor/objetivo de la fila. Omitir filas no elimina nada.
-- Esta plantilla no permite cambiar seguimiento en variantes existentes,
-  seleccionar un recurso ni eliminar productos completos. Esas operaciones
-  mantienen sus accesos en la aplicación y contratos CSV históricos.
+- `categoria` permite asignar una categoría existente por nombre; vacío la retira.
+- `seguimiento_existencias=si/no` activa/desactiva seguimiento en variantes
+  existentes. Activar recupera el recurso recordado con su unidad y saldo;
+  si nunca tuvo uno crea un recurso en piezas o en la
+  unidad de venta medida. El objetivo puede establecerse en la misma operación.
+  Desactivar conserva recurso, saldo y objetivo dormido. Una historia ambigua
+  requiere selección explícita desde el editor; el CSV no adivina identidades.
+  Si se indica `existencias`, aplica la cantidad en la misma transacción.
+- `eliminar_variante=si` retira la variante; al retirar todas las activas elimina
+  el producto completo mediante el evento de eliminación existente. Ignora los
+  datos comerciales/proveedor/objetivo de esas filas y conserva inventario e
+  historial. La revisión identifica la eliminación del producto completo.
+  Omitir filas no elimina nada.
 - Se mantienen BOM UTF-8, separadores coma/punto y coma, comillas CSV, límite de
   500 filas, revisión previa, exclusión de productos con errores y lote atómico.
 
@@ -57,8 +77,38 @@ configuración dormida, retiro de variante, encabezados inválidos y unidad
 modificada entre revisión y aplicación. Verifica `not_required` sin event_refs
 en standalone y eventos pendientes con referencias en server_sync.
 
+La ampliación del 2026-12-04 cubre activación y recuperación sin duplicar recursos
+ni movimientos, objetivo en la misma operación, asociación y selección de proveedor,
+coste compartido incluso si no cambia el coste estándar, categoría, eliminación
+de la última variante y rollback atómico de recursos/producto/proveedores.
+También cubre saldo final, cero, vacío, ajuste negativo, movimientos concurrentes
+y rollback del ajuste si falla el cambio comercial.
+
 La regresión también abarca importación/exportación previas, precios de oferta,
 actualización CSV en disco, eliminaciones legadas, lotes y reposición v2.
+
+## Resultado de verificación — 2026-12-04
+
+- `dart analyze`: sin incidencias.
+- CSV simplificado y pantalla de revisión (pruebas de widgets): 48 pruebas aprobadas,
+  incluidos seguimiento, saldo final, cero/vacío, objetivo, categoría, proveedor,
+  coste compartido, última variante, concurrencia y rollback en ambos modos.
+- Regresión de preparación por conjuntos, notas de exportación, actualización
+  en disco y pantalla persistente: 100 pruebas aprobadas. Las lecturas adicionales
+  de memoria/saldo se limitan al simplificado; los formatos anteriores conservan
+  sus lecturas y semántica de existencias.
+- Sin cambios de esquema, dependencias ni contratos de eventos. Las pruebas usan
+  bases aisladas y no aplican el archivo del proveedor a la base del usuario.
+- Suite completa Windows (`flutter test --concurrency=2 --reporter expanded`):
+  3882 aprobadas, 39 omitidas y 82 fallidas. Incluye fixtures ausentes con rutas
+  macOS o `/tmp`, procesos auxiliares que no arrancan en Windows, bloqueo de
+  temporales, diferencias de rutas y el fallo de segundo plano de asignación HID
+  ya documentado. No se declara la suite general verde.
+- La suite completa detectó además que las instrucciones ampliadas alejaban los
+  botones del área inicial. Se abrevió la introducción, conservando las reglas
+  completas debajo y en la confirmación. Verificación posterior: 66 pruebas de
+  carga masiva e inventario aprobadas y `dart analyze` sin incidencias. No se
+  repitió la suite completa después de esa corrección de texto y disposición.
 
 ## Resultado de verificación — 2026-11-20
 

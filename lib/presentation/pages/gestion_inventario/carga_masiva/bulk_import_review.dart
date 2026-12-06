@@ -26,13 +26,14 @@ class BulkImportReview extends StatelessWidget {
       'Conserva product_id y variant_id para editar. Ambos IDs vacíos significan '
       'alta. El CSV anterior de diez columnas solo permite altas.\n'
       'En actualizaciones, categoría y código de barras vacíos retiran el valor; '
-      'precio de coste vacío significa costo desconocido. Nombre y precio de '
+      'precio de coste vacío significa costo desconocido salvo al indicar un proveedor con cotización. Nombre y precio de '
       'venta son obligatorios; nombre de variante puede quedar vacío solo si '
       'hay una variante.\n'
       'Oferta: precio_oferta establece el importe; vacío retira. Los formatos antiguos sin oferta conservan; accion_oferta mantiene su interpretación anterior. '
-      'Reposición: proveedor_actual usa el nombre del proveedor asociado y existencias_objetivo la cantidad en la unidad de inventario. En ambas columnas vacío conserva y RETIRAR quita la configuración. '
-      'eliminar_variante=si retira solo esa variante y debe quedar otra activa; vacía proveedor y objetivo de esa fila. Quitar filas del archivo no elimina productos. '
-      'La columna existencias es informativa al actualizar.';
+      'Reposición: proveedor_actual selecciona un proveedor existente y comparte precio_coste con su cotización; si el coste está vacío usa la cotización existente. existencias_objetivo usa la unidad de inventario. En ambas columnas vacío conserva y RETIRAR quita la configuración. '
+      'seguimiento_existencias permite activar o desactivar; al activar recupera el recurso anterior o crea uno con las existencias indicadas. '
+      'eliminar_variante=si retira esa variante; si es la última activa, elimina el producto completo. Los campos comerciales de esa fila se ignoran. Quitar filas del archivo no elimina productos. '
+      'Existencias: con seguimiento activo, una cantidad establece el saldo físico mediante un ajuste; vacío conserva. Usa la unidad de inventario. Si el saldo cambia después de revisar, exige revisar de nuevo.';
 
   @override
   Widget build(BuildContext context) => Column(
@@ -214,6 +215,17 @@ class _Diferencias extends StatelessWidget {
         _importe(anterior.precioCosteMinor),
         _importe(propuesta.precioCosteMinor),
       );
+      if (propuesta.existenciasAtomic case final cantidad?) {
+        final unit = propuesta.unidadInventario ?? anterior.inventoryUnit;
+        String stock(int value) => unit == null
+            ? '$value'
+            : '${const InventoryQuantityCodec().formatAtomic(value, unit)} ${unit.simbolo}';
+        campo(
+          '$etiqueta · Existencias',
+          stock(anterior.baseExistencias?.cantidadAtomic ?? 0),
+          stock(cantidad),
+        );
+      }
       if (propuesta.replenishment.hasSupplier) {
         campo(
           '$etiqueta · Proveedor actual',
@@ -221,9 +233,25 @@ class _Diferencias extends StatelessWidget {
           _proveedor(propuesta.replenishment.supplierId),
         );
       }
-      String objetivo(int? value) {
+      if (propuesta.actualizarProveedorActual) {
+        campo(
+          '$etiqueta · Precio del proveedor actual',
+          _importe(
+            anterior.proveedores
+                .where(
+                  (p) => p.proveedorId == propuesta.replenishment.supplierId,
+                )
+                .firstOrNull
+                ?.precioInformadoMenor,
+          ),
+          _importe(propuesta.precioCosteMinor),
+        );
+      }
+      String objetivo(int? value, {bool propuestaNueva = false}) {
         if (value == null) return 'Desactivada';
-        final unit = anterior.inventoryUnit;
+        final unit = propuestaNueva
+            ? propuesta.unidadInventario ?? anterior.inventoryUnit
+            : anterior.inventoryUnit;
         return unit == null
             ? 'Conservada sin seguimiento'
             : '${const InventoryQuantityCodec().formatAtomic(value, unit)} ${unit.simbolo}';
@@ -233,7 +261,7 @@ class _Diferencias extends StatelessWidget {
         campo(
           '$etiqueta · Existencia objetivo',
           objetivo(anterior.targetStockAtomic),
-          objetivo(propuesta.replenishment.targetAtomic),
+          objetivo(propuesta.replenishment.targetAtomic, propuestaNueva: true),
         );
       }
       if (propuesta.offerPrice.establecer) {

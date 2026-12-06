@@ -89,7 +89,7 @@ void main() {
               fields[3] = 'Producto editado';
               fields[7] = '31.25';
               fields[9] = ''; // Costo desconocido.
-              fields[11] = '9999'; // Saldo exportado informativo.
+              fields[11] = ''; // Vacío conserva el saldo al editar catálogo.
               fields[13] = fields[6] == 'Directa' ? '' : '000123';
             }
             edited.add(fields.join(','));
@@ -508,8 +508,17 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> visible(WidgetTester tester, String key) =>
-    tester.scrollUntilVisible(find.byKey(Key(key)), 250);
+Future<void> visible(WidgetTester tester, String key) async {
+  final scrollable = find.byType(Scrollable).first;
+  tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+  await tester.pump();
+  await tester.scrollUntilVisible(
+    find.byKey(Key(key)),
+    250,
+    scrollable: scrollable,
+  );
+}
+
 Future<void> pick(WidgetTester tester) async {
   await visible(tester, 'pick_bulk_import_file_button');
   await tester.tap(find.byKey(const Key('pick_bulk_import_file_button')));

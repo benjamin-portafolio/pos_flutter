@@ -252,7 +252,7 @@ void main() {
             .toList();
         row[3] = 'Reabierto';
         row[7] = '31.50';
-        row[11] = '999';
+        row[11] = ''; // Conserva existencias mientras edita el catálogo.
         row[13] = '0000123';
         final csv = '${header.join(',')}\n${row.join(',')}\n';
         final csvFile = File('${directory.path}/edited.csv');

@@ -3,6 +3,7 @@ import 'package:pos_flutter/application/commands/local_command_context.dart';
 import 'package:pos_flutter/application/sync/payloads/proveedor_creado_payload.dart';
 import 'package:pos_flutter/application/sync/payloads/proveedor_actualizado_payload.dart';
 import 'package:pos_flutter/application/sync/payloads/recurso_inventario_creado_payload.dart';
+import 'package:pos_flutter/application/sync/payloads/movimiento_inventario_registrado_payload.dart';
 import 'package:pos_flutter/application/sync/payloads/recurso_inventario_descartado_payload.dart';
 import 'package:pos_flutter/application/commands/articulos/producto_command_service.dart';
 import 'package:pos_flutter/application/commands/proveedores/crear_proveedor_command.dart';
@@ -52,6 +53,7 @@ class ProductSupplierHarness {
           ProveedorCreadoPayload.eventType,
           ProveedorActualizadoPayload.eventType,
           RecursoInventarioCreadoPayload.eventType,
+          MovimientoInventarioRegistradoPayload.eventType,
           RecursoInventarioDescartadoPayload.eventType,
           ProductoCreadoPayload.eventType,
           ProductoActualizadoPayload.eventType,

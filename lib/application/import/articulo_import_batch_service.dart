@@ -16,6 +16,7 @@ import 'articulo_import_progreso.dart';
 import 'articulo_import_actualizacion.dart';
 import 'articulo_import_variante_cambio.dart';
 import 'articulo_import_eliminacion.dart';
+import '../sync/projections/inventory_projection_store.dart';
 
 /// Ejecuta altas, actualizaciones y eliminaciones; las omisiones se cuentan.
 /// ProductoCommandService prepara y aplica cada lote en una transacción real.
@@ -219,6 +220,10 @@ class ArticuloImportBatchService {
               : variante.codigoBarras,
           seguimiento: variante.seguimiento,
           recursoInventarioId: variante.recursoInventarioId,
+          unidadInventarioId: variante.unidadInventario?.id,
+          actualizarProveedorActual: variante.actualizarProveedorActual,
+          existenciasAtomic: variante.existenciasAtomic,
+          baseExistencias: variante.baseExistencias,
         ),
     ],
   );
@@ -282,6 +287,7 @@ class ArticuloImportBatchService {
   };
 
   String _motivo(Object error) => switch (error) {
+    InventoryProjectionConflict() => error.message,
     FormatException() => error.message,
     StateError() => error.message,
     ArgumentError() =>

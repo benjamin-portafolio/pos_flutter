@@ -159,7 +159,8 @@ void main() {
       final texto = await File(notas.ruta).readAsString();
       expect((await leerLineas(notas.ruta)), hasLength(17));
       expect(texto, contains('variant_id'));
-      expect(texto, contains('nunca ajusta el saldo'));
+      expect(texto, contains('mediante ajuste por diferencia'));
+      expect(texto, contains('vacío conserva'));
       expect(texto, contains('Vacío retira'));
       expect(texto, contains('diez columnas solo permite altas'));
       // El PDF no incorpora identidad aunque se prepare el contrato nuevo.
