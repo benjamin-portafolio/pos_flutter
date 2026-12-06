@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../../../application/commands/articulos/producto_command_service.dart';
 import '../../../domain/articulos/codigo_barras.dart';
 import '../caja/barcode/physical_barcode_reader.dart';
@@ -8,20 +6,16 @@ import '../caja/barcode/sale_barcode_read_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../application/commands/ventas/agregar_producto_borrador_command.dart';
 import '../../../application/commands/ventas/venta_borrador_command_service.dart';
 import '../../../core/di/injection.dart';
 import '../../../domain/articulos/articulo_listado.dart';
-import '../../../domain/categorias/color_categoria.dart';
 import '../../../domain/inventario/dimension_unidad.dart';
 import '../../../domain/repositories/producto_repository.dart';
 import '../../../domain/repositories/sale_draft_repository.dart';
 import '../../../domain/ventas/sale_draft.dart';
-import '../caja/models/sale_draft_display.dart';
-import '../caja/weighing/sale_measured_quantity_dialog.dart';
-import '../gestion_inventario/categorias/category_color_palette.dart';
 import 'models/article_search_item.dart';
-import 'sale_quantity_form_result.dart';
+import 'add_article_to_sale.dart';
+import 'article_variant_grid.dart';
 
 class ArticleSearchScreen extends StatefulWidget {
   const ArticleSearchScreen({
@@ -110,36 +104,18 @@ class _ArticleSearchScreenState extends State<ArticleSearchScreen> {
       final commands =
           widget.ventaBorradorCommandService ??
           getIt<VentaBorradorCommandService>();
-      final capture = await commands.prepararCaptura(item.variant.varianteId);
-      if (!mounted) return;
-      final unit = item.article.unidadVenta;
-      SaleQuantityFormResult? amount;
-      if (unit != null) {
-        amount = await showDialog<SaleQuantityFormResult>(
-          context: context,
-          builder: (_) => SaleMeasuredQuantityDialog(
-            allowWeighing: true,
-            loadConditions: () async => capture.measured,
-            watchDraft:
-                (widget.saleDraftRepository ?? getIt<SaleDraftRepository>())
-                    .watchCurrentDraft,
-          ),
-        );
-        if (amount == null || !mounted) {
-          if (mounted && widget.cajaBarcodeSearch) {
-            _message('Cantidad cancelada.');
-          }
-          return;
-        }
-      }
-      await commands.agregar(
-        capture.bind(
-          amount?.toCommand(item.variant.varianteId) ??
-              AgregarProductoBorradorCommand(
-                variantId: item.variant.varianteId,
-              ),
-        ),
+      final added = await addArticleToSale(
+        context: context,
+        item: item,
+        commands: commands,
+        drafts: widget.saleDraftRepository ?? getIt<SaleDraftRepository>(),
       );
+      if (!mounted) return;
+      if (!added) {
+        if (widget.cajaBarcodeSearch) _message('Cantidad cancelada.');
+        return;
+      }
+      final unit = item.article.unidadVenta;
       if (mounted) {
         if (unit?.dimension == DimensionUnidad.mass) {
           if (widget.cajaBarcodeSearch) {
@@ -342,69 +318,13 @@ class _ArticleSearchScreenState extends State<ArticleSearchScreen> {
                                 ),
                               ),
                               Expanded(
-                                child: LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final width = constraints.maxWidth - 24;
-                                    final columns = (width / 100).floor().clamp(
-                                      2,
-                                      6,
-                                    );
-                                    final tileWidth =
-                                        (width - (columns - 1) * 8) / columns;
-                                    final circleSize = math.min(
-                                      100.0,
-                                      tileWidth * 0.64,
-                                    );
-                                    final scaler = MediaQuery.textScalerOf(
-                                      context,
-                                    );
-                                    // Reserva dos líneas por nombre y una para el precio,
-                                    // también cuando el usuario amplía el texto.
-                                    final tileHeight =
-                                        circleSize +
-                                        32 +
-                                        scaler.scale(14) * 1.2 * 3 +
-                                        scaler.scale(12) * 1.2 * 2;
-                                    return GridView.builder(
-                                      key: ValueKey(_controller.text),
-                                      padding: const EdgeInsets.fromLTRB(
-                                        12,
-                                        4,
-                                        12,
-                                        12,
-                                      ),
-                                      keyboardDismissBehavior:
-                                          ScrollViewKeyboardDismissBehavior
-                                              .onDrag,
-                                      gridDelegate:
-                                          SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: columns,
-                                            crossAxisSpacing: 8,
-                                            mainAxisSpacing: 8,
-                                            mainAxisExtent: tileHeight,
-                                          ),
-                                      itemCount: results.length,
-                                      itemBuilder: (context, index) =>
-                                          _ArticleSearchTile(
-                                            key: ValueKey(
-                                              results[index].variant.varianteId,
-                                            ),
-                                            item: results[index],
-                                            quantityLabel: draft == null
-                                                ? ''
-                                                : SaleDraftDisplay.badge(
-                                                    draft,
-                                                    results[index]
-                                                        .variant
-                                                        .varianteId,
-                                                  ),
-                                            circleSize: circleSize,
-                                            onTap: _adding || _returning
-                                                ? null
-                                                : () => _add(results[index]),
-                                          ),
-                                    );
-                                  },
+                                child: ArticleVariantGrid(
+                                  key: ValueKey(_controller.text),
+                                  items: results,
+                                  draft: draft,
+                                  onSelected: _adding || _returning
+                                      ? null
+                                      : _add,
                                 ),
                               ),
                             ],
@@ -432,133 +352,6 @@ class _ArticleSearchScreenState extends State<ArticleSearchScreen> {
                   ],
                 );
               },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ArticleSearchTile extends StatelessWidget {
-  const _ArticleSearchTile({
-    required this.item,
-    required this.circleSize,
-    required this.quantityLabel,
-    required this.onTap,
-    super.key,
-  });
-
-  final ArticleSearchItem item;
-  final double circleSize;
-  final String quantityLabel;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final variantName = item.variant.nombre?.trim();
-    final minor = item.variant.precioVentaMenor;
-    final price =
-        '\$${minor ~/ 100}.${(minor % 100).toString().padLeft(2, '0')}';
-    return Semantics(
-      label: [
-        item.article.nombre,
-        if (variantName != null && variantName.isNotEmpty) variantName,
-        price,
-        if (quantityLabel.isNotEmpty) 'En la venta: $quantityLabel',
-      ].join(', '),
-      excludeSemantics: true,
-      button: true,
-      enabled: onTap != null,
-      onTap: onTap,
-      child: Card(
-        margin: EdgeInsets.zero,
-        color: Colors.white,
-        surfaceTintColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(4),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              children: [
-                Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.all(6),
-                  foregroundDecoration: quantityLabel.isEmpty
-                      ? null
-                      : const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0x22000000),
-                        ),
-                  width: circleSize,
-                  height: circleSize,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: CategoryColorPalette.resolve(
-                      item.article.categoriaColor ?? ColorCategoria.grey,
-                    ),
-                  ),
-                  child: quantityLabel.isEmpty
-                      ? null
-                      : FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            quantityLabel,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              shadows: [
-                                Shadow(color: Colors.black87, blurRadius: 3),
-                              ],
-                            ),
-                          ),
-                        ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  item.article.nombre,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (variantName != null && variantName.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    variantName,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.2,
-                      color: Color(0xFF616161),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    price,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.2,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
         ),

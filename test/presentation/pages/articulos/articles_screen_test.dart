@@ -21,11 +21,13 @@ import 'package:pos_flutter/presentation/pages/articulos/articles_screen.dart';
 import 'package:pos_flutter/presentation/pages/pantalla_principal/home_screen.dart';
 
 import '../../../support/fake_sale_draft_repository.dart';
+import '../../../support/sale_draft_fixtures.dart';
+import 'package:pos_flutter/domain/ventas/sale_draft.dart';
 import '../../../support/fake_venta_borrador_command_service.dart';
 
 void main() {
   testWidgets(
-    'abre Artículos con buscador y conserva los otros controles inertes',
+    'abre Artículos con buscador y despliega las variantes de categoría',
     (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
@@ -65,6 +67,12 @@ void main() {
       }
       await tester.tap(find.text('Bebidas (1)'));
       await tester.tap(find.byIcon(Icons.arrow_drop_down).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Café'), findsNWidgets(2));
+      expect(find.text('Chico'), findsOneWidget);
+      expect(find.text('Grande'), findsOneWidget);
+      expect(find.text(r'$25.00'), findsOneWidget);
+      await tester.tap(find.byTooltip('Ocultar variantes de Bebidas'));
       await tester.pumpAndSettle();
       expect(find.text('Café'), findsNothing);
       expect(find.byType(Checkbox), findsNWidgets(2));
@@ -122,6 +130,71 @@ void main() {
     },
   );
 
+  testWidgets('filtra por categoría y actualiza variantes sin plegarla', (
+    tester,
+  ) async {
+    final products = StreamController<List<ArticuloListado>>();
+    addTearDown(products.close);
+    await _pumpScreen(tester, Stream.value(_categories), products.stream);
+    products.add([
+      _article,
+      _foodArticle,
+      _uncategorizedArticle,
+      _inactiveArticle,
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Café'), findsNothing);
+    await tester.tap(find.byTooltip('Mostrar variantes de Bebidas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Café'), findsNWidgets(2));
+    expect(find.text('Pan'), findsNothing);
+    expect(find.text('Sin categoría'), findsNothing);
+    expect(find.text('Inactivo'), findsNothing);
+
+    products.add([_foodArticle]);
+    await tester.pumpAndSettle();
+    expect(find.text('Café'), findsNothing);
+    expect(find.text('No hay variantes en esta categoría.'), findsOneWidget);
+    expect(find.byTooltip('Ocultar variantes de Bebidas'), findsOneWidget);
+    await tester.tap(find.byTooltip('Mostrar variantes de Alimentos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pan'), findsOneWidget);
+    expect(find.text('Chico'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('observa cantidades y abre Caja sin afectar las categorías', (
+    tester,
+  ) async {
+    final updates = StreamController<SaleDraft?>();
+    addTearDown(updates.close);
+    var openedCaja = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ArticlesScreen(
+            categoriaRepository: _Categories(Stream.value(_categories)),
+            productoRepository: _Products(Stream.value([_article])),
+            saleDraftRepository: FakeSaleDraftRepository(() => updates.stream),
+            onOpenCaja: () => openedCaja = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mostrar variantes de Bebidas'));
+    updates.add(sampleSale());
+    await tester.pumpAndSettle();
+    expect(find.text('×2'), findsNWidgets(2));
+    await tester.tap(find.text('Ir a caja (3 artículos)'));
+    expect(openedCaja, isTrue);
+    updates.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('×2'), findsNothing);
+    expect(find.textContaining('Ir a caja'), findsNothing);
+    expect(find.byTooltip('Ocultar variantes de Bebidas'), findsOneWidget);
+  });
+
   testWidgets('muestra catálogo vacío', (tester) async {
     await _pumpScreen(tester, Stream.value([]), Stream.value([]));
     await tester.pumpAndSettle();
@@ -161,6 +234,7 @@ Future<void> _pumpScreen(
     MaterialApp(
       home: Scaffold(
         body: ArticlesScreen(
+          saleDraftRepository: FakeSaleDraftRepository(),
           categoriaRepository: _Categories(categories),
           productoRepository: _Products(products),
         ),
@@ -244,6 +318,55 @@ const _article = ArticuloListado(
       nombre: 'Grande',
       precioVentaMenor: 3500,
       orden: 1,
+    ),
+  ],
+);
+
+const _foodArticle = ArticuloListado(
+  productoId: 'bread',
+  nombre: 'Pan',
+  activo: true,
+  categoriaId: 'food',
+  categoriaNombre: 'Alimentos',
+  categoriaColor: ColorCategoria.yellow,
+  variantesActivas: [
+    VarianteListado(
+      varianteId: 'bread',
+      nombre: null,
+      precioVentaMenor: 1200,
+      orden: 0,
+    ),
+  ],
+);
+const _uncategorizedArticle = ArticuloListado(
+  productoId: 'other',
+  nombre: 'Sin categoría',
+  activo: true,
+  categoriaId: null,
+  categoriaNombre: null,
+  categoriaColor: null,
+  variantesActivas: [
+    VarianteListado(
+      varianteId: 'other',
+      nombre: null,
+      precioVentaMenor: 100,
+      orden: 0,
+    ),
+  ],
+);
+const _inactiveArticle = ArticuloListado(
+  productoId: 'inactive',
+  nombre: 'Inactivo',
+  activo: false,
+  categoriaId: 'drinks',
+  categoriaNombre: 'Bebidas',
+  categoriaColor: ColorCategoria.cyan,
+  variantesActivas: [
+    VarianteListado(
+      varianteId: 'inactive',
+      nombre: null,
+      precioVentaMenor: 100,
+      orden: 0,
     ),
   ],
 );
