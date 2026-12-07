@@ -22,7 +22,8 @@ no reemplaza el layout.
 - El command service valida la base y las relaciones, declara referencias en ambos
   modos y pasa por LocalEventStore. Standalone usa `not_required` y omite event_refs;
   server_sync usa pendientes y comparte por push/pull. No se convierte historial
-  standalone en pendientes. Captura offline usa capacidad ya observada; no hace red.
+  standalone en pendientes. La captura es local y no requiere conexión ni una
+  capacidad del servidor observada previamente; no hace red.
 - Push vuelve a comprobar la capacidad y espera dependencias locales. Preflight
   solicita pull completo cuando encuentra layouts para obtener contexto causal.
   Eco avanza la secuencia sin aplicar dos veces; ante otra edición oficial se
@@ -50,6 +51,21 @@ La captura SQLite describe el código nuevo; PostgreSQL describe lo instalado.
 
 ## Verificación
 
+- Ajuste offline del 6 de diciembre de 2026: se retiró `requireCompatible` del
+  command service de layouts y de su registro DI. Las flechas guardan sobre el
+  catálogo local aunque no haya conexión, el caché de capacidades esté vacío o
+  el último servidor observado no anuncie layouts. La compatibilidad se valida
+  al enviar; un receptor antiguo o inaccesible conserva el cambio pendiente.
+  No cambia el esquema, los contratos de eventos ni la resolución de conflictos.
+- `test/core/di/supplier_order_layout_offline_dependencies_test.dart` usa el
+  registro DI real y bloquea toda creación de cliente HTTP. En ambos modos, sin
+  capacidades previas y con una lista vacía, guarda, reinicia la DI, recupera el
+  orden y sigue editando la misma cadena offline. Acredita cero llamadas de red,
+  eventos `pending`/refs en server_sync y `not_required`/sin refs en standalone.
+  Las 4 regresiones pasaron junto con las 10 pruebas de comandos e interfaz.
+  `dart analyze` terminó sin problemas. La suite completa de este ajuste registró
+  3979 pruebas aprobadas, 42 omitidas y el mismo fallo previo de Caja descrito
+  abajo («segundo plano conserva asignación y exige reanudar antes de agregar»).
 - `dart run build_runner build` y `dart analyze`.
 - `test/application/commands/proveedores/supplier_order_layout_test.dart`: ambos
   modos, idempotencia, catálogo/documentos intactos, dos dispositivos, eco con

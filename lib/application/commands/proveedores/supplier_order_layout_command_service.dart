@@ -15,16 +15,13 @@ class SupplierOrderLayoutCommandService {
     required this.context,
     required this.config,
     required this.history,
-    required this.requireCompatible,
   });
   final SupplierOrderLayoutStore store;
   final LocalEventStore events;
   final LocalCommandContext context;
   final AppConfigController config;
   final SyncedEventHistory history;
-  final Future<void> Function() requireCompatible;
   Future<void> save(SaveSupplierOrderLayoutCommand command) async {
-    await requireCompatible();
     await store.atomic(() async {
       final current = await store.find(command.supplierId), base = command.base;
       if (current?.lastEventId != base?.lastEventId ||

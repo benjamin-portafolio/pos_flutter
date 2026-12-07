@@ -60,7 +60,6 @@ SupplierOrderLayoutCommandService layoutCommands(ProductSupplierHarness h) =>
       context: h.tracking.context,
       config: h.tracking.config,
       history: h.tracking.history,
-      requireCompatible: () async {},
     );
 Future<List<String>> candidateIds(
   ProductSupplierHarness h,

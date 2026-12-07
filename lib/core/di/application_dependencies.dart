@@ -293,10 +293,6 @@ void registerApplicationDependencies(
       context: getIt<LocalCommandContext>(),
       config: getIt<AppConfigController>(),
       history: getIt<SyncedEventHistory>(),
-      requireCompatible: () =>
-          getIt<SupplierReplenishmentAvailability>().requireCompatible(
-            capability: SupplierOrderLayoutSavedPayload.capability,
-          ),
     ),
   );
   getIt.registerLazySingleton<SupplierOrderEventHandler>(
