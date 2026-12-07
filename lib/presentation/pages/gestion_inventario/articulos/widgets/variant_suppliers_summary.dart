@@ -11,13 +11,11 @@ class VariantSuppliersSummary extends StatefulWidget {
   const VariantSuppliersSummary({
     required this.repository,
     required this.proveedores,
-    required this.priceBasis,
     super.key,
   });
 
   final ProveedorRepository repository;
   final List<ProveedorVariante> proveedores;
-  final String priceBasis;
 
   @override
   State<VariantSuppliersSummary> createState() =>
@@ -52,11 +50,12 @@ class _VariantSuppliersSummaryState extends State<VariantSuppliersSummary> {
         key: const Key('variant_suppliers_summary'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('PROVEEDORES', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(widget.priceBasis),
+          Text(
+            'OTROS PROVEEDORES',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           if (widget.proveedores.isEmpty)
-            const Text('Sin proveedores seleccionados.')
+            const Text('Sin proveedores alternativos.')
           else ...[
             if (snapshot.hasError)
               const Text('No se pudieron cargar los nombres de proveedores.'),

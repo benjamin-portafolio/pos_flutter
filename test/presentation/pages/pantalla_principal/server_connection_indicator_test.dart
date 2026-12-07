@@ -13,6 +13,7 @@ import 'package:pos_flutter/application/sync/sync_status_controller.dart';
 import 'package:pos_flutter/application/sync/sync_status_store.dart';
 import 'package:pos_flutter/core/di/injection.dart';
 import 'package:pos_flutter/presentation/pages/pantalla_principal/server_connection_indicator.dart';
+import 'package:pos_flutter/presentation/pages/pantalla_principal/sync_status_screen.dart';
 
 void main() {
   tearDown(() => getIt.reset());
@@ -30,7 +31,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('detalle reactivo permite comprobar y consultar incidencias', (
+  testWidgets('pantalla reactiva permite comprobar y consultar contadores', (
     tester,
   ) async {
     final store = _Store();
@@ -61,7 +62,7 @@ void main() {
     await tester.tap(find.text('Sincronización por comprobar'));
     await tester.pumpAndSettle();
     expect(find.text('Sincronización de este dispositivo'), findsOneWidget);
-    await tester.tap(find.text('Comprobar ahora'));
+    await tester.tap(find.text('Sincronizar ahora'));
     await tester.pumpAndSettle();
     expect(monitor.checks, 1);
     expect(find.text('Recepción de cambios: Al día'), findsOneWidget);
@@ -83,9 +84,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Cambios por enviar: 2'), findsOneWidget);
-    await tester.tap(find.text('Ver problemas'));
-    await tester.pumpAndSettle();
-    expect(find.text('Código duplicado'), findsOneWidget);
+    expect(find.text('Problemas por atender: 1'), findsOneWidget);
     await tester.tap(find.text('Cerrar'));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
@@ -147,11 +146,11 @@ void main() {
       );
       await tester.tap(find.byType(ServerConnectionIndicator));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SyncStatusScreen), findsNothing);
       allowed = true;
       await tester.tap(find.byType(ServerConnectionIndicator));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(SyncStatusScreen), findsOneWidget);
       await tester.tap(find.text('Cerrar'));
       await tester.pumpAndSettle();
       expect(closed, 1);

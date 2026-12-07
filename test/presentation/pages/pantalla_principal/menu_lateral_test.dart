@@ -1,3 +1,5 @@
+import 'package:pos_flutter/presentation/pages/pantalla_principal/server_connection_indicator.dart';
+import 'package:pos_flutter/presentation/pages/pantalla_principal/sync_status_screen.dart';
 import 'package:pos_flutter/application/sync/sync_status_controller.dart';
 import 'package:pos_flutter/application/sync/sync_status_store.dart';
 import 'package:pos_flutter/application/sync/sync_activity.dart';
@@ -91,6 +93,41 @@ void main() {
   tearDown(() async {
     await getIt.reset();
   });
+
+  testWidgets(
+    'sincronización cruza barrera, cierra drawer y restaura al volver',
+    (tester) async {
+      final key = GlobalKey<ScaffoldState>();
+      var allowed = false;
+      var restored = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            key: key,
+            drawer: MenuLateral(
+              beforeNavigate: () async => allowed,
+              afterNavigate: () => restored++,
+            ),
+            body: const SizedBox(),
+          ),
+        ),
+      );
+      key.currentState!.openDrawer();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ServerConnectionIndicator));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncStatusScreen), findsNothing);
+      expect(key.currentState!.isDrawerOpen, isTrue);
+      allowed = true;
+      await tester.tap(find.byType(ServerConnectionIndicator));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncStatusScreen), findsOneWidget);
+      expect(key.currentState!.isDrawerOpen, isFalse);
+      await tester.tap(find.text('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(restored, 1);
+    },
+  );
 
   testWidgets(
     'administración abre desde menú y respeta modo instalado',

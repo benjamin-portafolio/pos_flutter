@@ -71,7 +71,14 @@ class MenuLateral extends StatelessWidget {
               ],
             ),
           ),
-          const ServerConnectionIndicator(),
+          ServerConnectionIndicator(
+            openRoute: (builder) => _openMenuRoute<void>(
+              context,
+              beforeNavigate,
+              afterNavigate,
+              builder,
+            ),
+          ),
           _CashMenuTile(
             beforeNavigate: beforeNavigate,
             afterNavigate: afterNavigate,

@@ -18,6 +18,7 @@ class VariantSuppliersEditorScreen extends StatefulWidget {
     required this.initialValue,
     required this.presentationLabel,
     required this.priceBasis,
+    this.excludedSupplierId,
     super.key,
   });
 
@@ -26,6 +27,7 @@ class VariantSuppliersEditorScreen extends StatefulWidget {
   final List<ProveedorVariante> initialValue;
   final String presentationLabel;
   final String priceBasis;
+  final String? excludedSupplierId;
 
   @override
   State<VariantSuppliersEditorScreen> createState() =>
@@ -78,7 +80,7 @@ class _VariantSuppliersEditorScreenState
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.close),
           ),
-          title: const Text('PROVEEDORES'),
+          title: const Text('OTROS PROVEEDORES'),
         ),
         body: SafeArea(
           child: available
@@ -88,9 +90,7 @@ class _VariantSuppliersEditorScreenState
                 )
               : const Center(
                   key: Key('variant_suppliers_unavailable'),
-                  child: Text(
-                    'No se pudo cargar la configuración.',
-                  ),
+                  child: Text('No se pudo cargar la configuración.'),
                 ),
         ),
       );
@@ -128,7 +128,8 @@ class _VariantSuppliersEditorScreenState
     final catalog = {for (final p in snapshot.data!) p.id: p};
     // Una relación cuyo catálogo no está disponible sigue visible y solo se
     // retira explícitamente. Una recarga nunca limpia el borrador.
-    final ids = {...catalog.keys, ..._selected.keys};
+    final ids = {...catalog.keys, ..._selected.keys}
+      ..remove(widget.excludedSupplierId);
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.all(16),
@@ -148,7 +149,7 @@ class _VariantSuppliersEditorScreenState
               Text(widget.priceBasis, key: const Key('supplier_price_basis')),
               const SizedBox(height: 8),
               const Text(
-                'Selecciona proveedores y captura sus precios. Para crear uno, usa la pestaña PROVEEDORES.',
+                'Agrega proveedores alternativos y sus cotizaciones. El proveedor actual se elige junto al costo estándar. Para crear uno, usa la pestaña PROVEEDORES.',
               ),
               if (_saveError != null) ...[
                 const SizedBox(height: 12),

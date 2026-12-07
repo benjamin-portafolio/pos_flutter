@@ -29,6 +29,7 @@ import '../../recursos/widgets/inventory_quantity_input_formatter.dart';
 import '../models/articulo_form_result.dart';
 import '../models/recipe_component_form_result.dart';
 import '../models/proveedor_precios_form_result.dart';
+import '../models/proveedor_precio_input.dart';
 import 'barcode_scanner_screen.dart';
 import 'currency_input_formatter.dart';
 import 'recipe_editor_screen.dart';
@@ -356,20 +357,6 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _CompactMoneyField(
-                          columnKey: const Key('variant_standard_cost_column'),
-                          fieldKey: const Key('variant_standard_cost_field'),
-                          label: 'Costo estándar',
-                          controller: _costController,
-                          readOnly: widget.preview,
-                          signed: true,
-                          textInputAction: TextInputAction.done,
-                          validator: _validateCost,
-                          onFieldSubmitted: (_) => _save(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
                         child: _CompactReadOnlyValue(
                           key: const Key('variant_margin_column'),
                           label: 'Margen estimado',
@@ -377,6 +364,47 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                           valueKey: const Key('variant_margin_value'),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _EditorCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CurrentSupplierSelector(
+                        value: _currentSupplierId,
+                        relations: _suppliers,
+                        repository: widget.proveedorRepository,
+                        onChanged: widget.preview
+                            ? null
+                            : _selectCurrentSupplier,
+                      ),
+                      const SizedBox(height: 12),
+                      _CompactMoneyField(
+                        columnKey: const Key('variant_standard_cost_column'),
+                        fieldKey: const Key('variant_standard_cost_field'),
+                        label: 'Costo estándar',
+                        controller: _costController,
+                        readOnly: widget.preview,
+                        signed: true,
+                        textInputAction: TextInputAction.done,
+                        validator: _validateCost,
+                        onFieldSubmitted: (_) => _save(),
+                      ),
+                      Text(
+                        _currentSupplierId == null
+                            ? 'Sin proveedor actual, el costo se guarda solo para la variante.'
+                            : 'También se guardará como precio de compra del proveedor actual.',
+                        key: const Key('variant_supplier_cost_hint'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _supplierPriceBasis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      _buildSuppliers(),
                     ],
                   ),
                 ),
@@ -615,15 +643,6 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                       ],
                     ],
                   ),
-                ),
-                _buildSuppliers(),
-                CurrentSupplierSelector(
-                  value: _currentSupplierId,
-                  relations: _suppliers,
-                  repository: widget.proveedorRepository,
-                  onChanged: widget.preview
-                      ? null
-                      : (value) => setState(() => _currentSupplierId = value),
                 ),
               ],
             ),
@@ -885,7 +904,10 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
 
   String? _validateCost(String? value) {
     try {
-      CostoEstandar.fromInput(value);
+      if (CostoEstandar.fromInput(value) == null &&
+          _currentSupplierId != null) {
+        return 'Captura el costo de compra para el proveedor actual.';
+      }
       return null;
     } on ArgumentError catch (error) {
       return error.message?.toString() ?? 'Costo inválido.';
@@ -909,6 +931,7 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
 
   Future<void> _save() async {
     if (widget.preview || _saving || _barcodeBusy) return;
+    _fillCostFromCurrentSupplier();
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_recipeEnabled && _recipeComponents.isEmpty) {
       setState(() {
@@ -932,7 +955,7 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
     final name = NombreVariante.fromInput(_nameController.text);
     final value = ArticuloFormVarianteResult.conProveedores(
       id: widget.initialValue?.id,
-      proveedores: _suppliers,
+      proveedores: _suppliersForSave(),
       nombre: name.value,
       precioVenta: _priceController.text.trim().replaceAll(',', '.'),
       costoEstandar: CostoEstandar.fromInput(_costController.text) == null
@@ -1032,8 +1055,7 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
               children: [
                 VariantSuppliersSummary(
                   repository: repository,
-                  proveedores: _suppliers ?? const [],
-                  priceBasis: _supplierPriceBasis,
+                  proveedores: _alternativeSuppliers,
                 ),
                 if (!widget.preview) ...[
                   const SizedBox(height: 12),
@@ -1041,7 +1063,9 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                     key: const Key('manage_variant_suppliers_button'),
                     onPressed: _openSuppliersEditor,
                     icon: const Icon(Icons.local_shipping_outlined),
-                    label: const Text('ADMINISTRAR PROVEEDORES'),
+                    label: Text(
+                      'OTROS PROVEEDORES (${_alternativeSuppliers.length})',
+                    ),
                   ),
                 ],
               ],
@@ -1065,6 +1089,52 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
     return 'Precio por ${_codec.formatAtomic(sale.priceReferenceQuantityAtomic!, unit)} ${unit.simbolo}.';
   }
 
+  List<ProveedorVariante> get _alternativeSuppliers => [
+    for (final relation in _suppliers ?? <ProveedorVariante>[])
+      if (relation.proveedorId != _currentSupplierId) relation,
+  ];
+
+  void _selectCurrentSupplier(String? id) {
+    setState(() {
+      _currentSupplierId = id;
+      _fillCostFromCurrentSupplier();
+    });
+  }
+
+  void _fillCostFromCurrentSupplier() {
+    if (_currentSupplierId == null || _costController.text.trim().isNotEmpty) {
+      return;
+    }
+    final quote = _suppliers
+        ?.where((s) => s.proveedorId == _currentSupplierId)
+        .firstOrNull;
+    if (quote != null) {
+      _costController.text = ProveedorPrecioInput.format(
+        quote.precioInformadoMenor,
+      );
+    }
+  }
+
+  /// El borrador comparte un único costo con el proveedor actual. Los comandos
+  /// existentes confirman ambos datos en el mismo evento de producto.
+  List<ProveedorVariante>? _suppliersForSave() {
+    final id = _currentSupplierId;
+    final cost = CostoEstandar.fromInput(_costController.text)?.unidadMenor;
+    if (id == null || cost == null) return _suppliers;
+    final prior = _suppliers?.where((s) => s.proveedorId == id).firstOrNull;
+    return ProveedorVariante.canonical([
+      ..._alternativeSuppliers,
+      if (prior?.precioInformadoMenor == cost)
+        prior!
+      else
+        ProveedorVariante(
+          proveedorId: id,
+          precioInformadoMenor: cost,
+          fechaInformadaMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+        ),
+    ]);
+  }
+
   Future<void> _openSuppliersEditor() async {
     final repository = widget.proveedorRepository;
     final config = widget.appConfigController;
@@ -1077,7 +1147,8 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
         builder: (_) => VariantSuppliersEditorScreen(
           repository: repository,
           config: config,
-          initialValue: _suppliers ?? const [],
+          initialValue: _alternativeSuppliers,
+          excludedSupplierId: _currentSupplierId,
           presentationLabel: _resourceLabel,
           priceBasis: _supplierPriceBasis,
         ),
@@ -1086,18 +1157,13 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
     if (result == null || !mounted) {
       return;
     }
-    if (_currentSupplierId != null &&
-        !result.proveedores.any((s) => s.proveedorId == _currentSupplierId)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Quita o sustituye explícitamente el proveedor actual antes de retirar su relación.',
-          ),
-        ),
-      );
-      return;
-    }
-    setState(() => _suppliers = result.proveedores);
+    setState(
+      () => _suppliers = ProveedorVariante.canonical([
+        for (final relation in _suppliers ?? <ProveedorVariante>[])
+          if (relation.proveedorId == _currentSupplierId) relation,
+        ...result.proveedores,
+      ]),
+    );
   }
 
   Future<void> _openRecipeEditor() async {

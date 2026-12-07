@@ -5,19 +5,32 @@ import '../../../application/config/app_config_controller.dart';
 import '../../../application/sync/models/sync_availability_snapshot.dart';
 import '../../../application/sync/sync_status_controller.dart';
 import '../../../core/di/injection.dart';
+import 'sync_status_screen.dart';
 
-/// Refleja la sincronización observada; solo el botón de comprobación inicia red.
-class ServerConnectionIndicator extends StatelessWidget {
+/// Refleja la sincronización observada; abrir la pantalla no inicia red.
+class ServerConnectionIndicator extends StatefulWidget {
   const ServerConnectionIndicator({
     super.key,
     this.compact = false,
     this.onOpen,
     this.onClose,
+    this.openRoute,
   });
 
   final bool compact;
   final Future<bool> Function()? onOpen;
   final VoidCallback? onClose;
+
+  /// Permite que el menú conserve su dueño de navegación y la barrera de Caja.
+  final Future<void> Function(WidgetBuilder)? openRoute;
+
+  @override
+  State<ServerConnectionIndicator> createState() =>
+      _ServerConnectionIndicatorState();
+}
+
+class _ServerConnectionIndicatorState extends State<ServerConnectionIndicator> {
+  bool _opening = false;
 
   @override
   Widget build(BuildContext context) {
@@ -62,15 +75,25 @@ class ServerConnectionIndicator extends StatelessWidget {
                   : Colors.orange,
               controller.label,
               onTap: () async {
-                if (onOpen != null && !await onOpen!()) return;
-                if (!context.mounted) return;
+                if (_opening) return;
+                _opening = true;
+                var opened = false;
                 try {
-                  await showDialog<void>(
-                    context: context,
-                    builder: (_) => _SyncDetails(controller: controller),
-                  );
+                  Widget screen(BuildContext _) =>
+                      SyncStatusScreen(controller: controller);
+                  if (widget.openRoute case final open?) {
+                    await open(screen);
+                    return;
+                  }
+                  if (widget.onOpen != null && !await widget.onOpen!()) return;
+                  opened = true;
+                  if (!context.mounted) return;
+                  await Navigator.of(
+                    context,
+                  ).push<void>(MaterialPageRoute(builder: screen));
                 } finally {
-                  onClose?.call();
+                  _opening = false;
+                  if (opened) widget.onClose?.call();
                 }
               },
             );
@@ -88,15 +111,15 @@ class ServerConnectionIndicator extends StatelessWidget {
     VoidCallback? onTap,
   }) {
     final content = Row(
-      mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+      mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
       children: [
         Icon(icon, color: color, size: 20),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             label,
-            maxLines: compact ? 2 : null,
-            overflow: compact ? TextOverflow.ellipsis : null,
+            maxLines: widget.compact ? 2 : null,
+            overflow: widget.compact ? TextOverflow.ellipsis : null,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
@@ -109,16 +132,16 @@ class ServerConnectionIndicator extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            constraints: compact
+            constraints: widget.compact
                 ? BoxConstraints(
                     maxWidth: (MediaQuery.sizeOf(context).width * 0.4)
                         .clamp(0, 190)
                         .toDouble(),
                   )
                 : null,
-            width: compact ? null : double.infinity,
+            width: widget.compact ? null : double.infinity,
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 8 : 16,
+              horizontal: widget.compact ? 8 : 16,
               vertical: 12,
             ),
             child: content,
@@ -127,92 +150,4 @@ class ServerConnectionIndicator extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SyncDetails extends StatelessWidget {
-  const _SyncDetails({required this.controller});
-  final SyncStatusController controller;
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
-    builder: (context, _) {
-      final verified = controller.verifiedAt?.toLocal();
-      final problems = controller.local?.problems;
-      return AlertDialog(
-        title: const Text('Sincronización de este dispositivo'),
-        content: SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(controller.label),
-                const SizedBox(height: 16),
-                Text(
-                  'Cambios por enviar: ${controller.local?.pending ?? 'Consultando…'}',
-                ),
-                Text(
-                  'Recepción de cambios: ${controller.isCurrent
-                      ? 'Al día'
-                      : controller.busy
-                      ? 'Comprobando…'
-                      : 'Por comprobar'}',
-                ),
-                Text(
-                  'Problemas por atender: ${problems?.length ?? 'Consultando…'}',
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  verified == null
-                      ? 'Sin comprobación vigente.'
-                      : 'Última comprobación exitosa: ${MaterialLocalizations.of(context).formatShortDate(verified)} ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(verified), alwaysUse24HourFormat: true)}',
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Confirma este dispositivo con el servidor. Otros equipos pueden tener cambios pendientes de enviar.',
-                ),
-                if (controller.error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(controller.error!),
-                ],
-                if (controller.availability.message != null &&
-                    !controller.availability.isAvailable)
-                  Text(controller.availability.message!),
-                if (problems != null && problems.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: const Text('Ver problemas'),
-                    children: problems
-                        .map(
-                          (p) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(p.reason),
-                            subtitle: SelectableText(
-                              '${p.eventType}\n${p.eventId}',
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cerrar'),
-          ),
-          FilledButton(
-            onPressed: controller.busy ? null : () => controller.checkNow(),
-            child: const Text('Comprobar ahora'),
-          ),
-        ],
-      );
-    },
-  );
 }

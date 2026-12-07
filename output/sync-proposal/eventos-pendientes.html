@@ -1,0 +1,119 @@
+<div id="pos-sync-proposal" lang="es">
+  <style>
+    #pos-sync-proposal{--pos-bg:light-dark(#faf9fc,#18171c);--pos-surface:light-dark(#ffffff,#242229);--pos-ink:light-dark(#242129,#f1edf5);--pos-secondary:light-dark(#625d69,#c0b8ca);--pos-line:light-dark(#ded8e5,#47414f);--pos-brand:light-dark(#6750a4,#c8b5f5);--pos-on-brand:light-dark(#ffffff,#281447);--pos-soft:light-dark(#eee7fa,#3c3050);--pos-alert:light-dark(#fff1d5,#44351b);--pos-alert-ink:light-dark(#744800,#f4d494);color:var(--pos-ink);font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+    #pos-sync-proposal *{box-sizing:border-box}
+    #pos-sync-proposal .screen{background:var(--pos-bg);border:1px solid var(--pos-line);border-radius:20px;overflow:hidden}
+    #pos-sync-proposal .top{padding:22px 24px 16px;background:var(--pos-surface)}
+    #pos-sync-proposal .title{font-size:22px;font-weight:600;margin:0}
+    #pos-sync-proposal p{margin:0}
+    #pos-sync-proposal .small{font-size:12px;color:var(--pos-secondary)}
+    #pos-sync-proposal .heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-right:75px}
+    #pos-sync-proposal .sample{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--pos-secondary)}
+    #pos-sync-proposal .connection{margin-top:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    #pos-sync-proposal .connection svg{width:18px;height:18px;color:var(--pos-brand)}
+    #pos-sync-proposal .body{padding:20px 24px}
+    #pos-sync-proposal .summary{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px}
+    #pos-sync-proposal .number{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+    #pos-sync-proposal .actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+    #pos-sync-proposal button{font:inherit;border-radius:22px;padding:9px 15px;background:var(--pos-surface);color:var(--pos-brand);border:1px solid var(--pos-line);cursor:pointer;min-height:42px}
+    #pos-sync-proposal button.primary{background:var(--pos-brand);color:var(--pos-on-brand);border-color:var(--pos-brand)}
+    #pos-sync-proposal button:disabled{opacity:.5;cursor:default}
+    #pos-sync-proposal button:focus-visible,#pos-sync-proposal summary:focus-visible{outline:2px solid var(--pos-brand);outline-offset:3px}
+    #pos-sync-proposal .tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--pos-line);padding-bottom:10px}
+    #pos-sync-proposal .tabs button{border:0;background:transparent;border-radius:12px;padding:9px 12px;color:var(--pos-secondary)}
+    #pos-sync-proposal .tabs button[aria-selected="true"]{background:var(--pos-soft);color:var(--pos-ink)}
+    #pos-sync-proposal .panel{padding-top:14px}
+    #pos-sync-proposal .row{padding:13px 0;border-bottom:1px solid var(--pos-line)}
+    #pos-sync-proposal summary{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none;min-height:44px}
+    #pos-sync-proposal summary::-webkit-details-marker{display:none}
+    #pos-sync-proposal .row-title{font-weight:600}
+    #pos-sync-proposal .status{font-size:12px;background:var(--pos-soft);color:var(--pos-ink);border-radius:8px;padding:4px 8px;flex-shrink:0}
+    #pos-sync-proposal .status.wait{background:var(--pos-alert);color:var(--pos-alert-ink)}
+    #pos-sync-proposal .detail{padding-top:12px;display:grid;gap:8px;color:var(--pos-secondary)}
+    #pos-sync-proposal .detail strong{color:var(--pos-ink);font-weight:500}
+    #pos-sync-proposal .notice{padding:12px 14px;background:var(--pos-alert);color:var(--pos-alert-ink);border-radius:12px;margin:12px 0}
+    #pos-sync-proposal .recover{display:grid;gap:13px}
+    #pos-sync-proposal .recover h3{font-size:15px;margin:0 0 4px}
+    #pos-sync-proposal .recover article{padding:12px 0;border-bottom:1px solid var(--pos-line)}
+    #pos-sync-proposal .recover button{margin-top:9px}
+    #pos-sync-proposal .feedback{color:var(--pos-secondary);font-size:12px;margin-top:16px;min-height:18px}
+    #pos-sync-proposal [hidden]{display:none!important}
+    @media(max-width:480px){#pos-sync-proposal .body,#pos-sync-proposal .top{padding:16px}#pos-sync-proposal summary{align-items:flex-start;flex-direction:column;gap:7px}#pos-sync-proposal .summary{gap:18px}#pos-sync-proposal .heading{padding-right:65px}}
+  </style>
+  <section class="screen" aria-label="Propuesta de pantalla de sincronización">
+    <header class="top">
+      <div class="sample">Propuesta · datos de ejemplo</div>
+      <div class="heading"><h2 class="title">Sincronización</h2></div>
+      <p class="small">Este dispositivo · Caja principal</p>
+      <div class="connection"><i data-lucide="cloud-check" aria-hidden="true"></i><span>Servidor disponible</span><span class="small">· Confirmación de envíos incompleta</span></div>
+    </header>
+    <div class="body">
+      <div class="summary">
+        <div><div class="number" id="pos-pending">4</div><div class="small">Por enviar</div></div>
+        <div><div class="number">1</div><div class="small">Requiere atención</div></div>
+        <div><div class="number" id="pos-oldest">2 h</div><div class="small">Pendiente más antiguo</div></div>
+      </div>
+      <div class="actions"><button type="button" class="primary" id="pos-retry">Sincronizar ahora</button><button type="button" id="pos-diagnostic">Exportar diagnóstico</button></div>
+      <div class="tabs" role="tablist" aria-label="Estado de los eventos">
+        <button type="button" role="tab" aria-selected="true" aria-controls="pos-queue" id="pos-tab-queue">Por enviar</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pos-attention" id="pos-tab-attention">Requieren atención</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pos-recovery" id="pos-tab-recovery">Recuperación</button>
+      </div>
+      <section class="panel" role="tabpanel" id="pos-queue" aria-labelledby="pos-tab-queue">
+        <p class="small">Orden de creación · Toca un cambio para ver el motivo</p>
+        <details class="row" data-ready>
+          <summary><span><span class="row-title">Crear categoría «Bebidas»</span><br><span class="small">Hace 2 h · Cambio #1041</span></span><span class="status">Listo para enviar</span></summary>
+          <div class="detail"><p><strong>Guardado localmente.</strong> Falta confirmación del servidor.</p><p>Acción: reintentar el mismo evento conservando su identificador.</p><p class="small">Tipo: categoria_creada · ID: ejemplo-categoria-1041</p></div>
+        </details>
+        <details class="row" data-ready>
+          <summary><span><span class="row-title">Crear producto «Agua 1 L»</span><br><span class="small">Hace 1 h 58 min · Cambio #1042</span></span><span class="status wait">Espera otro cambio</span></summary>
+          <div class="detail"><p><strong>Depende de «Crear categoría Bebidas» (#1041).</strong></p><p>Acción: confirmar primero la categoría y después enviar este producto.</p><p class="small">Tipo: producto_creado · ID: ejemplo-producto-1042</p></div>
+        </details>
+        <details class="row" open>
+          <summary><span><span class="row-title">Cambiar oferta de «Café 250 g»</span><br><span class="small">Hace 48 min · Cambio #1043</span></span><span class="status wait">Servidor incompatible</span></summary>
+          <div class="detail"><p><strong>El servidor no admite esta versión de precios de oferta.</strong></p><p>Acción: actualizar el servidor y volver a sincronizar.</p><p class="small">Tipo: producto_actualizado · Capacidad requerida: offer_pricing_v2</p></div>
+        </details>
+        <details class="row" data-ready>
+          <summary><span><span class="row-title">Confirmar venta #0284</span><br><span class="small">Hace 25 min · Cambio #1044</span></span><span class="status">Listo para enviar</span></summary>
+          <div class="detail"><p><strong>Guardada localmente.</strong> Falta confirmación del servidor.</p><p>Acción: enviar cuando sus dependencias estén confirmadas.</p><p class="small">Tipo: venta_confirmada · ID: ejemplo-venta-1044</p></div>
+        </details>
+      </section>
+      <section class="panel" role="tabpanel" id="pos-attention" aria-labelledby="pos-tab-attention" hidden>
+        <details class="row" open>
+          <summary><span><span class="row-title">Cambiar precio de «Leche 1 L»</span><br><span class="small">Hace 3 h · Cambio #1040</span></span><span class="status wait">En conflicto</span></summary>
+          <div class="detail"><p><strong>El producto cambió en otro dispositivo.</strong></p><p>El servidor conserva una versión posterior a la que se usó al editar.</p><p>Acción sugerida: revisar el precio vigente y registrar una nueva edición si corresponde.</p><p class="small">No se reenvía automáticamente como si fuera un cambio nuevo.</p></div>
+        </details>
+      </section>
+      <section class="panel recover" role="tabpanel" id="pos-recovery" aria-labelledby="pos-tab-recovery" hidden>
+        <div class="notice">Conserva una copia antes de reinstalar. El servidor no puede devolver eventos que nunca recibió.</div>
+        <article><h3>Respaldo para reinstalar este dispositivo</h3><p class="small">Base local completa, historial y pendientes. Incluye las dependencias necesarias para recuperar el trabajo.</p><button type="button" data-recovery="backup">Guardar respaldo local</button></article>
+        <article><h3>Recuperar en una instalación limpia</h3><p class="small">Validar respaldo, negocio y servidor de destino; mostrar qué se recuperará antes de confirmar.</p><button type="button" data-recovery="restore">Revisar respaldo para recuperar</button></article>
+        <article><h3>Se reinstaló el servidor</h3><p class="small">Usar un proceso separado de recuperación del servidor y revisar también el historial confirmado.</p><button type="button" data-recovery="server">Ver recuperación del servidor</button></article>
+      </section>
+      <p class="feedback" id="pos-feedback" role="status" aria-live="polite">Simulación interactiva · no envía ni modifica datos reales.</p>
+    </div>
+  </section>
+  <script>
+    (()=>{
+      const root=document.getElementById('pos-sync-proposal');
+      const feedback=root.querySelector('#pos-feedback');
+      const tabs=Array.from(root.querySelectorAll('[role="tab"]'));
+      function showTab(tab){tabs.forEach(t=>{const active=t===tab;t.setAttribute('aria-selected',String(active));root.querySelector('#'+t.getAttribute('aria-controls')).hidden=!active;});}
+      tabs.forEach((tab,index)=>{
+        tab.addEventListener('click',()=>showTab(tab));
+        tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length;showTab(tabs[next]);tabs[next].focus();});
+      });
+      root.querySelector('#pos-retry').addEventListener('click',e=>{
+        root.querySelectorAll('[data-ready]').forEach(row=>{row.hidden=true;});
+        root.querySelector('#pos-pending').textContent='1';
+        root.querySelector('#pos-oldest').textContent='48 min';
+        e.currentTarget.disabled=true;
+        e.currentTarget.textContent='Reintento simulado';
+        feedback.textContent='Ejemplo: 3 cambios confirmados en orden. Queda 1 pendiente por compatibilidad y 1 conflicto por revisar.';
+      });
+      root.querySelector('#pos-diagnostic').addEventListener('click',()=>{feedback.textContent='Propuesta de diagnóstico: destino, versiones, eventos afectados, dependencias, etapa del fallo y respuesta del servidor. Sin credenciales.';});
+      const messages={backup:'Propuesta: crear una captura consistente de la base y guardarla fuera de la instalación. Verificar su integridad antes de darla por respaldada.',restore:'Propuesta: revisar integridad, modo, negocio, destino y duplicados. Recuperar en una base vacía y conservar las identidades originales.',server:'La recuperación de un servidor vacío requiere su propio procedimiento. Reenviar solo los pendientes no restaura el historial confirmado.'};
+      root.querySelectorAll('[data-recovery]').forEach(button=>button.addEventListener('click',()=>{feedback.textContent=messages[button.dataset.recovery];}));
+    })();
+  </script>
+</div>

@@ -1,3 +1,4 @@
+import 'sync_event_dependencies.dart';
 import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'supplier_order_operation.dart';
 import 'payloads/recurso_inventario_eliminado_payload.dart';
@@ -7,12 +8,7 @@ import 'synced_event_history.dart';
 import 'payloads/proveedor_creado_payload.dart';
 import 'payloads/proveedor_actualizado_payload.dart';
 import 'sync_health_service.dart';
-import 'payloads/caja_abierta_payload.dart';
 import 'payloads/caja_compartida_actualizada_payload.dart';
-import 'payloads/caja_cerrada_payload.dart';
-import 'payloads/cliente_actualizado_payload.dart';
-import 'payloads/abono_cliente_registrado_payload.dart';
-import 'payloads/venta_confirmada_payload.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -20,14 +16,9 @@ import 'package:http/http.dart' as http;
 import 'exceptions/sync_push_exception.dart';
 import 'models/sync_event.dart';
 import 'models/sync_push_report.dart';
-import 'payloads/categoria_actualizada_payload.dart';
-import 'payloads/categoria_eliminada_payload.dart';
-import 'payloads/categoria_movida_payload.dart';
 import 'payloads/producto_creado_payload.dart';
 import 'payloads/producto_actualizado_payload.dart';
-import 'payloads/movimiento_financiero_registrado_payload.dart';
 import 'payloads/movimiento_inventario_registrado_payload.dart';
-import 'payloads/recurso_inventario_actualizado_payload.dart';
 import 'sync_conflict_projection_cleaner.dart';
 import 'sync_endpoint_config.dart';
 import 'sync_persistence.dart';
@@ -109,7 +100,7 @@ class SyncPushService {
                           e.eventType,
                         ),
                       ))) ||
-              _dependsOnEventIds(event, pendingEventIds) ||
+              SyncEventDependencies.of(event).any(pendingEventIds.contains) ||
               (SupplierOrderOperation.eventTypes.contains(event.eventType) &&
                   orderRefs.any(
                     (ref) =>
@@ -434,7 +425,9 @@ class SyncPushService {
     conflictedEventIds.addAll(rejectedIds);
     var waitingConflicts = 0;
     for (final event in waitingEvents) {
-      if (!_dependsOnEventIds(event, conflictedEventIds)) continue;
+      if (!SyncEventDependencies.of(event).any(conflictedEventIds.contains)) {
+        continue;
+      }
 
       await _syncPersistence.updateEventSyncStatus(
         event.eventId,
@@ -446,103 +439,6 @@ class SyncPushService {
       waitingConflicts++;
     }
     return waitingConflicts;
-  }
-
-  bool _dependsOnEventIds(SyncEvent event, Set<String> eventIds) {
-    if (SupplierOrderOperation.eventTypes.contains(event.eventType)) {
-      return eventIds.contains(
-        SupplierOrderOperation.decode(event).baseEventId,
-      );
-    }
-    if (SaleAdjustmentSyncContract.supports(event.eventType)) {
-      return SaleAdjustmentSyncContract.dependencies(
-        event,
-      ).any(eventIds.contains);
-    }
-    switch (event.eventType) {
-      case CajaCompartidaActualizadaPayload.eventType:
-        return CajaCompartidaActualizadaPayload.fromJson(
-          event.payload,
-        ).dependencyEventIds.any(eventIds.contains);
-      case CajaAbiertaPayload.eventType:
-        return CajaAbiertaPayload.fromJson(
-          event.payload,
-        ).dependencyEventIds.any(eventIds.contains);
-      case CajaCerradaPayload.eventType:
-        return CajaCerradaPayload.fromJson(
-          event.payload,
-        ).dependencyEventIds.any(eventIds.contains);
-      case SupplierOrderLayoutSavedPayload.eventType:
-        final p = SupplierOrderLayoutSavedPayload.fromJson(event.payload);
-        return [...p.dependencyEventIds, ?p.baseEventId].any(eventIds.contains);
-      case ProveedorActualizadoPayload.eventType:
-        return eventIds.contains(
-          ProveedorActualizadoPayload.fromJson(event.payload).baseEventId,
-        );
-      case ClienteActualizadoPayload.eventType:
-        return eventIds.contains(
-          ClienteActualizadoPayload.fromJson(event.payload).baseEventId,
-        );
-      case AbonoClienteRegistradoPayload.eventType:
-        return AbonoClienteRegistradoPayload.fromJson(
-          event.payload,
-        ).dependencyEventIds.any(eventIds.contains);
-      case VentaConfirmadaPayload.eventType:
-        return VentaConfirmadaPayload.fromJson(
-          event.payload,
-        ).dependencyEventIds.any(eventIds.contains);
-      case CategoriaActualizadaPayload.eventType:
-        final payload = CategoriaActualizadaPayload.fromJson(event.payload);
-        return eventIds.contains(payload.baseEventId);
-      case CategoriaMovidaPayload.eventType:
-        final payload = CategoriaMovidaPayload.fromJson(event.payload);
-        return eventIds.contains(payload.baseEventId) ||
-            eventIds.contains(payload.categoriaDesplazadaBaseEventId);
-      case CategoriaEliminadaPayload.eventType:
-        final payload = CategoriaEliminadaPayload.fromJson(event.payload);
-        return eventIds.contains(payload.baseEventId) ||
-            payload.categoriasDesplazadas.any(
-              (category) => eventIds.contains(category.baseEventId),
-            );
-      case ProductoActualizadoPayload.eventType:
-        return ProductoActualizadoPayload.fromJson(
-          event.payload,
-        ).dependencyEventIds.any(eventIds.contains);
-      case ProductoCreadoPayload.eventType:
-        final payload = ProductoCreadoPayload.fromJson(event.payload);
-        return payload.dependenciasProveedores.any(
-              (d) => eventIds.contains(d.dependsOnEventId),
-            ) ||
-            switch (payload.dependenciaCategoria?.dependsOnEventId) {
-              final dependencyEventId? => eventIds.contains(dependencyEventId),
-              null => false,
-            } ||
-            payload.dependenciasInventario.any(
-              (dependency) =>
-                  dependency.dependsOnEventId != null &&
-                  eventIds.contains(dependency.dependsOnEventId),
-            );
-      case RecursoInventarioEliminadoPayload.eventType:
-        return eventIds.contains(
-          RecursoInventarioEliminadoPayload.fromJson(event.payload).baseEventId,
-        );
-      case RecursoInventarioActualizadoPayload.eventType:
-        final payload = RecursoInventarioActualizadoPayload.fromJson(
-          event.payload,
-        );
-        return eventIds.contains(payload.baseEventId);
-      case MovimientoInventarioRegistradoPayload.eventType:
-        final payload = MovimientoInventarioRegistradoPayload.fromJson(
-          event.payload,
-        );
-        return eventIds.contains(payload.baseEventId);
-      case MovimientoFinancieroRegistradoPayload.eventType:
-        return MovimientoFinancieroRegistradoPayload.fromJson(
-          event.payload,
-        ).dependencyEventIds.any(eventIds.contains);
-      default:
-        return false;
-    }
   }
 
   Future<http.Response> _postEvents(List<SyncEvent> events) async {

@@ -54,6 +54,8 @@ class SyncAvailabilityMonitor {
   var _isStarted = false;
   var _runAgain = false;
   var _failureCount = 0;
+  var _lifecycle = 0;
+  Set<String> _observedPendingIds = {};
 
   Stream<SyncAvailabilitySnapshot> get snapshots => _snapshots.stream;
 
@@ -68,9 +70,12 @@ class SyncAvailabilityMonitor {
     _pendingEventsSubscription = _syncPersistence.watchPendingEvents().listen((
       events,
     ) {
-      if (events.isEmpty) return;
-
-      requestServerCheck();
+      if (!_isStarted) return;
+      final ids = events.map((e) => e.eventId).toSet();
+      final hasNewEvents = ids.difference(_observedPendingIds).isNotEmpty;
+      _observedPendingIds = ids;
+      // Cambiar el motivo o retirar un evento no debe saltarse el backoff.
+      if (hasNewEvents) requestServerCheck();
     });
     _wifiConnectionSubscription = _wifiConnectivity.wifiConnectionChanges
         .listen(_handleWifiConnectionChanged);
@@ -82,7 +87,10 @@ class SyncAvailabilityMonitor {
   }
 
   Future<void> stop() async {
+    _lifecycle++;
     _isStarted = false;
+    _runAgain = false;
+    _observedPendingIds = {};
     _retryTimer?.cancel();
     _retryTimer = null;
     _orchestrator.stopRealtimeListener();
@@ -154,7 +162,9 @@ class SyncAvailabilityMonitor {
   }
 
   Future<void> _checkAndSyncOnce() async {
+    final lifecycle = _lifecycle;
     if (!await _canAttemptServerCheck()) return;
+    if (lifecycle != _lifecycle) return;
 
     _publish(
       const SyncAvailabilitySnapshot(status: SyncAvailabilityStatus.checking),
@@ -162,29 +172,34 @@ class SyncAvailabilityMonitor {
 
     try {
       final health = await _healthService.check();
+      if (lifecycle != _lifecycle) return;
       if (!health.isAvailable) {
         _handleHealthFailure(health);
         return;
       }
 
-      await _runSyncAfterSuccessfulHealth(health);
+      await _runSyncAfterSuccessfulHealth(health, lifecycle);
     } on SyncHealthException catch (error) {
-      _handleUnavailable(error.message);
+      if (lifecycle == _lifecycle) _handleUnavailable(error.message);
     } catch (error) {
-      _handleUnavailable('Error comprobando disponibilidad: $error');
+      if (lifecycle == _lifecycle) {
+        _handleUnavailable('Error comprobando disponibilidad: $error');
+      }
     }
   }
 
-  Future<void> _runSyncAfterSuccessfulHealth(SyncHealthCheck health) async {
+  Future<void> _runSyncAfterSuccessfulHealth(
+    SyncHealthCheck health,
+    int lifecycle,
+  ) async {
     if (_requiresWifiForDetection && _isWifiConnected == false) {
       _handleWifiUnavailable();
       return;
     }
 
-    _resetBackoff();
-
     try {
       final pendingEvents = await _syncPersistence.pendingEvents();
+      if (lifecycle != _lifecycle) return;
       if (pendingEvents.isNotEmpty) {
         await _orchestrator.pushPendingEvents(
           latestServerSequence: health.latestServerSequence,
@@ -198,11 +213,32 @@ class SyncAvailabilityMonitor {
         }
       }
 
-      markServerAvailable(latestServerSequence: health.latestServerSequence);
+      final remaining = await _syncPersistence.pendingEvents();
+      if (lifecycle != _lifecycle) return;
+      if (remaining.isEmpty) {
+        markServerAvailable(latestServerSequence: health.latestServerSequence);
+      } else {
+        final remainingIds = remaining.map((e) => e.eventId).toSet();
+        final madeProgress = pendingEvents.any(
+          (e) => !remainingIds.contains(e.eventId),
+        );
+        if (madeProgress) _resetBackoff();
+        _orchestrator.startRealtimeListener();
+        _publish(
+          SyncAvailabilitySnapshot(
+            status: SyncAvailabilityStatus.available,
+            message: madeProgress
+                ? 'Se avanzó en el envío. Quedan ${remaining.length} eventos por confirmar.'
+                : 'El servidor responde, pero quedan ${remaining.length} eventos sin confirmar. Revisa su diagnóstico.',
+            latestServerSequence: health.latestServerSequence,
+            nextRetryAt: _scheduleRetry(),
+          ),
+        );
+      }
     } on SyncPullException catch (error) {
-      _handleUnavailable(error.message);
+      if (lifecycle == _lifecycle) _handleUnavailable(error.message);
     } on SyncPushException catch (error) {
-      _handleUnavailable(error.message);
+      if (lifecycle == _lifecycle) _handleUnavailable(error.message);
     }
   }
 

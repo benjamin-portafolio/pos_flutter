@@ -171,6 +171,110 @@ void main() {
       expect(monitor.snapshot.status, SyncAvailabilityStatus.available);
     },
   );
+  Future<void> addPending(String id) => eventDao.insertarEvento(
+    EventsCompanion.insert(
+      eventId: id,
+      aggregateType: 'test',
+      aggregateId: id,
+      eventType: 'test',
+      deviceId: 'device',
+      userId: 'user',
+      createdAtLocal: DateTime(2026),
+      payload: '{}',
+    ),
+  );
+
+  test('continúa en otra vuelta hasta confirmar la cola restante', () async {
+    await addPending('first');
+    await addPending('second');
+    orchestrator.onPush = () async {
+      final rows = await syncPersistence.pendingEvents();
+      await syncPersistence.updateEventSyncStatus(
+        rows.first.eventId,
+        'delivered',
+      );
+    };
+    final drained = monitor.snapshots.firstWhere(
+      (s) => s.isAvailable && s.nextRetryAt == null,
+    );
+    await monitor.checkNow();
+    expect(monitor.snapshot.nextRetryAt, isNotNull);
+    expect((await syncPersistence.pendingEvents()).length, 1);
+    await drained.timeout(const Duration(seconds: 2));
+    expect(orchestrator.pushCount, 2);
+    expect(await syncPersistence.pendingEvents(), isEmpty);
+  });
+
+  test('sin avance usa backoff creciente aunque health sea correcto', () async {
+    await monitor.dispose();
+    monitor = SyncAvailabilityMonitor(
+      syncPersistence: syncPersistence,
+      healthService: healthService,
+      orchestrator: orchestrator,
+      serverDetectionConfig: serverDetectionConfig,
+      wifiConnectivity: wifiConnectivity,
+      retryDelays: const [Duration(milliseconds: 40), Duration(seconds: 1)],
+    );
+    await addPending('stuck');
+    await monitor.checkNow();
+    final second = monitor.snapshots.firstWhere((s) => s.isAvailable);
+    await second.timeout(const Duration(seconds: 2));
+    expect(orchestrator.pushCount, 2);
+    expect(
+      monitor.snapshot.nextRetryAt!.difference(DateTime.now()),
+      greaterThan(const Duration(milliseconds: 700)),
+    );
+    await monitor.stop();
+    final count = orchestrator.pushCount;
+    await Future<void>.delayed(const Duration(milliseconds: 70));
+    expect(orchestrator.pushCount, count);
+  });
+
+  test('detener durante un envío no rearma timer ni realtime', () async {
+    await addPending('stuck');
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    orchestrator.onPush = () async {
+      entered.complete();
+      await release.future;
+    };
+    final running = monitor.checkNow();
+    await entered.future;
+    await monitor.stop();
+    release.complete();
+    await running;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(orchestrator.pushCount, 1);
+    expect(orchestrator.startRealtimeCount, 0);
+  });
+
+  test(
+    'actualizar el mismo pendiente no provoca un ciclo de envío inmediato',
+    () async {
+      await monitor.dispose();
+      monitor = SyncAvailabilityMonitor(
+        syncPersistence: syncPersistence,
+        healthService: healthService,
+        orchestrator: orchestrator,
+        serverDetectionConfig: serverDetectionConfig,
+        wifiConnectivity: wifiConnectivity,
+        retryDelays: const [Duration(seconds: 1)],
+      );
+      await addPending('stuck');
+      orchestrator.onPush = () => syncPersistence.updateEventSyncStatus(
+        'stuck',
+        'pending',
+        rejectionReason: 'Espera confirmación',
+      );
+      final attempted = monitor.snapshots.firstWhere((s) => s.isAvailable);
+      monitor.start();
+      await attempted.timeout(const Duration(seconds: 2));
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      // Puede coincidir la primera emisión con la comprobación de arranque.
+      expect(orchestrator.pushCount, lessThanOrEqualTo(2));
+      expect(monitor.snapshot.nextRetryAt, isNotNull);
+    },
+  );
 }
 
 SyncHealthCheck _availableHealth({required int latestServerSequence}) {
@@ -239,6 +343,7 @@ class _FakeSyncOrchestrator implements SyncOrchestrator {
   var startRealtimeCount = 0;
   var stopRealtimeCount = 0;
   var pushCount = 0;
+  Future<void> Function()? onPush;
   var pullCount = 0;
   final syncCalls = <String>[];
   final pullIfBehindTargets = <int>[];
@@ -282,6 +387,7 @@ class _FakeSyncOrchestrator implements SyncOrchestrator {
     pushCount++;
     pushLatestServerSequences.add(latestServerSequence);
     syncCalls.add('push');
+    await onPush?.call();
     return const SyncPushReport.empty();
   }
 }
