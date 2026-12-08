@@ -507,7 +507,9 @@ void main() {
       find.byKey(const Key('variant_sale_price_field')),
       '25',
     );
-    await tester.ensureVisible(find.byKey(const Key('variant_inventory_tracking_switch')));
+    await tester.ensureVisible(
+      find.byKey(const Key('variant_inventory_tracking_switch')),
+    );
     await tester.tap(
       find.byKey(const Key('variant_inventory_tracking_switch')),
     );
@@ -582,14 +584,16 @@ void main() {
         find.byKey(const Key('variant_margin_column')),
       );
       expect(saleColumn.top, closeTo(offerColumn.top, 0.1));
-      expect(offerColumn.top, closeTo(marginColumn.top, 0.1));
+      expect(offerColumn.top, closeTo(costColumn.top, 0.1));
+      expect(costColumn.top, closeTo(marginColumn.top, 0.1));
       final supplier = tester.getRect(
         find.byKey(const Key('variant_current_supplier_field')),
       );
       expect(supplier.top, greaterThan(saleColumn.bottom));
-      expect(costColumn.top, greaterThan(supplier.bottom));
+      expect(costColumn.bottom, lessThan(supplier.top));
       expect(saleColumn.right, lessThan(offerColumn.left));
-      expect(offerColumn.right, lessThan(marginColumn.left));
+      expect(offerColumn.right, lessThan(costColumn.left));
+      expect(costColumn.right, lessThan(marginColumn.left));
       expect(
         tester.getRect(find.byKey(const Key('variant_barcode_card'))).top,
         greaterThan(
@@ -614,6 +618,11 @@ void main() {
     await _editVariant(tester, 0, price: '10');
 
     expect(find.byTooltip('Sin costo estándar'), findsOneWidget);
+    expect(find.byTooltip('Sin proveedor asociado'), findsOneWidget);
+    expect(
+      tester.widget<Icon>(find.byKey(const Key('variant_supplier_icon'))).color,
+      Colors.grey,
+    );
     final icon = tester.widget<Icon>(
       find.byKey(const Key('variant_standard_cost_icon')),
     );

@@ -149,7 +149,7 @@ class _VariantSuppliersEditorScreenState
               Text(widget.priceBasis, key: const Key('supplier_price_basis')),
               const SizedBox(height: 8),
               const Text(
-                'Agrega proveedores alternativos y sus cotizaciones. El proveedor actual se elige junto al costo estándar. Para crear uno, usa la pestaña PROVEEDORES.',
+                'Agrega proveedores alternativos y sus cotizaciones. El proveedor actual se elige en el editor de la variante. Para crear uno, usa la pestaña PROVEEDORES.',
               ),
               if (_saveError != null) ...[
                 const SizedBox(height: 12),

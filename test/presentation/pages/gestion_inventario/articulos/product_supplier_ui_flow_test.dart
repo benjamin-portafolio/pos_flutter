@@ -158,6 +158,113 @@ void main() {
     );
   }
 
+  testWidgets(
+    'proveedor actual y costo compartido persisten juntos y sobreviven reinicio',
+    (tester) async {
+      try {
+        await inventory(tester);
+        final initial = await relations(tester);
+        final count = await eventCount(tester);
+        await article(tester);
+        await variant(tester);
+        await click(tester, 'variant_current_supplier_field');
+        await click(tester, 'choose_current_supplier_$otherId');
+        expect(await eventCount(tester), count);
+        await click(tester, 'save_variant_button');
+        await click(tester, 'save_article_button');
+        final added = await tester.runAsync(
+          () => h.repository.obtenerDetalle(productId),
+        );
+        expect(added!.variantes.single.currentSupplierId, otherId);
+        expect(added.variantes.single.costoEstandarMenor, 1000);
+        expect(
+          (await relations(
+            tester,
+          )).singleWhere((q) => q.proveedorId == otherId).precioInformadoMenor,
+          1000,
+        );
+        expect(
+          (await relations(
+            tester,
+          )).singleWhere((q) => q.proveedorId == supplierId),
+          initial.single,
+        );
+        expect(await eventCount(tester), count + 1);
+
+        await article(tester);
+        await variant(tester);
+        await tester.enterText(
+          find.byKey(const Key('variant_standard_cost_field')),
+          '18',
+        );
+        await click(tester, 'save_variant_button');
+        await click(tester, 'save_article_button');
+        expect(
+          (await relations(
+            tester,
+          )).singleWhere((q) => q.proveedorId == otherId).precioInformadoMenor,
+          1800,
+        );
+        expect(
+          (await relations(
+            tester,
+          )).singleWhere((q) => q.proveedorId == supplierId),
+          initial.single,
+        );
+        final previousCurrent = (await relations(
+          tester,
+        )).singleWhere((q) => q.proveedorId == otherId);
+
+        await article(tester);
+        await variant(tester);
+        await click(tester, 'variant_current_supplier_field');
+        await click(tester, 'choose_current_supplier_$supplierId');
+        await click(tester, 'save_variant_button');
+        await click(tester, 'save_article_button');
+        expect(
+          (await relations(tester))
+              .singleWhere((q) => q.proveedorId == supplierId)
+              .precioInformadoMenor,
+          1800,
+        );
+        expect(
+          (await relations(
+            tester,
+          )).singleWhere((q) => q.proveedorId == otherId),
+          previousCurrent,
+        );
+        expect(await eventCount(tester), count + 3);
+
+        await cleanup(tester);
+        await tester.runAsync(() async {
+          await h.dispose();
+          h = ProductSupplierHarness(
+            database: AppDatabase.forTesting(
+              NativeDatabase(File('${temp.path}/pos.sqlite')),
+            ),
+          );
+        });
+        final reopened = await tester.runAsync(
+          () => h.repository.obtenerDetalle(productId),
+        );
+        expect(reopened!.variantes.single.currentSupplierId, supplierId);
+        expect(reopened.variantes.single.costoEstandarMenor, 1800);
+        expect(
+          reopened.variantes.single.proveedores!.every(
+            (q) => q.precioInformadoMenor == 1800,
+          ),
+          isTrue,
+        );
+        final refs = await tester.runAsync(
+          () => h.db.select(h.db.eventRefs).get(),
+        );
+        expect(refs, isEmpty);
+      } finally {
+        await cleanup(tester);
+      }
+    },
+  );
+
   for (final level in ['selector', 'variante', 'artículo']) {
     testWidgets('cancelar $level conserva relaciones y eventos SQLite', (
       tester,
@@ -212,6 +319,16 @@ void main() {
         final initial = await relations(tester);
         final count = await eventCount(tester);
         await article(tester);
+        expect(find.byTooltip('Proveedor asociado'), findsOneWidget);
+        final supplierIndicator = tester.widget<Icon>(
+          find.byKey(const Key('variant_supplier_icon')),
+        );
+        expect(
+          supplierIndicator.color,
+          Theme.of(
+            tester.element(find.byKey(const Key('variant_supplier_icon'))),
+          ).colorScheme.primary,
+        );
         await variant(tester);
         await selector(tester);
         await click(tester, 'select_variant_supplier_$otherId');
@@ -275,6 +392,13 @@ void main() {
         await click(tester, 'select_variant_supplier_$supplierId');
         await click(tester, 'save_variant_suppliers_button');
         await click(tester, 'save_variant_button');
+        expect(find.byTooltip('Sin proveedor asociado'), findsOneWidget);
+        expect(
+          tester
+              .widget<Icon>(find.byKey(const Key('variant_supplier_icon')))
+              .color,
+          Colors.grey,
+        );
         await click(tester, 'save_article_button');
         await flush(tester);
         expect(await relations(tester), isEmpty);

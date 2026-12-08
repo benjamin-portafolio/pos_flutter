@@ -12,6 +12,51 @@ modos y compatibilidad se describe aquí y al final del documento.
 
 ## Reglas funcionales
 
+### Editor de variante: proveedor actual y costo compartido (2026-12-07)
+
+- El costo estándar conserva su lugar en la fila de precios, entre oferta y
+  margen. El selector de proveedor actual busca en
+  todo el catálogo local; elegir un proveedor lo establece como actual en el
+  borrador, sin tener que asociarlo previamente ni repetir la selección.
+- En Editar artículo, cada tarjeta de variante incluye un distintivo de
+  proveedor junto a los de costo, código de barras y seguimiento. Se activa
+  con cualquier proveedor asociado (actual o alternativo) y queda gris sin
+  asociación; refleja también los cambios del borrador.
+- Guardar la variante comparte el costo estándar con la cotización de ese
+  proveedor y crea la relación si falta. También se aplica al alta y al cambiar
+  proveedor sin cambiar el importe. Las demás cotizaciones se conservan.
+- Con costo vacío se recupera la cotización existente del proveedor elegido.
+  Si no existe, se exige capturar un costo; cero explícito es válido. Sin
+  proveedor actual, el costo estándar sigue siendo opcional.
+- Si el precio informado permanece igual se conserva su fecha; si cambia o
+  se crea la relación se registra la fecha del guardado. Guardar una variante
+  con un proveedor actual y precios anteriores distintos los iguala al costo
+  mostrado, incluso si el importe estándar no se editó.
+- «Otros proveedores» permite cotizaciones alternativas sin cambiar el actual.
+  Su editor excluye el proveedor actual, cuyo precio se captura únicamente en
+  el costo estándar. Retirar la asignación actual conserva sus cotizaciones.
+- Elegir y editar solo modifica el borrador. Cancelar conserva la base; el
+  guardado usa los comandos y eventos existentes de producto, sin escrituras
+  directas desde UI ni cambios de esquema. El alta de artículo confirma el
+  borrador al guardar el artículo; editar una variante utiliza el recorrido
+  de confirmación que ya ofrece el formulario.
+- Funciona offline en ambos modos. Se conservan las reglas de `event_refs` y
+  `delivery_status` de standalone/server_sync.
+
+Verificación del recorrido: `variant_suppliers_editor_test.dart` cubre catálogo
+con búsqueda, carga mientras el selector está abierto, alta en ambos modos y
+anchos 320/1024, actualización de costo, cambio de proveedor con el mismo
+importe, recuperación de cotización, cero, fechas, alternativas, retirada y
+cancelación. También revisa texto ampliado y teclado. En
+`product_supplier_ui_flow_test.dart`, el caso «proveedor actual y costo
+compartido persisten juntos y sobreviven reinicio» confirma tres guardados
+atómicos en SQLite persistente, reapertura y ausencia de `event_refs` y red en
+standalone. `standard_cost_primary_supplier_test.dart` conserva la regresión de
+comandos en ambos modos. No acredita un ensayo remoto con servidor instalado.
+
+Las reglas siguientes describen el contrato de relaciones y las fases previas;
+la captura de cotizaciones alternativas permanece independiente del estándar.
+
 - La relación pertenece a la variante. Una variante admite varios proveedores
   y un proveedor varias variantes; la pareja no se repite.
 - El proveedor tiene nombre obligatorio recortado, teléfono y notas opcionales
@@ -34,7 +79,7 @@ modos y compatibilidad se describe aquí y al final del documento.
   price_reference_quantity_atomic y su sale_unit_id. No se agrega otra unidad
   comercial ni conversión de empaque.
 - Proveedores coexisten con receta, vínculo directo o ausencia de seguimiento.
-  Capturar sus precios no modifica sale_price_minor, standard_cost_minor,
+  Capturar cotizaciones alternativas no modifica sale_price_minor, standard_cost_minor,
   saldos, movimientos, compras ni gastos.
 - Retirar una relación o dejar suppliers: [] no elimina el proveedor. No hay
   bajas de proveedores, proveedor preferido, múltiples monedas ni historial UI.

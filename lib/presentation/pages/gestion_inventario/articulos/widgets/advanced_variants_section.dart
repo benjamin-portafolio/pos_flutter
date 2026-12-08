@@ -111,6 +111,12 @@ class _VariantDraftCard extends StatelessWidget {
     final cost = _parsedCost(variant.costoEstandar);
     final hasCost = cost != null;
     final hasBarcode = variant.codigoBarras?.trim().isNotEmpty ?? false;
+    final hasSupplier =
+        (variant.proveedores?.isNotEmpty ?? false) ||
+        (variant.currentSupplier.establecer
+                ? variant.currentSupplier.valor
+                : variant.currentSupplierId) !=
+            null;
     return Card(
       margin: EdgeInsets.zero,
       color: highlighted ? colorScheme.secondaryContainer : null,
@@ -152,6 +158,15 @@ class _VariantDraftCard extends StatelessWidget {
                     label: hasBarcode
                         ? 'Código de barras registrado'
                         : 'Sin código de barras',
+                  ),
+                  const SizedBox(width: 8),
+                  _VariantIndicator(
+                    icon: Icons.local_shipping_outlined,
+                    iconKey: const Key('variant_supplier_icon'),
+                    active: hasSupplier,
+                    label: hasSupplier
+                        ? 'Proveedor asociado'
+                        : 'Sin proveedor asociado',
                   ),
                   const SizedBox(width: 8),
                   _VariantIndicator(

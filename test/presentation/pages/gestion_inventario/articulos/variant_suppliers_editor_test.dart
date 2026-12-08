@@ -103,6 +103,7 @@ void main() {
     await tester.pump();
     final target = find.byKey(Key(key));
     await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
@@ -401,22 +402,35 @@ void main() {
     );
   });
 
-
   Future<void> openCurrentSupplierEditor(
     WidgetTester tester,
     ArticuloFormVarianteResult? initial,
     ValueChanged<ArticuloFormVarianteResult> save,
   ) async {
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
-      body: TextButton(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VariantEditorScreen(
-          initialValue: initial, canDelete: false, existingNameKeys: const {},
-          inventoryUnit: piece, proveedorRepository: _Catalog.data(catalog),
-          appConfigController: config, onSave: (value) async => save(value),
-        ))),
-        child: const Text('Abrir variante'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => VariantEditorScreen(
+                    initialValue: initial,
+                    canDelete: false,
+                    existingNameKeys: const {},
+                    inventoryUnit: piece,
+                    proveedorRepository: _Catalog.data(catalog),
+                    appConfigController: config,
+                    onSave: (value) async => save(value),
+                  ),
+                ),
+              ),
+              child: const Text('Abrir variante'),
+            ),
+          ),
+        ),
       ),
-    ))));
+    );
     await tester.tap(find.text('Abrir variante'));
     await tester.pumpAndSettle();
   }
@@ -428,49 +442,90 @@ void main() {
 
   for (final mode in AppMode.values) {
     for (final width in [320.0, 1024.0]) {
-      testWidgets('proveedor nuevo del catálogo comparte costo en ${mode.name}, $width', (tester) async {
-        await tester.binding.setSurfaceSize(Size(width, 900));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        config.update(config.config.copyWith(mode: mode));
-        ArticuloFormVarianteResult? saved;
-        await openCurrentSupplierEditor(tester, null, (value) => saved = value);
-        await tester.enterText(find.byKey(const Key('variant_sale_price_field')), '25');
-        await tester.enterText(find.byKey(const Key('variant_standard_cost_field')), '18');
-        await click(tester, 'variant_current_supplier_field');
-        await tester.enterText(find.byKey(const Key('current_supplier_search')), 'sur');
-        expect(find.byKey(const Key('choose_current_supplier_$a')), findsNothing);
-        await click(tester, 'choose_current_supplier_$b');
-        expect(find.text('Proveedor Sur'), findsOneWidget);
-        expect(saved, isNull);
-        await click(tester, 'save_variant_button');
-        expect(saved!.currentSupplier.valor, b);
-        expect(saved!.costoEstandar, '18');
-        expect(saved!.proveedores!.single.precioInformadoMenor, 1800);
-        expect(saved!.proveedores!.single.proveedorId, b);
-        expect(tester.takeException(), isNull);
-      });
+      testWidgets(
+        'proveedor nuevo del catálogo comparte costo en ${mode.name}, $width',
+        (tester) async {
+          await tester.binding.setSurfaceSize(Size(width, 900));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          config.update(config.config.copyWith(mode: mode));
+          ArticuloFormVarianteResult? saved;
+          await openCurrentSupplierEditor(
+            tester,
+            null,
+            (value) => saved = value,
+          );
+          await tester.enterText(
+            find.byKey(const Key('variant_sale_price_field')),
+            '25',
+          );
+          await tester.enterText(
+            find.byKey(const Key('variant_standard_cost_field')),
+            '18',
+          );
+          await click(tester, 'variant_current_supplier_field');
+          await tester.enterText(
+            find.byKey(const Key('current_supplier_search')),
+            'sur',
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('choose_current_supplier_$a')),
+            findsNothing,
+          );
+          await click(tester, 'choose_current_supplier_$b');
+          expect(find.text('Proveedor Sur'), findsOneWidget);
+          expect(saved, isNull);
+          await click(tester, 'save_variant_button');
+          expect(saved!.currentSupplier.valor, b);
+          expect(saved!.costoEstandar, '18');
+          expect(saved!.proveedores!.single.precioInformadoMenor, 1800);
+          expect(saved!.proveedores!.single.proveedorId, b);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   }
 
-  for (final scenario in ['cambia costo', 'cambia proveedor', 'recupera costo', 'misma cotización']) {
-    testWidgets('costo compartido: $scenario conserva alternativas y fechas', (tester) async {
+  for (final scenario in [
+    'cambia costo',
+    'cambia proveedor',
+    'recupera costo',
+    'misma cotización',
+  ]) {
+    testWidgets('costo compartido: $scenario conserva alternativas y fechas', (
+      tester,
+    ) async {
       ArticuloFormVarianteResult? saved;
       final initial = ArticuloFormVarianteResult.conProveedores(
-        nombre: null, precioVenta: '25',
+        nombre: null,
+        precioVenta: '25',
         costoEstandar: scenario == 'recupera costo' ? null : '12.34',
-        currentSupplierId: a, proveedores: [quote(), quote(b, 900)],
+        currentSupplierId: a,
+        proveedores: [quote(), quote(b, 900)],
       );
-      await openCurrentSupplierEditor(tester, initial, (value) => saved = value);
+      await openCurrentSupplierEditor(
+        tester,
+        initial,
+        (value) => saved = value,
+      );
       if (scenario == 'cambia costo') {
-        await tester.enterText(find.byKey(const Key('variant_standard_cost_field')), '18,50');
+        await tester.enterText(
+          find.byKey(const Key('variant_standard_cost_field')),
+          '18,50',
+        );
       }
       if (scenario == 'cambia proveedor') await chooseCurrent(tester, b);
       await click(tester, 'save_variant_button');
       final id = scenario == 'cambia proveedor' ? b : a;
       final expected = scenario == 'cambia costo' ? 1850 : 1234;
-      final selected = saved!.proveedores!.singleWhere((q) => q.proveedorId == id);
+      final selected = saved!.proveedores!.singleWhere(
+        (q) => q.proveedorId == id,
+      );
       expect(selected.precioInformadoMenor, expected);
-      expect(saved!.costoEstandar, scenario == 'cambia costo' ? '18.50' : '12.34');
+      expect(
+        saved!.costoEstandar,
+        scenario == 'cambia costo' ? '18.50' : '12.34',
+      );
       final other = saved!.proveedores!.singleWhere((q) => q.proveedorId != id);
       expect(other, scenario == 'cambia proveedor' ? quote() : quote(b, 900));
       if (scenario == 'misma cotización' || scenario == 'recupera costo') {
@@ -481,57 +536,236 @@ void main() {
     });
   }
 
-  testWidgets('sin cotización exige costo y acepta cero explícito', (tester) async {
+  testWidgets('sin cotización exige costo y acepta cero explícito', (
+    tester,
+  ) async {
     ArticuloFormVarianteResult? saved;
-    await openCurrentSupplierEditor(tester,
-      const ArticuloFormVarianteResult(nombre: null, precioVenta: '25', costoEstandar: null),
+    await openCurrentSupplierEditor(
+      tester,
+      const ArticuloFormVarianteResult(
+        nombre: null,
+        precioVenta: '25',
+        costoEstandar: null,
+      ),
       (value) => saved = value,
     );
     await chooseCurrent(tester, b);
     await click(tester, 'save_variant_button');
     expect(saved, isNull);
-    expect(find.text('Captura el costo de compra para el proveedor actual.'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('variant_standard_cost_field')), '0');
+    expect(
+      find.text('Captura el costo de compra para el proveedor actual.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const Key('variant_standard_cost_field')),
+      '0',
+    );
     await click(tester, 'save_variant_button');
     expect(saved!.proveedores!.single.precioInformadoMenor, 0);
     expect(saved!.costoEstandar, '0');
   });
 
-  testWidgets('selección recupera cotización existente con costo vacío', (tester) async {
+  testWidgets('selección recupera cotización existente con costo vacío', (
+    tester,
+  ) async {
     ArticuloFormVarianteResult? saved;
-    await openCurrentSupplierEditor(tester,
-      ArticuloFormVarianteResult.conProveedores(nombre: null, precioVenta: '25', costoEstandar: null, proveedores: [quote()]),
+    await openCurrentSupplierEditor(
+      tester,
+      ArticuloFormVarianteResult.conProveedores(
+        nombre: null,
+        precioVenta: '25',
+        costoEstandar: null,
+        proveedores: [quote()],
+      ),
       (value) => saved = value,
     );
     await chooseCurrent(tester, a);
-    expect(tester.widget<TextFormField>(find.byKey(const Key('variant_standard_cost_field'))).controller!.text, '12.34');
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const Key('variant_standard_cost_field')),
+          )
+          .controller!
+          .text,
+      '12.34',
+    );
     await click(tester, 'save_variant_button');
     expect(saved!.proveedores!.single, quote());
   });
 
-  testWidgets('alternativas excluye actual y guarda su cotización junto al costo', (tester) async {
+  testWidgets(
+    'alternativas excluye actual y guarda su cotización junto al costo',
+    (tester) async {
+      ArticuloFormVarianteResult? saved;
+      await openCurrentSupplierEditor(
+        tester,
+        ArticuloFormVarianteResult.conProveedores(
+          nombre: null,
+          precioVenta: '25',
+          costoEstandar: '12.34',
+          currentSupplierId: a,
+          proveedores: [quote()],
+        ),
+        (value) => saved = value,
+      );
+      await click(tester, 'manage_variant_suppliers_button');
+      expect(find.byKey(const Key('select_variant_supplier_$a')), findsNothing);
+      await click(tester, 'select_variant_supplier_$b');
+      await tester.enterText(find.byKey(const Key('supplier_price_$b')), '9');
+      await click(tester, 'save_variant_suppliers_button');
+      expect(find.text('Distribuidora Norte'), findsOneWidget);
+      await click(tester, 'save_variant_button');
+      expect(saved!.currentSupplier.establecer, isFalse);
+      expect(saved!.proveedores, [quote(), isA<ProveedorVariante>()]);
+      expect(saved!.proveedores!.last.precioInformadoMenor, 900);
+      expect(saved!.proveedores!.first, quote());
+    },
+  );
+
+  testWidgets('retirar actual conserva cotizaciones y permite costo vacío', (
+    tester,
+  ) async {
     ArticuloFormVarianteResult? saved;
-    await openCurrentSupplierEditor(tester,
-      ArticuloFormVarianteResult.conProveedores(nombre: null, precioVenta: '25', costoEstandar: '12.34', currentSupplierId: a, proveedores: [quote()]),
+    await openCurrentSupplierEditor(
+      tester,
+      ArticuloFormVarianteResult.conProveedores(
+        nombre: null,
+        precioVenta: '25',
+        costoEstandar: '12.34',
+        currentSupplierId: a,
+        proveedores: [quote()],
+      ),
       (value) => saved = value,
     );
-    await click(tester, 'manage_variant_suppliers_button');
-    expect(find.byKey(const Key('select_variant_supplier_$a')), findsNothing);
-    await click(tester, 'select_variant_supplier_$b');
-    await tester.enterText(find.byKey(const Key('supplier_price_$b')), '9');
-    await click(tester, 'save_variant_suppliers_button');
-    expect(find.text('Distribuidora Norte'), findsOneWidget);
+    await click(tester, 'variant_current_supplier_field');
+    await tester.tap(find.text('Sin proveedor actual'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('variant_standard_cost_field')),
+      '',
+    );
     await click(tester, 'save_variant_button');
-    expect(saved!.currentSupplier.establecer, isFalse);
-    expect(saved!.proveedores, [quote(), isA<ProveedorVariante>()]);
-    expect(saved!.proveedores!.last.precioInformadoMenor, 900);
-    expect(saved!.proveedores!.first, quote());
+    expect(saved!.currentSupplier.establecer, isTrue);
+    expect(saved!.currentSupplier.valor, isNull);
+    expect(saved!.costoEstandar, isNull);
+    expect(saved!.proveedores, [quote()]);
   });
 
-  testWidgets('cancelar selección o variante no confirma proveedor ni costo', (tester) async {
+  testWidgets('selector recibe catálogo mientras está abierto', (tester) async {
+    final stream = StreamController<List<Proveedor>>.broadcast();
+    addTearDown(stream.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VariantEditorScreen(
+          initialValue: null,
+          canDelete: false,
+          existingNameKeys: const {},
+          inventoryUnit: piece,
+          proveedorRepository: _Catalog(stream.stream),
+        ),
+      ),
+    );
+    final field = find.byKey(const Key('variant_current_supplier_field'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pump();
+    stream.add(catalog);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('choose_current_supplier_$b')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 1024.0]) {
+    testWidgets('proveedor y costo: layout $width con texto grande y teclado', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final boundary = GlobalKey();
+      final keyboard = ValueNotifier<double>(0);
+      addTearDown(keyboard.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(fontFamily: previewFonts == null ? null : 'Roboto'),
+          builder: (context, child) => ValueListenableBuilder<double>(
+            valueListenable: keyboard,
+            builder: (context, inset, _) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.5),
+                viewInsets: EdgeInsets.only(bottom: inset),
+              ),
+              child: RepaintBoundary(key: boundary, child: child!),
+            ),
+          ),
+          home: VariantEditorScreen(
+            initialValue: ArticuloFormVarianteResult.conProveedores(
+              nombre: 'Bolsa 500 g',
+              precioVenta: '25',
+              costoEstandar: '18',
+              currentSupplierId: a,
+              proveedores: [quote(a, 1800)],
+            ),
+            canDelete: false,
+            existingNameKeys: const {},
+            inventoryUnit: piece,
+            proveedorRepository: _Catalog.data(catalog),
+            appConfigController: config,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> capture(String suffix) async {
+        final output = Platform.environment['POS_SUPPLIER_PREVIEW_DIR'];
+        if (output == null) return;
+        final render =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final screenshot = await render.toImage();
+          final bytes = await screenshot.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          await Directory(output).create(recursive: true);
+          await File(
+            '$output/current-supplier-${width.toInt()}-$suffix.png',
+          ).writeAsBytes(bytes!.buffer.asUint8List());
+          screenshot.dispose();
+        });
+      }
+
+      expect(tester.takeException(), isNull);
+      await capture('editor');
+      await click(tester, 'variant_current_supplier_field');
+      keyboard.value = 280;
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('current_supplier_search')),
+        'Sur',
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await capture('search');
+      await click(tester, 'choose_current_supplier_$b');
+      expect(find.text('Proveedor Sur'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('cancelar selección o variante no confirma proveedor ni costo', (
+    tester,
+  ) async {
     ArticuloFormVarianteResult? saved;
-    await openCurrentSupplierEditor(tester,
-      ArticuloFormVarianteResult.conProveedores(nombre: null, precioVenta: '25', costoEstandar: '12.34', currentSupplierId: a, proveedores: [quote()]),
+    await openCurrentSupplierEditor(
+      tester,
+      ArticuloFormVarianteResult.conProveedores(
+        nombre: null,
+        precioVenta: '25',
+        costoEstandar: '12.34',
+        currentSupplierId: a,
+        proveedores: [quote()],
+      ),
       (value) => saved = value,
     );
     await click(tester, 'variant_current_supplier_field');
@@ -543,10 +777,26 @@ void main() {
     expect(saved, isNull);
   });
 
-  Widget variant({bool preview = false, SaleConfiguration sale = const UnitSaleConfiguration()}) => VariantEditorScreen(
-    initialValue: ArticuloFormVarianteResult.conProveedores(id: 'variant', nombre: 'Bolsa 500 g', precioVenta: '25', costoEstandar: '3', proveedores: [quote()]),
-    preview: preview, canDelete: false, existingNameKeys: {}, inventoryUnit: piece,
-    inventoryUnits: const [piece,kg], productName: 'Café', proveedorRepository: _Catalog.data(catalog), appConfigController: config, saleConfiguration: sale,
+  Widget variant({
+    bool preview = false,
+    SaleConfiguration sale = const UnitSaleConfiguration(),
+  }) => VariantEditorScreen(
+    initialValue: ArticuloFormVarianteResult.conProveedores(
+      id: 'variant',
+      nombre: 'Bolsa 500 g',
+      precioVenta: '25',
+      costoEstandar: '3',
+      proveedores: [quote()],
+    ),
+    preview: preview,
+    canDelete: false,
+    existingNameKeys: {},
+    inventoryUnit: piece,
+    inventoryUnits: const [piece, kg],
+    productName: 'Café',
+    proveedorRepository: _Catalog.data(catalog),
+    appConfigController: config,
+    saleConfiguration: sale,
   );
 
   testWidgets(

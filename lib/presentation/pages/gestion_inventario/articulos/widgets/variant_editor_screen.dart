@@ -273,7 +273,10 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                   ),
                   minimumSize: const Size.fromHeight(44),
                 ),
-                child: const Text('ELIMINAR'),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('ELIMINAR'),
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -291,7 +294,12 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                         dimension: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(widget.initialValue == null ? 'AGREGAR' : 'GUARDAR'),
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          widget.initialValue == null ? 'AGREGAR' : 'GUARDAR',
+                        ),
+                      ),
               ),
             ),
           ],
@@ -357,6 +365,20 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
+                        child: _CompactMoneyField(
+                          columnKey: const Key('variant_standard_cost_column'),
+                          fieldKey: const Key('variant_standard_cost_field'),
+                          label: 'Costo estándar',
+                          controller: _costController,
+                          readOnly: widget.preview,
+                          signed: true,
+                          textInputAction: TextInputAction.done,
+                          validator: _validateCost,
+                          onFieldSubmitted: (_) => _save(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
                         child: _CompactReadOnlyValue(
                           key: const Key('variant_margin_column'),
                           label: 'Margen estimado',
@@ -381,21 +403,10 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
                             : _selectCurrentSupplier,
                       ),
                       const SizedBox(height: 12),
-                      _CompactMoneyField(
-                        columnKey: const Key('variant_standard_cost_column'),
-                        fieldKey: const Key('variant_standard_cost_field'),
-                        label: 'Costo estándar',
-                        controller: _costController,
-                        readOnly: widget.preview,
-                        signed: true,
-                        textInputAction: TextInputAction.done,
-                        validator: _validateCost,
-                        onFieldSubmitted: (_) => _save(),
-                      ),
                       Text(
                         _currentSupplierId == null
                             ? 'Sin proveedor actual, el costo se guarda solo para la variante.'
-                            : 'También se guardará como precio de compra del proveedor actual.',
+                            : 'El costo estándar también se guardará como precio de compra del proveedor actual.',
                         key: const Key('variant_supplier_cost_hint'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
@@ -1049,27 +1060,24 @@ class _VariantEditorScreenState extends State<VariantEditorScreen> {
         if (!snapshot.hasData) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: _EditorCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                VariantSuppliersSummary(
-                  repository: repository,
-                  proveedores: _alternativeSuppliers,
-                ),
-                if (!widget.preview) ...[
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    key: const Key('manage_variant_suppliers_button'),
-                    onPressed: _openSuppliersEditor,
-                    icon: const Icon(Icons.local_shipping_outlined),
-                    label: Text(
-                      'OTROS PROVEEDORES (${_alternativeSuppliers.length})',
-                    ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              VariantSuppliersSummary(
+                repository: repository,
+                proveedores: _alternativeSuppliers,
+              ),
+              if (!widget.preview) ...[
+                TextButton.icon(
+                  key: const Key('manage_variant_suppliers_button'),
+                  onPressed: _openSuppliersEditor,
+                  icon: const Icon(Icons.local_shipping_outlined),
+                  label: Text(
+                    'Otros proveedores (${_alternativeSuppliers.length})',
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         );
       },

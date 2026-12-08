@@ -50,13 +50,7 @@ class _VariantSuppliersSummaryState extends State<VariantSuppliersSummary> {
         key: const Key('variant_suppliers_summary'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'OTROS PROVEEDORES',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          if (widget.proveedores.isEmpty)
-            const Text('Sin proveedores alternativos.')
-          else ...[
+          if (widget.proveedores.isNotEmpty) ...[
             if (snapshot.hasError)
               const Text('No se pudieron cargar los nombres de proveedores.'),
             for (final relation in widget.proveedores)
