@@ -1,3 +1,4 @@
+import '../../../application/recovery/recovery_json.dart';
 import '../../../application/sync/payloads/recurso_inventario_eliminado_payload.dart';
 import '../../../application/sync/sale_adjustment_sync_contract.dart';
 import '../../../application/commands/ventas/sale_adjustment_command_contract.dart';
@@ -40,6 +41,26 @@ class DriftSyncedEventStore implements SyncedEventStore {
               event,
             )) {
           throw StateError('Eco de ajuste con contenido incompatible.');
+        }
+        if (prior != null &&
+            [prior.aggregateType, event.aggregateType].any(
+              (t) => ['customer_card_batch', 'loyalty_program'].contains(t),
+            )) {
+          final old = SaleAdjustmentDao.event(prior);
+          if (old.aggregateType != event.aggregateType ||
+              old.aggregateId != event.aggregateId ||
+              old.eventType != event.eventType ||
+              old.deviceId != event.deviceId ||
+              old.userId != event.userId ||
+              old.baseVersion != event.baseVersion ||
+              old.createdAtLocal.millisecondsSinceEpoch !=
+                  event.createdAtLocal.millisecondsSinceEpoch ||
+              recoveryCanonical(old.payload) !=
+                  recoveryCanonical(event.payload)) {
+            throw StateError(
+              'Eco de tarjetas/programa con intención incompatible.',
+            );
+          }
         }
         final alreadyAppliedLocally = await _isAlreadyApplied(event.eventId);
         if (!alreadyAppliedLocally && prepareEvent != null) {
@@ -121,7 +142,14 @@ class DriftSyncedEventStore implements SyncedEventStore {
       _db.events,
     )..where((event) => event.eventId.equals(eventId))).getSingleOrNull();
     if (existing?.applicationStatus != 'applied') return false;
-    if (existing!.eventType == RecursoInventarioEliminadoPayload.eventType) {
+    if ([
+          'customer_card_batch',
+          'loyalty_program',
+        ].contains(existing!.aggregateType) &&
+        ['conflict', 'rejected'].contains(existing.deliveryStatus)) {
+      return false;
+    }
+    if (existing.eventType == RecursoInventarioEliminadoPayload.eventType) {
       // Una baja optimista pudo haberse restaurado mientras se recibía una
       // página anterior del historial. Su aceptación posterior debe aplicarse,
       // no reducirse a un eco de metadatos sobre el recurso reactivado.

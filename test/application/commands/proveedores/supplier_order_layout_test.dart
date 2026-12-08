@@ -1,3 +1,4 @@
+import 'package:pos_flutter/data/local/drift/customer_card_schema.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -385,6 +386,9 @@ void main() {
       final count = (await h.tracking.storedEvents()).length;
       await h.dispose();
       var raw = sqlite.sqlite3.open(file.path);
+      for (final t in customerCardTableNames.reversed) {
+        raw.execute('DROP TABLE $t');
+      }
       for (final t in supplierOrderLayoutTableNames.reversed) {
         raw.execute('DROP TABLE $t');
       }

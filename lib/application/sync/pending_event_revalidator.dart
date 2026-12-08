@@ -1,3 +1,6 @@
+import 'revalidation/loyalty_program_pending_validator.dart';
+import 'projections/customer_card_store.dart';
+import 'payloads/loyalty_program_saved_payload.dart';
 import 'revalidation/supplier_order_layout_pending_validator.dart';
 import 'projections/supplier_order_layout_store.dart';
 import 'payloads/supplier_order_layout_saved_payload.dart';
@@ -68,6 +71,7 @@ class PendingEventRevalidator {
     AccountBalanceBaselineProjectionStore?
     accountBalanceBaselineProjectionStore,
     SupplierOrderLayoutStore? supplierOrderLayoutStore,
+    CustomerCardStore? customerCardStore,
     SupplierOrderProjectionStore? supplierOrderStore,
     ClienteProjectionStore? clienteProjectionStore,
     ProveedorProjectionStore? proveedorProjectionStore,
@@ -125,6 +129,11 @@ class PendingEventRevalidator {
       cashProjectionStore,
     );
     _validators = {
+      if (customerCardStore != null)
+        LoyaltyProgramSavedPayload.eventType: LoyaltyProgramPendingValidator(
+          customerCardStore,
+          syncedEventHistory,
+        ),
       if (supplierOrderLayoutStore != null)
         SupplierOrderLayoutSavedPayload.eventType:
             SupplierOrderLayoutPendingValidator(

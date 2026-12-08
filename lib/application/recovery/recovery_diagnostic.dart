@@ -1,3 +1,4 @@
+import 'recovery_customer_card_validator.dart';
 import 'recovery_supplier_order_layout_validator.dart';
 import 'recovery_supplier_order_validator.dart';
 import '../sync/payloads/cotizacion_recuperada_payload.dart';
@@ -429,6 +430,7 @@ class RecoveryDiagnostic {
       }
     }
     try {
+      RecoveryCustomerCardValidator.validate(snapshot);
       RecoverySupplierOrderLayoutValidator.validate(snapshot);
       RecoverySupplierOrderValidator.validate(snapshot);
     } catch (e) {

@@ -43,6 +43,58 @@ void main() {
     await snapshotService.dispose();
   });
 
+  test('PDF técnico posterior al evento exige respaldo por revisión', () async {
+    controller.update(
+      controller.config.copyWith(
+        lastBackupLocalSequence: 2,
+        lastBackupDataRevision: 10,
+      ),
+    );
+    stateReader.state = const DatabaseState(
+      eventCount: 2,
+      lastLocalSequence: 2,
+      dataRevision: 11,
+    );
+    expect((await service.backupIfChanged()).status, BackupRunStatus.completed);
+    controller.update(controller.config.copyWith(lastBackupDataRevision: 11));
+    expect(
+      (await service.backupIfChanged()).status,
+      BackupRunStatus.skippedNoChanges,
+    );
+  });
+  test(
+    'restore conserva nombre comercial del manifest sin cambiar usuario ni modo',
+    () async {
+      final previous = controller.config;
+      stateReader.state = const DatabaseState(
+        eventCount: 0,
+        lastLocalSequence: 0,
+      );
+      backupStore.session.latestManifest = BackupManifest(
+        mode: AppMode.standalone,
+        googleUserId: 'google-1',
+        deviceId: 'old-device',
+        schemaVersion: 17,
+        backupCreatedAt: DateTime.utc(2026, 12, 7),
+        eventCount: 2,
+        lastLocalSequence: 2,
+        databaseFile: BackupManifest.latestDatabaseFileName,
+        sha256: 'sha',
+        businessNameSnapshot: 'Comercio restaurado',
+      );
+      expect((await service.restoreIfLocalDatabaseEmpty()).didRestore, isTrue);
+      expect(controller.config.businessName, 'Comercio restaurado');
+      expect(controller.config.userId, previous.userId);
+      expect(controller.config.mode, previous.mode);
+      final dirty = controller.config
+          .copyWith(lastBackupDataRevision: 12)
+          .copyWith(businessName: 'Otro nombre');
+      expect(dirty.lastBackupDataRevision, isNull);
+      final old = backupStore.session.latestManifest!.toJson()
+        ..remove('businessNameSnapshot');
+      expect(BackupManifest.fromJson(old).businessNameSnapshot, isNull);
+    },
+  );
   test('backupNow sube snapshot y persiste metadata de Google Drive', () async {
     final now = DateTime.utc(2026, 7, 9, 3);
 
@@ -61,6 +113,10 @@ void main() {
     expect(configStore.config.googleUserEmail, 'user@example.com');
     expect(configStore.config.lastBackupAt, now);
     expect(configStore.config.lastBackupLocalSequence, 2);
+    expect(
+      backupStore.session.uploadedManifest!.businessNameSnapshot,
+      controller.config.businessName,
+    );
   });
 
   test(

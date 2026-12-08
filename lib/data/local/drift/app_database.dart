@@ -1,3 +1,8 @@
+import 'tables/loyalty_programs.dart';
+import 'tables/customer_card_batches.dart';
+import 'tables/customer_cards.dart';
+import 'tables/customer_card_documents.dart';
+import 'customer_card_schema.dart';
 import 'tables/supplier_order_layouts.dart';
 import 'tables/supplier_order_layout_items.dart';
 import 'supplier_order_layout_schema.dart';
@@ -149,6 +154,10 @@ const _preserveRestoredDatabaseFileName = '.pos_db_restored';
     SupplierOrderItems,
     SupplierReceipts,
     SupplierReceiptItems,
+    LoyaltyPrograms,
+    CustomerCardBatches,
+    CustomerCards,
+    CustomerCardDocuments,
   ],
   daos: [
     SaleAdjustmentDao,
@@ -176,7 +185,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -189,6 +198,9 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(sql);
       }
       for (final sql in supplierOrderLayoutRevisionTriggers) {
+        await customStatement(sql);
+      }
+      for (final sql in customerCardExtraSql) {
         await customStatement(sql);
       }
       await _seedInventoryUnits();

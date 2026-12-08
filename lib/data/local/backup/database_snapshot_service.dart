@@ -12,11 +12,9 @@ class DriftDatabaseSnapshotService implements DatabaseSnapshotService {
   DriftDatabaseSnapshotService({
     required AppDatabase db,
     required DatabaseStateReader stateReader,
-  }) : _db = db,
-       _stateReader = stateReader;
+  }) : _db = db;
 
   final AppDatabase _db;
-  final DatabaseStateReader _stateReader;
 
   @override
   Future<DatabaseSnapshot> createSnapshot() async {
@@ -28,10 +26,27 @@ class DriftDatabaseSnapshotService implements DatabaseSnapshotService {
     await _db.customStatement('VACUUM INTO ?', [snapshotFile.path]);
     _validateIntegrity(snapshotFile);
 
-    final state = await _stateReader.readState();
+    // Read the cut, not a potentially newer live state after VACUUM.
+    final raw = sqlite3.open(snapshotFile.path, mode: OpenMode.readOnly);
+    late final DatabaseState state;
+    try {
+      final row = raw
+          .select(
+            'SELECT COUNT(*) event_count,COALESCE(MAX(local_sequence),0) last_local_sequence,(SELECT data_revision FROM recovery_local_state WHERE singleton=1) data_revision FROM events',
+          )
+          .single;
+      state = DatabaseState(
+        eventCount: row['event_count'] as int,
+        lastLocalSequence: row['last_local_sequence'] as int,
+        dataRevision: row['data_revision'] as int,
+      );
+    } finally {
+      raw.close();
+    }
     return DatabaseSnapshot(
       file: snapshotFile,
       schemaVersion: _db.schemaVersion,
+      dataRevision: state.dataRevision,
       eventCount: state.eventCount,
       lastLocalSequence: state.lastLocalSequence,
       sha256: await _sha256(snapshotFile),

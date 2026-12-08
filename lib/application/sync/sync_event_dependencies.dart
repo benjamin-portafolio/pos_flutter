@@ -1,3 +1,4 @@
+import 'payloads/loyalty_program_saved_payload.dart';
 import 'models/sync_event.dart';
 import 'payloads/abono_cliente_registrado_payload.dart';
 import 'payloads/caja_abierta_payload.dart';
@@ -28,6 +29,9 @@ class SyncEventDependencies {
     }
     if (SaleAdjustmentSyncContract.supports(event.eventType)) {
       return SaleAdjustmentSyncContract.dependencies(event).toSet();
+    }
+    if (event.eventType == LoyaltyProgramSavedPayload.eventType) {
+      return {?LoyaltyProgramSavedPayload.fromJson(event.payload).baseEventId};
     }
     switch (event.eventType) {
       case CajaCompartidaActualizadaPayload.eventType:

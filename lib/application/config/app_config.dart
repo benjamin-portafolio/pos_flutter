@@ -55,6 +55,7 @@ class AppConfig {
     required this.mode,
     required this.setupCompleted,
     required this.businessName,
+    this.businessNameCustomized = false,
     required this.userId,
     required this.userName,
     required this.authProvider,
@@ -65,6 +66,7 @@ class AppConfig {
     this.googleUserEmail,
     this.lastBackupAt,
     this.lastBackupLocalSequence,
+    this.lastBackupDataRevision,
     this.businessPhone,
     this.cashEnabled = true,
     this.bankEnabled = true,
@@ -96,6 +98,9 @@ class AppConfig {
   /// Preparación inicial pendiente; persiste entre reinicios, solo en servidor.
   final bool initialSyncPending;
   final String businessName;
+
+  /// Distingue un nombre capturado de la antigua sustitución del nombre inicial.
+  final bool businessNameCustomized;
   final String userId;
   final String userName;
   final String authProvider;
@@ -106,6 +111,9 @@ class AppConfig {
   final int backupHour;
   final DateTime? lastBackupAt;
   final int? lastBackupLocalSequence;
+
+  /// Incluye artefactos PDF publicados sin un evento comercial nuevo.
+  final int? lastBackupDataRevision;
 
   /// Teléfono o whatsapp de contacto del negocio. Es opcional y hoy no tiene
   /// pantalla que lo edite: lo consume el pie del catálogo en PDF, que omite la
@@ -166,6 +174,7 @@ class AppConfig {
     int? backupHour,
     Object? lastBackupAt = _sentinel,
     Object? lastBackupLocalSequence = _sentinel,
+    Object? lastBackupDataRevision = _sentinel,
     Object? businessPhone = _sentinel,
     bool? cashEnabled,
     bool? bankEnabled,
@@ -188,6 +197,7 @@ class AppConfig {
           nextMode == AppMode.serverSync &&
           (initialSyncPending ?? this.initialSyncPending),
       businessName: businessName ?? this.businessName,
+      businessNameCustomized: businessName != null || businessNameCustomized,
       userId: userId ?? this.userId,
       userName: userName ?? this.userName,
       authProvider:
@@ -217,6 +227,14 @@ class AppConfig {
               lastBackupLocalSequence,
               this.lastBackupLocalSequence,
             ),
+      lastBackupDataRevision: clearsGoogleIdentity
+          ? null
+          : businessName != null && identical(lastBackupDataRevision, _sentinel)
+          ? null
+          : _valueOrCurrent<int?>(
+              lastBackupDataRevision,
+              this.lastBackupDataRevision,
+            ),
       businessPhone: _valueOrCurrent<String?>(
         businessPhone,
         this.businessPhone,
@@ -232,6 +250,7 @@ class AppConfig {
       'setup_completed': setupCompleted,
       'initial_sync_pending': initialSyncPending,
       'business_name': businessName,
+      'business_name_customized': businessNameCustomized,
       'user_id': userId,
       'user_name': userName,
       'auth_provider': authProvider,
@@ -242,6 +261,7 @@ class AppConfig {
       'backup_hour': backupHour,
       'last_backup_at': lastBackupAt?.toUtc().toIso8601String(),
       'last_backup_local_sequence': lastBackupLocalSequence,
+      'last_backup_data_revision': lastBackupDataRevision,
       'business_phone': businessPhone,
       'cash_enabled': cashEnabled,
       'bank_enabled': bankEnabled,
@@ -271,9 +291,12 @@ class AppConfig {
       // Las instalaciones existentes guardaron el nombre predeterminado
       // anterior. Actualizarlo también al leerlo para los catálogos y reportes.
       businessName:
-          storedBusinessName == null || storedBusinessName == 'Miradent'
+          storedBusinessName == null ||
+              (storedBusinessName == 'Miradent' &&
+                  json['business_name_customized'] != true)
           ? AppConfig.defaultBusinessName
           : storedBusinessName,
+      businessNameCustomized: json['business_name_customized'] == true,
       userId: json['user_id'] as String? ?? AppConfig.defaultUserId,
       userName: json['user_name'] as String? ?? AppConfig.defaultUserName,
       authProvider: storedAuthProvider == null || storedAuthProvider == 'local'
@@ -288,6 +311,7 @@ class AppConfig {
       backupHour: backupHour.clamp(0, 23).toInt(),
       lastBackupAt: _readDateTime(json['last_backup_at']),
       lastBackupLocalSequence: _readInt(json['last_backup_local_sequence']),
+      lastBackupDataRevision: _readInt(json['last_backup_data_revision']),
       // Sin clave se lee como vacío: el pie del catálogo omite la línea de
       // contacto en vez de inventar un teléfono.
       businessPhone: _blankToNull(json['business_phone'] as String?),

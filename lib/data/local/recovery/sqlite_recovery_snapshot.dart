@@ -1,3 +1,4 @@
+import '../drift/customer_card_schema.dart';
 import '../drift/supplier_order_schema.dart';
 import '../../../application/recovery/recovery_physical_provenance.dart';
 import 'dart:convert';
@@ -73,6 +74,7 @@ class SqliteRecoverySnapshot implements RecoverySnapshot {
   List<String> get tables => [
     ...recoveryRevisionTables,
     ...supplierOrderTableNames,
+    ...customerCardTableNames.where((t) => t != 'customer_card_documents'),
   ];
   @override
   List<String> get duplicateOfficialSequences => _db

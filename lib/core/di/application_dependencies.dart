@@ -1,3 +1,8 @@
+import '../../application/sync/projections/customer_card_store.dart';
+import '../../application/sync/handlers/customer_card_event_handler.dart';
+import '../../application/sync/payloads/customer_card_batch_issued_payload.dart';
+import '../../application/sync/payloads/loyalty_program_saved_payload.dart';
+import '../../application/commands/customer_cards/customer_card_command_service.dart';
 import '../../application/sync/projections/supplier_order_layout_store.dart';
 import '../../application/sync/payloads/supplier_order_layout_saved_payload.dart';
 import '../../application/sync/handlers/supplier_order_layout_event_handler.dart';
@@ -281,6 +286,18 @@ void registerApplicationDependencies(
       eventStore: getIt<LocalEventStore>(),
       commandContext: getIt<LocalCommandContext>(),
       config: getIt<AppConfigController>(),
+    ),
+  );
+  getIt.registerLazySingleton<CustomerCardEventHandler>(
+    () => CustomerCardEventHandler(getIt<CustomerCardStore>()),
+  );
+  getIt.registerLazySingleton<CustomerCardCommandService>(
+    () => CustomerCardCommandService(
+      store: getIt<CustomerCardStore>(),
+      events: getIt<LocalEventStore>(),
+      context: getIt<LocalCommandContext>(),
+      availability: getIt<SupplierReplenishmentAvailability>(),
+      history: getIt<SyncedEventHistory>(),
     ),
   );
   getIt.registerLazySingleton<SupplierOrderLayoutEventHandler>(
@@ -593,6 +610,10 @@ void registerApplicationDependencies(
   getIt.registerLazySingleton<EventProcessor>(
     () => EventProcessor(
       handlers: {
+        CustomerCardBatchIssuedPayload.eventType:
+            getIt<CustomerCardEventHandler>().apply,
+        LoyaltyProgramSavedPayload.eventType:
+            getIt<CustomerCardEventHandler>().apply,
         SupplierOrderLayoutSavedPayload.eventType:
             getIt<SupplierOrderLayoutEventHandler>().apply,
         ProveedorCreadoPayload.eventType:
@@ -656,6 +677,7 @@ void registerApplicationDependencies(
           getIt<AccountBalanceBaselineProjectionStore>(),
       customerCreditStore: getIt<CustomerCreditStore>(),
       supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
+      customerCardStore: getIt<CustomerCardStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),
       confirmedSaleStore: getIt<ConfirmedSaleStore>(),
@@ -705,6 +727,7 @@ void registerApplicationDependencies(
       accountBalanceBaselineProjectionStore:
           getIt<AccountBalanceBaselineProjectionStore>(),
       supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
+      customerCardStore: getIt<CustomerCardStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),
       syncPersistence: getIt<SyncPersistence>(),
@@ -728,6 +751,7 @@ void registerApplicationDependencies(
     () => SyncConflictProjectionCleaner(
       proveedorProjectionStore: getIt<ProveedorProjectionStore>(),
       supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
+      customerCardStore: getIt<CustomerCardStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),
       espacioProjectionStore: getIt<EspacioProjectionStore>(),

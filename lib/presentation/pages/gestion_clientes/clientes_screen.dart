@@ -1,3 +1,5 @@
+import 'customer_cards/customer_cards_screen.dart';
+import 'customer_cards/loyalty_program_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../../../application/commands/clientes/cliente_command_service.dart';
@@ -115,6 +117,29 @@ class _ClientesScreenState extends State<ClientesScreen>
           final clientes = snapshot.data!;
           return Column(
             children: [
+              Wrap(
+                spacing: 12,
+                children: [
+                  TextButton.icon(
+                    icon: const Icon(Icons.credit_card),
+                    label: const Text('Tarjetas de clientes'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CustomerCardsScreen(),
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.stars_outlined),
+                    label: const Text('Programa de puntos'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LoyaltyProgramScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: _searchField(),

@@ -1,3 +1,7 @@
+import 'package:pos_flutter/data/local/drift/drift_customer_card_store.dart';
+import 'package:pos_flutter/application/sync/handlers/customer_card_event_handler.dart';
+import 'package:pos_flutter/application/sync/payloads/customer_card_batch_issued_payload.dart';
+import 'package:pos_flutter/application/sync/payloads/loyalty_program_saved_payload.dart';
 import 'package:pos_flutter/data/local/drift/drift_supplier_order_layout_store.dart';
 import 'package:pos_flutter/application/sync/handlers/supplier_order_layout_event_handler.dart';
 import 'package:pos_flutter/application/sync/payloads/supplier_order_layout_saved_payload.dart';
@@ -118,6 +122,12 @@ class VariantTrackingHarness {
     );
     processor = EventProcessor(
       handlers: {
+        CustomerCardBatchIssuedPayload.eventType: CustomerCardEventHandler(
+          cards,
+        ).apply,
+        LoyaltyProgramSavedPayload.eventType: CustomerCardEventHandler(
+          cards,
+        ).apply,
         SupplierOrderLayoutSavedPayload.eventType:
             SupplierOrderLayoutEventHandler(layouts).apply,
         for (final type in SupplierOrderOperation.eventTypes)
@@ -216,6 +226,7 @@ class VariantTrackingHarness {
     );
     cleaner = SyncConflictProjectionCleaner(
       supplierOrderLayoutStore: layouts,
+      customerCardStore: cards,
       supplierOrderStore: orders,
       proveedorProjectionStore: suppliers,
       espacioProjectionStore: DriftEspacioProjectionStore(
@@ -241,6 +252,7 @@ class VariantTrackingHarness {
       eventProcessor: processor,
       serverEchoAcknowledger: ServerEchoAcknowledger(
         supplierOrderLayoutStore: layouts,
+        customerCardStore: cards,
         supplierOrderStore: orders,
         saleAdjustmentStore: adjustmentStore,
         saleReconciliationStore: reconciliationStore,
@@ -297,6 +309,7 @@ class VariantTrackingHarness {
   );
   final LocalCommandContext context;
   final AppDatabase db;
+  late final cards = DriftCustomerCardStore(db);
   late final layouts = DriftSupplierOrderLayoutStore(db);
   late final orders = DriftSupplierOrderStore(db);
   late final suppliers = DriftProveedorProjectionStore(db.proveedorDao);
@@ -394,6 +407,7 @@ class VariantTrackingHarness {
     remoteEventApplier: remote,
     pendingEventRevalidator: PendingEventRevalidator(
       supplierOrderLayoutStore: layouts,
+      customerCardStore: cards,
       supplierOrderStore: orders,
       proveedorProjectionStore: suppliers,
       syncPersistence: history,

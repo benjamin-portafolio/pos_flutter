@@ -1,3 +1,5 @@
+import 'payloads/customer_card_batch_issued_payload.dart';
+import 'payloads/loyalty_program_saved_payload.dart';
 import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'supplier_order_operation.dart';
 import 'payloads/recurso_inventario_eliminado_payload.dart';
@@ -38,6 +40,31 @@ class RemoteEventPreparer {
       pending.map((event) => event.eventId).toList(growable: false),
     );
 
+    if (officialEvent.eventType == CustomerCardBatchIssuedPayload.eventType) {
+      final winner = CustomerCardBatchIssuedPayload.fromJson(
+        officialEvent.payload,
+      );
+      final codes = winner.cards.map((c) => c.code).toSet(),
+          ids = winner.cards.map((c) => c.id).toSet();
+      for (final local in pending.reversed) {
+        if (local.eventType != CustomerCardBatchIssuedPayload.eventType ||
+            local.eventId == officialEvent.eventId) {
+          continue;
+        }
+        final p = CustomerCardBatchIssuedPayload.fromJson(local.payload);
+        if (p.intentId != winner.intentId &&
+            !p.cards.any((c) => codes.contains(c.code) || ids.contains(c.id))) {
+          continue;
+        }
+        await _conflictProjectionCleaner.hideConflictProjection(local);
+        await _syncPersistence.updateEventSyncStatus(
+          local.eventId,
+          'conflict',
+          rejectionReason:
+              'Intención o código ocupado oficialmente. El PDF local se conserva solo como evidencia; no lo imprimas.',
+        );
+      }
+    }
     // Undo dependent layouts before a pending catalog projection is replaced.
     final failedCatalog = <String>{
       for (final local in pending)
@@ -52,7 +79,10 @@ class RemoteEventPreparer {
         continue;
       }
       final p = SupplierOrderLayoutSavedPayload.fromJson(local.payload);
-      if ([...p.dependencyEventIds, ?p.baseEventId].any(failedCatalog.contains)) {
+      if ([
+        ...p.dependencyEventIds,
+        ?p.baseEventId,
+      ].any(failedCatalog.contains)) {
         failedCatalog.add(local.eventId);
       }
     }
@@ -101,6 +131,22 @@ class RemoteEventPreparer {
         );
       }
     }
+    if (officialEvent.eventType == LoyaltyProgramSavedPayload.eventType) {
+      for (final local in pending.reversed) {
+        if (local.aggregateType != LoyaltyProgramSavedPayload.aggregateType ||
+            local.eventId == officialEvent.eventId) {
+          continue;
+        }
+        await _conflictProjectionCleaner.hideConflictProjection(local);
+        await _syncPersistence.updateEventSyncStatus(
+          local.eventId,
+          'conflict',
+          rejectionReason: 'El programa cambió en otro dispositivo.',
+        );
+      }
+    }
+    // Remove only the losing projection for the same intention before applying the official one.
+    // Different batches that collide by code fail closed; their printed identities are never regenerated.
     final officialResources = switch (officialEvent.eventType) {
       ProductoCreadoPayload.eventType => ProductoCreadoPayload.fromJson(
         officialEvent.payload,

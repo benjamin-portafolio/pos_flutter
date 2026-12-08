@@ -12,6 +12,7 @@ class DriftDatabaseStateReader implements DatabaseStateReader {
         .customSelect(
           '''
           SELECT
+            (SELECT data_revision FROM recovery_local_state WHERE singleton=1) AS data_revision,
             COUNT(*) AS event_count,
             COALESCE(MAX(local_sequence), 0) AS last_local_sequence
           FROM events
@@ -21,6 +22,7 @@ class DriftDatabaseStateReader implements DatabaseStateReader {
         .getSingle();
 
     return DatabaseState(
+      dataRevision: row.data['data_revision'] as int,
       eventCount: row.data['event_count'] as int,
       lastLocalSequence: row.data['last_local_sequence'] as int,
     );

@@ -1,3 +1,4 @@
+import '../drift/customer_card_schema.dart';
 import '../drift/supplier_order_schema.dart';
 import 'recovery_content_comparer.dart';
 import 'dart:io';
@@ -203,6 +204,7 @@ class DriftRecoverySourceBinder implements RecoverySourceBinder {
     for (final table in [
       ...recoveryRevisionTables,
       ...supplierOrderTableNames,
+      ...customerCardTableNames,
     ].where((name) => name != 'units')) {
       if ((await db.customSelect('SELECT 1 FROM "$table" LIMIT 1').get())
           .isNotEmpty) {
@@ -280,6 +282,7 @@ class DriftRecoverySourceBinder implements RecoverySourceBinder {
             'INSERT OR IGNORE INTO main.barcode_local_issues(barcode,installation_id,first_variant_id,generated_at_ms) SELECT barcode,installation_id,first_variant_id,generated_at_ms FROM recovery_baseline.barcode_local_issues',
           );
           for (final table in [
+            ...customerCardTableNames.reversed,
             ...supplierOrderTableNames.reversed,
             ...recoveryRevisionTables,
           ]) {
@@ -288,6 +291,7 @@ class DriftRecoverySourceBinder implements RecoverySourceBinder {
           for (final table in [
             ...recoveryRevisionTables,
             ...supplierOrderTableNames,
+            ...customerCardTableNames,
           ]) {
             if (table == 'product_variants') {
               final columns =

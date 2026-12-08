@@ -50,6 +50,8 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
   late final SyncOrchestrator _syncOrchestrator;
   late final TextEditingController _serverController;
 
+  bool _savingBusiness = false;
+  late final TextEditingController _businessController;
   bool _isSyncing = false;
   bool _checkingEndpoint = false;
   bool _downloading = false;
@@ -67,6 +69,9 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
   void initState() {
     super.initState();
     _appConfigController = getIt<AppConfigController>();
+    _businessController = TextEditingController(
+      text: _appConfigController.config.businessName,
+    );
     _endpointConfig = getIt<SyncEndpointConfig>();
     _endpointStore = getIt<SyncEndpointStore>();
     _detectionSettingsStore = getIt<SyncDetectionSettingsStore>();
@@ -83,8 +88,41 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
 
   @override
   void dispose() {
+    _businessController.dispose();
     _serverController.dispose();
     super.dispose();
+  }
+
+  Future<void> _saveBusiness() async {
+    if (_savingBusiness) return;
+    final name = _businessController.text.trim();
+    if (name.isEmpty || name.length > 160) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Escribe un nombre comercial de 1 a 160 caracteres.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _savingBusiness = true);
+    try {
+      final next = _appConfigController.config.copyWith(businessName: name);
+      await getIt<AppConfigStore>().saveConfig(next);
+      _appConfigController.update(next);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Nombre comercial guardado.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('No se pudo guardar: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _savingBusiness = false);
+    }
   }
 
   @override
@@ -117,12 +155,21 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
           Text('Datos locales', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           TextFormField(
-            initialValue: _appConfigController.config.businessName,
-            enabled: false,
+            controller: _businessController,
+            enabled: !_savingBusiness,
+            maxLength: 160,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
               labelText: 'Negocio',
+              helperText: 'Nombre comercial local de esta instalación.',
               prefixIcon: Icon(Icons.store),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              onPressed: _savingBusiness ? null : _saveBusiness,
+              child: const Text('Guardar nombre comercial'),
             ),
           ),
           const SizedBox(height: 12),

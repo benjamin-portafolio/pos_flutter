@@ -11,6 +11,7 @@ class BackupManifest {
     required this.lastLocalSequence,
     required this.databaseFile,
     required this.sha256,
+    this.businessNameSnapshot,
   });
 
   static const latestDatabaseFileName = 'pos_backup_latest.db';
@@ -26,6 +27,9 @@ class BackupManifest {
   final String databaseFile;
   final String sha256;
 
+  /// Snapshot de respaldo, no configuración remota ni fuente vigente del nombre.
+  final String? businessNameSnapshot;
+
   Map<String, Object?> toJson() {
     return {
       'mode': mode.storageValue,
@@ -37,6 +41,8 @@ class BackupManifest {
       'lastLocalSequence': lastLocalSequence,
       'databaseFile': databaseFile,
       'sha256': sha256,
+      if (businessNameSnapshot != null)
+        'businessNameSnapshot': businessNameSnapshot,
     };
   }
 
@@ -55,6 +61,7 @@ class BackupManifest {
           json['databaseFile'] as String? ??
           BackupManifest.latestDatabaseFileName,
       sha256: json['sha256'] as String? ?? '',
+      businessNameSnapshot: json['businessNameSnapshot'] as String?,
     );
   }
 

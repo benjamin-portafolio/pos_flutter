@@ -1,3 +1,5 @@
+import 'recognized_customer_card_sql.dart';
+import 'customer_card_schema.dart';
 import 'recognized_supplier_order_layout_sql.dart';
 import 'recognized_compact_barcode_sql.dart';
 import 'recognized_barcode_date_tables.dart';
@@ -454,6 +456,41 @@ bool hasRecognizedSupplierOrderLayoutSchema(Database db) {
   }
 }
 
+bool hasRecognizedCustomerCardSchema(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 17) {
+    return false;
+  }
+  final additions = sqlite3.openInMemory();
+  try {
+    for (final ddl in [...recognizedCustomerCardSql, ...customerCardExtraSql]) {
+      additions.execute(ddl);
+    }
+    final extra = _fingerprint(additions), actual = _fingerprint(db);
+    if (!extra.entries.every((e) => actual[e.key] == e.value)) return false;
+    actual.removeWhere((key, _) => extra.containsKey(key));
+    final layouts = sqlite3.openInMemory();
+    try {
+      for (final ddl in recognizedSupplierOrderLayoutSql.values) {
+        layouts.execute(ddl);
+      }
+      final layoutFp = _fingerprint(layouts);
+      if (!layoutFp.entries.every((e) => actual[e.key] == e.value)) {
+        return false;
+      }
+      actual.removeWhere((k, _) => layoutFp.containsKey(k));
+      if (_compactBarcodeFingerprints.isEmpty) {
+        layouts.execute('PRAGMA user_version=15');
+        hasRecognizedCompactBarcodeSchema(layouts);
+      }
+      return _compactBarcodeFingerprints.any((f) => _same(actual, f));
+    } finally {
+      layouts.close();
+    }
+  } finally {
+    additions.close();
+  }
+}
+
 void _addSupplierOrderLayoutSchema(Database db) {
   for (final sql in recognizedSupplierOrderLayoutSql.values) {
     db.execute(sql);
@@ -498,7 +535,8 @@ Future<void> prepareAppDatabase(
           hasRecognizedBarcodeSchema(inspection) ||
           hasRecognizedBarcodeDateSchema(inspection) ||
           hasRecognizedCompactBarcodeSchema(inspection) ||
-          hasRecognizedSupplierOrderLayoutSchema(inspection);
+          hasRecognizedSupplierOrderLayoutSchema(inspection) ||
+          hasRecognizedCustomerCardSchema(inspection);
       legacy =
           inspection.select('PRAGMA user_version').single['user_version'] ==
               8 &&
@@ -513,7 +551,7 @@ Future<void> prepareAppDatabase(
     final probe = sqlite3.open(file.path, mode: OpenMode.readOnly);
     final version = probe.select('PRAGMA user_version').single['user_version'];
     probe.close();
-    if (version == 16) return;
+    if (version == 17) return;
   }
   if (!legacy && !current) {
     throw StateError(
@@ -524,7 +562,8 @@ Future<void> prepareAppDatabase(
   try {
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (!(hasRecognizedSupplierOrderLayoutSchema(db) ||
+      if (!(hasRecognizedCustomerCardSchema(db) ||
+          hasRecognizedSupplierOrderLayoutSchema(db) ||
           hasRecognizedCompactBarcodeSchema(db) ||
           hasRecognizedBarcodeDateSchema(db) ||
           hasRecognizedBarcodeSchema(db) ||
@@ -537,7 +576,7 @@ Future<void> prepareAppDatabase(
       }
       _validate(db);
       final version = db.select('PRAGMA user_version').single['user_version'];
-      if (version == 16) {
+      if (version == 17) {
         db.execute('COMMIT');
         return;
       }
@@ -556,11 +595,17 @@ Future<void> prepareAppDatabase(
       if (version < 13) _addBarcodeSchema(db);
       if (version < 14) _addBarcodeDates(db);
       if (version < 15) _addCompactBarcodes(db);
-      _addSupplierOrderLayoutSchema(db);
+      if (version < 16) _addSupplierOrderLayoutSchema(db);
+      for (final ddl in [
+        ...recognizedCustomerCardSql,
+        ...customerCardExtraSql,
+      ]) {
+        db.execute(ddl);
+      }
       afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 16');
+      db.execute('PRAGMA user_version = 17');
       _validate(db);
-      if (!hasRecognizedSupplierOrderLayoutSchema(db)) {
+      if (!hasRecognizedCustomerCardSchema(db)) {
         throw StateError('Esquema migrado inesperado.');
       }
       db.execute('COMMIT');

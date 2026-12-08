@@ -1,3 +1,12 @@
+import '../../domain/repositories/customer_card_repository.dart';
+import '../../data/repositories/drift_customer_card_repository.dart';
+import '../../application/commands/local_command_context.dart';
+import '../../application/customer_cards/customer_card_documents.dart';
+import '../../application/customer_cards/customer_card_renderer.dart';
+import '../../data/local/customer_cards/customer_card_pdf.dart';
+import '../../data/local/customer_cards/drift_customer_card_documents.dart';
+import '../../application/sync/projections/customer_card_store.dart';
+import '../../data/local/drift/drift_customer_card_store.dart';
 import '../../application/sync/projections/supplier_order_layout_store.dart';
 import '../../data/local/drift/drift_supplier_order_layout_store.dart';
 import '../../application/recovery/recovery_admin_client.dart';
@@ -240,6 +249,20 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
   );
   getIt.registerLazySingleton<ClienteDao>(
     () => getIt<AppDatabase>().clienteDao,
+  );
+  getIt.registerLazySingleton<CustomerCardRepository>(
+    () => DriftCustomerCardRepository(getIt<CustomerCardStore>()),
+  );
+  getIt.registerLazySingleton<CustomerCardRenderer>(() => CustomerCardPdf());
+  getIt.registerLazySingleton<CustomerCardDocuments>(
+    () => DriftCustomerCardDocuments(
+      db: getIt<AppDatabase>(),
+      renderer: getIt<CustomerCardRenderer>(),
+      context: getIt<LocalCommandContext>(),
+    ),
+  );
+  getIt.registerLazySingleton<CustomerCardStore>(
+    () => DriftCustomerCardStore(getIt<AppDatabase>()),
   );
   getIt.registerLazySingleton<SupplierOrderLayoutStore>(
     () => DriftSupplierOrderLayoutStore(getIt<AppDatabase>()),

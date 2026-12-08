@@ -10,10 +10,12 @@ class DatabaseState {
   const DatabaseState({
     required this.eventCount,
     required this.lastLocalSequence,
+    this.dataRevision,
   });
 
   final int eventCount;
   final int lastLocalSequence;
+  final int? dataRevision;
 
   bool get hasLocalData => eventCount > 0;
 }
@@ -24,6 +26,7 @@ class DatabaseSnapshot {
     required this.schemaVersion,
     required this.eventCount,
     required this.lastLocalSequence,
+    this.dataRevision,
     required this.sha256,
   });
 
@@ -31,6 +34,7 @@ class DatabaseSnapshot {
   final int schemaVersion;
   final int eventCount;
   final int lastLocalSequence;
+  final int? dataRevision;
   final String sha256;
 }
 
@@ -171,7 +175,9 @@ class BackupService {
 
     final state = await _stateReader.readState();
     final lastBackedUpSequence = config.lastBackupLocalSequence ?? 0;
-    if (state.lastLocalSequence <= lastBackedUpSequence) {
+    if (state.lastLocalSequence <= lastBackedUpSequence &&
+        (state.dataRevision == null ||
+            state.dataRevision == config.lastBackupDataRevision)) {
       return const BackupRunResult(status: BackupRunStatus.skippedNoChanges);
     }
 
@@ -247,6 +253,8 @@ class BackupService {
           googleUserEmail: session.account.email,
           lastBackupAt: manifest.backupCreatedAt,
           lastBackupLocalSequence: manifest.lastLocalSequence,
+          lastBackupDataRevision: null,
+          businessName: manifest.businessNameSnapshot,
         ),
       );
 
@@ -333,6 +341,8 @@ class BackupService {
         connectedConfig.copyWith(
           lastBackupAt: manifest.backupCreatedAt,
           lastBackupLocalSequence: manifest.lastLocalSequence,
+          lastBackupDataRevision: null,
+          businessName: manifest.businessNameSnapshot,
         ),
       );
 
@@ -386,20 +396,27 @@ class BackupService {
         lastLocalSequence: snapshot.lastLocalSequence,
         databaseFile: BackupManifest.latestDatabaseFileName,
         sha256: snapshot.sha256,
+        businessNameSnapshot: config.businessName,
       );
 
       await session.uploadBackup(
         databaseFile: snapshot.file,
         manifest: manifest,
       );
+      final latest = _appConfigController.config.setupCompleted
+          ? _appConfigController.config
+          : config;
       await _saveConfig(
-        config.copyWith(
+        latest.copyWith(
           authProvider: 'google',
           backupProvider: BackupProvider.googleDrive,
           googleUserId: session.account.userId,
           googleUserEmail: session.account.email,
           lastBackupAt: now,
           lastBackupLocalSequence: snapshot.lastLocalSequence,
+          lastBackupDataRevision: latest.businessName == config.businessName
+              ? snapshot.dataRevision
+              : null,
         ),
       );
 

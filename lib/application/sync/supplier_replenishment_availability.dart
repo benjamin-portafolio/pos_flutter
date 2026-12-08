@@ -17,6 +17,7 @@ class SupplierReplenishmentAvailability {
 
   Future<void> requireCompatible({
     String capability = 'supplier_replenishment_v1',
+    String operation = 'configurar reposición',
   }) async {
     if (config.mode == AppMode.standalone) return;
     final server = endpoint.baseUrl;
@@ -25,7 +26,7 @@ class SupplierReplenishmentAvailability {
         capabilities == null ||
         !capabilities.contains(capability)) {
       throw StateError(
-        'Verifica la conexión y que el servidor esté actualizado para configurar reposición.',
+        'Verifica la conexión y que el servidor esté actualizado para $operation.',
       );
     }
   }

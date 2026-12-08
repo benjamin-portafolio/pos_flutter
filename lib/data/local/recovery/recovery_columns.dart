@@ -2,6 +2,40 @@
 // Mapeo cerrado y revisable; no reflexión del esquema en tiempo de ejecución.
 // timestamps de proyección del servidor se asignan en S4 con origen=import.
 const recoveryColumns = <String, Map<String, String>>{
+  "loyalty_programs": {
+    "active": "boolean",
+    "version": "integer",
+    "created_event_id": "uuid",
+    "last_event_id": "uuid",
+    "last_server_sequence": "bigint",
+    "id": "uuid",
+    "program_json": "text",
+  },
+  "customer_card_batches": {
+    "active": "boolean",
+    "version": "integer",
+    "created_event_id": "uuid",
+    "last_event_id": "uuid",
+    "last_server_sequence": "bigint",
+    "id": "uuid",
+    "intent_id": "uuid",
+    "snapshot_json": "text",
+    "occurred_at_ms": "bigint",
+    "device_id": "text",
+    "card_count": "integer",
+  },
+  "customer_cards": {
+    "active": "boolean",
+    "version": "integer",
+    "created_event_id": "uuid",
+    "last_event_id": "uuid",
+    "last_server_sequence": "bigint",
+    "id": "uuid",
+    "batch_id": "uuid",
+    "code": "text",
+    "position": "integer",
+  },
+
   'supplier_order_layouts': {
     "active": "boolean",
     "version": "integer",
