@@ -71,7 +71,10 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: LoyaltyProgramScreen()));
       await flush(tester);
       expect(find.text('Sin configurar'), findsOneWidget);
-      expect(find.textContaining('todavía no otorga puntos'), findsOneWidget);
+      expect(
+        find.textContaining('Crédito: puntos pendientes hasta liquidar'),
+        findsOneWidget,
+      );
       final fields = find.byType(TextField);
       for (var i = 0; i < 4; i++) {
         expect(
@@ -111,7 +114,7 @@ void main() {
       await flush(tester);
       expect(find.text('Ver diseño de ejemplo'), findsOneWidget);
       expect(find.text('Generar tarjetas nuevas'), findsOneWidget);
-      expect(find.textContaining('asignación por escaneo'), findsOneWidget);
+      expect(find.textContaining('Escanea una en Caja'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '201');
       await tester.tap(find.text('Generar tarjetas nuevas'));
       await flush(tester);

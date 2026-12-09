@@ -105,6 +105,7 @@ class TarifaVentaBorradorCambiadaEventHandler {
         totalMinor: p.totalMinor,
         pricingContractVersion: 2,
         pricingMode: p.pricingMode,
+        clienteId: s?.clienteId,
         createdAtLocal: s?.createdAtLocal ?? event.createdAtLocal,
         updatedAtLocal: event.createdAtLocal,
       ),

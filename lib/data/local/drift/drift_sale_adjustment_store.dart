@@ -1,3 +1,4 @@
+import 'drift_customer_loyalty_store.dart';
 import '../../../application/sync/payloads/sale_reconciliation_evidence.dart';
 import 'package:uuid/uuid.dart';
 import '../../../application/sync/models/sale_adjustment_delivery_state.dart';
@@ -319,6 +320,7 @@ class DriftSaleAdjustmentStore implements SaleAdjustmentStore {
     await (db.update(db.saleAdjustments)
           ..where((t) => t.eventId.equals(eventId)))
         .write(const SaleAdjustmentsCompanion(commercialActive: Value(false)));
+    await DriftCustomerLoyaltyStore(db).rebuild();
     if (p.settlement.method == 'credit' && p.settlement.clienteId != null) {
       await DriftCustomerCreditStore(db).rebuild(p.settlement.clienteId!);
     }
@@ -362,6 +364,7 @@ class DriftSaleAdjustmentStore implements SaleAdjustmentStore {
     await (db.update(db.cashMovements)
           ..where((t) => t.createdEventId.equals(eventId)))
         .write(CashMovementsCompanion(lastServerSequence: Value(sequence)));
+    await DriftCustomerLoyaltyStore(db).rebuild();
   });
   @override
   Future<List<SyncEvent>> history(String saleId) async => [
@@ -634,5 +637,6 @@ class DriftSaleAdjustmentStore implements SaleAdjustmentStore {
           );
       await DriftCustomerCreditStore(db).rebuild(credit.clienteId);
     }
+    await DriftCustomerLoyaltyStore(db).rebuild();
   }
 }

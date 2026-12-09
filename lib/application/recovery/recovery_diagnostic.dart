@@ -1,3 +1,4 @@
+import '../sync/payloads/cliente_venta_borrador_seleccionado_payload.dart';
 import 'recovery_customer_card_validator.dart';
 import 'recovery_supplier_order_layout_validator.dart';
 import 'recovery_supplier_order_validator.dart';
@@ -55,6 +56,7 @@ class RecoveryDiagnostic {
   };
 
   static const localEventTypes = {
+    ClienteVentaBorradorSeleccionadoPayload.eventType,
     ProductoAgregadoBorradorPayload.eventType,
     ProductoActualizadoBorradorPayload.eventType,
     ProductoEliminadoBorradorPayload.eventType,

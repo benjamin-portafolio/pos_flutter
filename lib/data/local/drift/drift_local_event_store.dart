@@ -14,6 +14,7 @@ import '../../../application/sync/payloads/cotizacion_guardada_payload.dart';
 import '../../../application/sync/payloads/cotizacion_recuperada_payload.dart';
 import '../../../application/sync/payloads/tarifa_venta_borrador_cambiada_payload.dart';
 import 'app_database.dart';
+import '../../../application/sync/payloads/cliente_venta_borrador_seleccionado_payload.dart';
 
 class DriftLocalEventStore
     implements
@@ -119,6 +120,7 @@ class DriftLocalEventStore
     final localDraft =
         event.aggregateType == ProductoAgregadoBorradorPayload.aggregateType &&
         const {
+          ClienteVentaBorradorSeleccionadoPayload.eventType,
           ProductoAgregadoBorradorPayload.eventType,
           ProductoActualizadoBorradorPayload.eventType,
           ProductoEliminadoBorradorPayload.eventType,

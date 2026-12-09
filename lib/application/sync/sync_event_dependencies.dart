@@ -1,4 +1,5 @@
 import 'payloads/loyalty_program_saved_payload.dart';
+import 'payloads/customer_card_assigned_payload.dart';
 import 'models/sync_event.dart';
 import 'payloads/abono_cliente_registrado_payload.dart';
 import 'payloads/caja_abierta_payload.dart';
@@ -32,6 +33,11 @@ class SyncEventDependencies {
     }
     if (event.eventType == LoyaltyProgramSavedPayload.eventType) {
       return {?LoyaltyProgramSavedPayload.fromJson(event.payload).baseEventId};
+    }
+    if (event.eventType == CustomerCardAssignedPayload.eventType) {
+      return CustomerCardAssignedPayload.fromJson(
+        event.payload,
+      ).dependencies.toSet();
     }
     switch (event.eventType) {
       case CajaCompartidaActualizadaPayload.eventType:

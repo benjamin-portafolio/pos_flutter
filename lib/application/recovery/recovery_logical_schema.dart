@@ -33,6 +33,8 @@ class RecoveryLogicalSchema {
     'sale_payments': ['payment_id'],
     'sale_reconciliation_effects': ['effect_id'],
     'sales': ['sale_id'],
+    'customer_card_assignments': ['id'],
+    'loyalty_movements': ['id'],
     'loyalty_programs': ['id'],
     'customer_card_batches': ['id'],
     'customer_cards': ['id'],

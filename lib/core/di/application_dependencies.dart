@@ -1,3 +1,8 @@
+import '../../application/commands/customer_cards/customer_loyalty_command_service.dart';
+import '../../application/sync/handlers/customer_loyalty_event_handler.dart';
+import '../../application/sync/projections/customer_loyalty_store.dart';
+import '../../application/sync/payloads/customer_card_assigned_payload.dart';
+import '../../application/sync/payloads/cliente_venta_borrador_seleccionado_payload.dart';
 import '../../application/sync/projections/customer_card_store.dart';
 import '../../application/sync/handlers/customer_card_event_handler.dart';
 import '../../application/sync/payloads/customer_card_batch_issued_payload.dart';
@@ -288,6 +293,24 @@ void registerApplicationDependencies(
       config: getIt<AppConfigController>(),
     ),
   );
+  getIt.registerLazySingleton<CustomerLoyaltyEventHandler>(
+    () => CustomerLoyaltyEventHandler(
+      getIt<CustomerLoyaltyStore>(),
+      getIt<SaleDraftProjectionStore>(),
+    ),
+  );
+  getIt.registerLazySingleton<CustomerLoyaltyCommandService>(
+    () => CustomerLoyaltyCommandService(
+      customerCommands: getIt<ClienteCommandService>(),
+      store: getIt<CustomerLoyaltyStore>(),
+      cards: getIt<CustomerCardStore>(),
+      clientes: getIt<ClienteProjectionStore>(),
+      drafts: getIt<SaleDraftProjectionStore>(),
+      events: getIt<LocalEventStore>(),
+      context: getIt<LocalCommandContext>(),
+      availability: getIt<SupplierReplenishmentAvailability>(),
+    ),
+  );
   getIt.registerLazySingleton<CustomerCardEventHandler>(
     () => CustomerCardEventHandler(getIt<CustomerCardStore>()),
   );
@@ -570,6 +593,7 @@ void registerApplicationDependencies(
   );
   getIt.registerLazySingleton<VentaCommandService>(
     () => VentaCommandService(
+      loyalty: getIt<CustomerLoyaltyCommandService>(),
       cash: getIt<CajaCommandService>(),
       clientes: getIt<ClienteProjectionStore>(),
       drafts: getIt<SaleDraftProjectionStore>(),
@@ -610,6 +634,10 @@ void registerApplicationDependencies(
   getIt.registerLazySingleton<EventProcessor>(
     () => EventProcessor(
       handlers: {
+        CustomerCardAssignedPayload.eventType:
+            getIt<CustomerLoyaltyEventHandler>().apply,
+        ClienteVentaBorradorSeleccionadoPayload.eventType:
+            getIt<CustomerLoyaltyEventHandler>().apply,
         CustomerCardBatchIssuedPayload.eventType:
             getIt<CustomerCardEventHandler>().apply,
         LoyaltyProgramSavedPayload.eventType:
@@ -677,6 +705,7 @@ void registerApplicationDependencies(
           getIt<AccountBalanceBaselineProjectionStore>(),
       customerCreditStore: getIt<CustomerCreditStore>(),
       supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
+      customerLoyaltyStore: getIt<CustomerLoyaltyStore>(),
       customerCardStore: getIt<CustomerCardStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),
@@ -751,6 +780,7 @@ void registerApplicationDependencies(
     () => SyncConflictProjectionCleaner(
       proveedorProjectionStore: getIt<ProveedorProjectionStore>(),
       supplierOrderLayoutStore: getIt<SupplierOrderLayoutStore>(),
+      customerLoyaltyStore: getIt<CustomerLoyaltyStore>(),
       customerCardStore: getIt<CustomerCardStore>(),
       supplierOrderStore: getIt<SupplierOrderProjectionStore>(),
       clienteProjectionStore: getIt<ClienteProjectionStore>(),

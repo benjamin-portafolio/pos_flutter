@@ -1,3 +1,4 @@
+import 'drift_customer_loyalty_store.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../../../application/sync/models/sync_event.dart';
@@ -229,6 +230,7 @@ class DriftCustomerCardStore implements CustomerCardStore {
               ))
               .get();
       if (rows.isEmpty) return;
+      await DriftCustomerLoyaltyStore(db).restoreIssuanceDependents(e);
       await (db.delete(
         db.customerCards,
       )..where((t) => t.batchId.equals(e.aggregateId))).go();
@@ -237,6 +239,7 @@ class DriftCustomerCardStore implements CustomerCardStore {
       )..where((t) => t.id.equals(e.aggregateId))).go();
       return;
     }
+    await DriftCustomerLoyaltyStore(db).rebuild();
     final current = await program();
     if (current?.lastEventId != e.eventId) return;
     final p = LoyaltyProgramSavedPayload.fromJson(e.payload);

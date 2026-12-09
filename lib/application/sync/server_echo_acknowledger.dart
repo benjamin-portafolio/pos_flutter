@@ -1,3 +1,5 @@
+import 'projections/customer_loyalty_store.dart';
+import 'payloads/customer_card_assigned_payload.dart';
 import 'payloads/customer_card_batch_issued_payload.dart';
 import 'payloads/loyalty_program_saved_payload.dart';
 import 'projections/customer_card_store.dart';
@@ -54,6 +56,7 @@ class ServerEchoAcknowledger {
     this.customerCreditStore,
     this.supplierOrderLayoutStore,
     this.customerCardStore,
+    this.customerLoyaltyStore,
     this.supplierOrderStore,
     this.clienteProjectionStore,
     this.proveedorProjectionStore,
@@ -76,6 +79,7 @@ class ServerEchoAcknowledger {
   accountBalanceBaselineProjectionStore;
   final SupplierOrderLayoutStore? supplierOrderLayoutStore;
   final CustomerCardStore? customerCardStore;
+  final CustomerLoyaltyStore? customerLoyaltyStore;
   final SupplierOrderProjectionStore? supplierOrderStore;
   final ClienteProjectionStore? clienteProjectionStore;
   final ProveedorProjectionStore? proveedorProjectionStore;
@@ -90,6 +94,10 @@ class ServerEchoAcknowledger {
   Future<void> acknowledge(SyncEvent event) async {
     final serverSequence = event.serverSequence;
     if (serverSequence == null) return;
+    if (event.eventType == CustomerCardAssignedPayload.eventType) {
+      await customerLoyaltyStore?.acknowledge(event, serverSequence);
+      return;
+    }
     if (event.eventType == LoyaltyProgramSavedPayload.eventType ||
         event.eventType == CustomerCardBatchIssuedPayload.eventType) {
       await customerCardStore?.acknowledge(event, serverSequence);

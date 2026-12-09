@@ -1,4 +1,5 @@
 import 'payloads/customer_card_batch_issued_payload.dart';
+import 'payloads/customer_card_assigned_payload.dart';
 import 'payloads/loyalty_program_saved_payload.dart';
 import 'payloads/supplier_order_layout_saved_payload.dart';
 import 'supplier_order_operation.dart';
@@ -40,6 +41,21 @@ class RemoteEventPreparer {
       pending.map((event) => event.eventId).toList(growable: false),
     );
 
+    if (officialEvent.eventType == CustomerCardAssignedPayload.eventType) {
+      for (final local in pending.reversed) {
+        if (local.eventType == CustomerCardAssignedPayload.eventType &&
+            local.aggregateId == officialEvent.aggregateId &&
+            local.eventId != officialEvent.eventId) {
+          await _conflictProjectionCleaner.hideConflictProjection(local);
+          await _syncPersistence.updateEventSyncStatus(
+            local.eventId,
+            'conflict',
+            rejectionReason:
+                'La tarjeta fue asignada en otro dispositivo. Los puntos requieren revisión.',
+          );
+        }
+      }
+    }
     if (officialEvent.eventType == CustomerCardBatchIssuedPayload.eventType) {
       final winner = CustomerCardBatchIssuedPayload.fromJson(
         officialEvent.payload,

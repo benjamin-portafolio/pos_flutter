@@ -44,7 +44,11 @@ class DriftSyncedEventStore implements SyncedEventStore {
         }
         if (prior != null &&
             [prior.aggregateType, event.aggregateType].any(
-              (t) => ['customer_card_batch', 'loyalty_program'].contains(t),
+              (t) => [
+                'customer_card_batch',
+                'loyalty_program',
+                'customer_card_assignment',
+              ].contains(t),
             )) {
           final old = SaleAdjustmentDao.event(prior);
           if (old.aggregateType != event.aggregateType ||

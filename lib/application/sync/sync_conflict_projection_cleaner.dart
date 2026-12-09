@@ -1,3 +1,5 @@
+import 'projections/customer_loyalty_store.dart';
+import 'payloads/customer_card_assigned_payload.dart';
 import 'payloads/customer_card_batch_issued_payload.dart';
 import 'payloads/loyalty_program_saved_payload.dart';
 import 'projections/customer_card_store.dart';
@@ -44,6 +46,7 @@ class SyncConflictProjectionCleaner {
   SyncConflictProjectionCleaner({
     this.supplierOrderLayoutStore,
     this.customerCardStore,
+    this.customerLoyaltyStore,
     this.supplierOrderStore,
     this.clienteProjectionStore,
     this.proveedorProjectionStore,
@@ -70,6 +73,7 @@ class SyncConflictProjectionCleaner {
 
   final SupplierOrderLayoutStore? supplierOrderLayoutStore;
   final CustomerCardStore? customerCardStore;
+  final CustomerLoyaltyStore? customerLoyaltyStore;
   final SupplierOrderProjectionStore? supplierOrderStore;
   final ClienteProjectionStore? clienteProjectionStore;
   final ProveedorProjectionStore? proveedorProjectionStore;
@@ -85,6 +89,10 @@ class SyncConflictProjectionCleaner {
   _categoriaEliminadaConflictProjectionRestorer;
 
   Future<void> hideConflictProjection(SyncEvent event) async {
+    if (event.eventType == CustomerCardAssignedPayload.eventType) {
+      await customerLoyaltyStore?.restore(event);
+      return;
+    }
     if (event.eventType == LoyaltyProgramSavedPayload.eventType ||
         event.eventType == CustomerCardBatchIssuedPayload.eventType) {
       await customerCardStore?.restore(event);

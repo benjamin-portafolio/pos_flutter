@@ -386,7 +386,11 @@ void main() {
       final count = (await h.tracking.storedEvents()).length;
       await h.dispose();
       var raw = sqlite.sqlite3.open(file.path);
-      for (final t in customerCardTableNames.reversed) {
+      for (final t in [
+        'loyalty_movements',
+        'customer_card_assignments',
+        ...customerCardTableNames.reversed,
+      ]) {
         raw.execute('DROP TABLE $t');
       }
       for (final t in supplierOrderLayoutTableNames.reversed) {

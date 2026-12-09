@@ -1,4 +1,4 @@
-/// Configuración preparatoria, sin cálculo ni saldo de puntos.
+/// Configuración versionada; cálculo y saldo se reconstruyen en el libro de puntos.
 class LoyaltyProgram {
   LoyaltyProgram({
     required String name,

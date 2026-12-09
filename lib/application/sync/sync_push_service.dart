@@ -1,3 +1,5 @@
+import 'payloads/venta_confirmada_payload.dart';
+import 'payloads/customer_card_assigned_payload.dart';
 import 'payloads/customer_card_batch_issued_payload.dart';
 import 'payloads/loyalty_program_saved_payload.dart';
 import 'sync_event_dependencies.dart';
@@ -256,6 +258,26 @@ class SyncPushService {
         );
       }
     }
+    if (events.any(
+      (e) =>
+          e.eventType == CustomerCardAssignedPayload.eventType ||
+          (e.eventType == VentaConfirmadaPayload.eventType &&
+              VentaConfirmadaPayload.fromJson(e.payload).loyalty != null),
+    )) {
+      final health = await SyncHealthService(
+        endpointConfig: _endpointConfig,
+        client: _client,
+        capabilityStore: _capabilityStore,
+      ).check();
+      if (!health.isAvailable ||
+          !health.capabilities.contains(
+            CustomerCardAssignedPayload.capability,
+          )) {
+        throw const SyncPushException(
+          'Actualiza el servidor para sincronizar asignaciones y puntos. Los eventos se conservan.',
+        );
+      }
+    }
     final needsSuppliers = events.any(
       (e) => switch (e.eventType) {
         ProveedorCreadoPayload.eventType ||
@@ -372,7 +394,8 @@ class SyncPushService {
         case 'rejected':
           rejected++;
           rejectedIds.add(event.eventId);
-          if (event.eventType == LoyaltyProgramSavedPayload.eventType ||
+          if (event.eventType == CustomerCardAssignedPayload.eventType ||
+              event.eventType == LoyaltyProgramSavedPayload.eventType ||
               event.eventType == CustomerCardBatchIssuedPayload.eventType ||
               event.eventType == RecursoInventarioEliminadoPayload.eventType ||
               event.aggregateType == 'supplier_order' ||

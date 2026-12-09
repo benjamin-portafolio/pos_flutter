@@ -31152,509 +31152,6 @@ class SupplierReceiptItemsCompanion
   }
 }
 
-class $LoyaltyProgramsTable extends LoyaltyPrograms
-    with TableInfo<$LoyaltyProgramsTable, LoyaltyProgramRow> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $LoyaltyProgramsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _activeMeta = const VerificationMeta('active');
-  @override
-  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
-    'active',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("active" IN (0, 1))',
-    ),
-    defaultValue: const Constant(true),
-  );
-  static const VerificationMeta _versionMeta = const VerificationMeta(
-    'version',
-  );
-  @override
-  late final GeneratedColumn<int> version = GeneratedColumn<int>(
-    'version',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(1),
-  );
-  static const VerificationMeta _createdEventIdMeta = const VerificationMeta(
-    'createdEventId',
-  );
-  @override
-  late final GeneratedColumn<String> createdEventId = GeneratedColumn<String>(
-    'created_event_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _lastEventIdMeta = const VerificationMeta(
-    'lastEventId',
-  );
-  @override
-  late final GeneratedColumn<String> lastEventId = GeneratedColumn<String>(
-    'last_event_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _lastServerSequenceMeta =
-      const VerificationMeta('lastServerSequence');
-  @override
-  late final GeneratedColumn<int> lastServerSequence = GeneratedColumn<int>(
-    'last_server_sequence',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _programJsonMeta = const VerificationMeta(
-    'programJson',
-  );
-  @override
-  late final GeneratedColumn<String> programJson = GeneratedColumn<String>(
-    'program_json',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    active,
-    version,
-    createdEventId,
-    lastEventId,
-    lastServerSequence,
-    programJson,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'loyalty_programs';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<LoyaltyProgramRow> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
-    if (data.containsKey('active')) {
-      context.handle(
-        _activeMeta,
-        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
-      );
-    }
-    if (data.containsKey('version')) {
-      context.handle(
-        _versionMeta,
-        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
-      );
-    }
-    if (data.containsKey('created_event_id')) {
-      context.handle(
-        _createdEventIdMeta,
-        createdEventId.isAcceptableOrUnknown(
-          data['created_event_id']!,
-          _createdEventIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('last_event_id')) {
-      context.handle(
-        _lastEventIdMeta,
-        lastEventId.isAcceptableOrUnknown(
-          data['last_event_id']!,
-          _lastEventIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('last_server_sequence')) {
-      context.handle(
-        _lastServerSequenceMeta,
-        lastServerSequence.isAcceptableOrUnknown(
-          data['last_server_sequence']!,
-          _lastServerSequenceMeta,
-        ),
-      );
-    }
-    if (data.containsKey('program_json')) {
-      context.handle(
-        _programJsonMeta,
-        programJson.isAcceptableOrUnknown(
-          data['program_json']!,
-          _programJsonMeta,
-        ),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  LoyaltyProgramRow map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return LoyaltyProgramRow(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      active: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}active'],
-      )!,
-      version: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}version'],
-      )!,
-      createdEventId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}created_event_id'],
-      ),
-      lastEventId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}last_event_id'],
-      ),
-      lastServerSequence: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}last_server_sequence'],
-      ),
-      programJson: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}program_json'],
-      ),
-    );
-  }
-
-  @override
-  $LoyaltyProgramsTable createAlias(String alias) {
-    return $LoyaltyProgramsTable(attachedDatabase, alias);
-  }
-}
-
-class LoyaltyProgramRow extends DataClass
-    implements Insertable<LoyaltyProgramRow> {
-  /// Unique global ID generated on the device as a UUID
-  final String id;
-
-  /// Logical deletion flag (active = true means not deleted)
-  final bool active;
-
-  /// Version for optimistic concurrency control and conflict resolution
-  final int version;
-
-  /// Reference to the event that created this record
-  final String? createdEventId;
-
-  /// Reference to the last event that modified this record
-  final String? lastEventId;
-
-  /// Sync cursor representing the official server sequence
-  final int? lastServerSequence;
-
-  /// Snapshot canónico del programa; NULL significa sin configurar.
-  final String? programJson;
-  const LoyaltyProgramRow({
-    required this.id,
-    required this.active,
-    required this.version,
-    this.createdEventId,
-    this.lastEventId,
-    this.lastServerSequence,
-    this.programJson,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['active'] = Variable<bool>(active);
-    map['version'] = Variable<int>(version);
-    if (!nullToAbsent || createdEventId != null) {
-      map['created_event_id'] = Variable<String>(createdEventId);
-    }
-    if (!nullToAbsent || lastEventId != null) {
-      map['last_event_id'] = Variable<String>(lastEventId);
-    }
-    if (!nullToAbsent || lastServerSequence != null) {
-      map['last_server_sequence'] = Variable<int>(lastServerSequence);
-    }
-    if (!nullToAbsent || programJson != null) {
-      map['program_json'] = Variable<String>(programJson);
-    }
-    return map;
-  }
-
-  LoyaltyProgramsCompanion toCompanion(bool nullToAbsent) {
-    return LoyaltyProgramsCompanion(
-      id: Value(id),
-      active: Value(active),
-      version: Value(version),
-      createdEventId: createdEventId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(createdEventId),
-      lastEventId: lastEventId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(lastEventId),
-      lastServerSequence: lastServerSequence == null && nullToAbsent
-          ? const Value.absent()
-          : Value(lastServerSequence),
-      programJson: programJson == null && nullToAbsent
-          ? const Value.absent()
-          : Value(programJson),
-    );
-  }
-
-  factory LoyaltyProgramRow.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return LoyaltyProgramRow(
-      id: serializer.fromJson<String>(json['id']),
-      active: serializer.fromJson<bool>(json['active']),
-      version: serializer.fromJson<int>(json['version']),
-      createdEventId: serializer.fromJson<String?>(json['createdEventId']),
-      lastEventId: serializer.fromJson<String?>(json['lastEventId']),
-      lastServerSequence: serializer.fromJson<int?>(json['lastServerSequence']),
-      programJson: serializer.fromJson<String?>(json['programJson']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'active': serializer.toJson<bool>(active),
-      'version': serializer.toJson<int>(version),
-      'createdEventId': serializer.toJson<String?>(createdEventId),
-      'lastEventId': serializer.toJson<String?>(lastEventId),
-      'lastServerSequence': serializer.toJson<int?>(lastServerSequence),
-      'programJson': serializer.toJson<String?>(programJson),
-    };
-  }
-
-  LoyaltyProgramRow copyWith({
-    String? id,
-    bool? active,
-    int? version,
-    Value<String?> createdEventId = const Value.absent(),
-    Value<String?> lastEventId = const Value.absent(),
-    Value<int?> lastServerSequence = const Value.absent(),
-    Value<String?> programJson = const Value.absent(),
-  }) => LoyaltyProgramRow(
-    id: id ?? this.id,
-    active: active ?? this.active,
-    version: version ?? this.version,
-    createdEventId: createdEventId.present
-        ? createdEventId.value
-        : this.createdEventId,
-    lastEventId: lastEventId.present ? lastEventId.value : this.lastEventId,
-    lastServerSequence: lastServerSequence.present
-        ? lastServerSequence.value
-        : this.lastServerSequence,
-    programJson: programJson.present ? programJson.value : this.programJson,
-  );
-  LoyaltyProgramRow copyWithCompanion(LoyaltyProgramsCompanion data) {
-    return LoyaltyProgramRow(
-      id: data.id.present ? data.id.value : this.id,
-      active: data.active.present ? data.active.value : this.active,
-      version: data.version.present ? data.version.value : this.version,
-      createdEventId: data.createdEventId.present
-          ? data.createdEventId.value
-          : this.createdEventId,
-      lastEventId: data.lastEventId.present
-          ? data.lastEventId.value
-          : this.lastEventId,
-      lastServerSequence: data.lastServerSequence.present
-          ? data.lastServerSequence.value
-          : this.lastServerSequence,
-      programJson: data.programJson.present
-          ? data.programJson.value
-          : this.programJson,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('LoyaltyProgramRow(')
-          ..write('id: $id, ')
-          ..write('active: $active, ')
-          ..write('version: $version, ')
-          ..write('createdEventId: $createdEventId, ')
-          ..write('lastEventId: $lastEventId, ')
-          ..write('lastServerSequence: $lastServerSequence, ')
-          ..write('programJson: $programJson')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    active,
-    version,
-    createdEventId,
-    lastEventId,
-    lastServerSequence,
-    programJson,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is LoyaltyProgramRow &&
-          other.id == this.id &&
-          other.active == this.active &&
-          other.version == this.version &&
-          other.createdEventId == this.createdEventId &&
-          other.lastEventId == this.lastEventId &&
-          other.lastServerSequence == this.lastServerSequence &&
-          other.programJson == this.programJson);
-}
-
-class LoyaltyProgramsCompanion extends UpdateCompanion<LoyaltyProgramRow> {
-  final Value<String> id;
-  final Value<bool> active;
-  final Value<int> version;
-  final Value<String?> createdEventId;
-  final Value<String?> lastEventId;
-  final Value<int?> lastServerSequence;
-  final Value<String?> programJson;
-  final Value<int> rowid;
-  const LoyaltyProgramsCompanion({
-    this.id = const Value.absent(),
-    this.active = const Value.absent(),
-    this.version = const Value.absent(),
-    this.createdEventId = const Value.absent(),
-    this.lastEventId = const Value.absent(),
-    this.lastServerSequence = const Value.absent(),
-    this.programJson = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  LoyaltyProgramsCompanion.insert({
-    required String id,
-    this.active = const Value.absent(),
-    this.version = const Value.absent(),
-    this.createdEventId = const Value.absent(),
-    this.lastEventId = const Value.absent(),
-    this.lastServerSequence = const Value.absent(),
-    this.programJson = const Value.absent(),
-    this.rowid = const Value.absent(),
-  }) : id = Value(id);
-  static Insertable<LoyaltyProgramRow> custom({
-    Expression<String>? id,
-    Expression<bool>? active,
-    Expression<int>? version,
-    Expression<String>? createdEventId,
-    Expression<String>? lastEventId,
-    Expression<int>? lastServerSequence,
-    Expression<String>? programJson,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (active != null) 'active': active,
-      if (version != null) 'version': version,
-      if (createdEventId != null) 'created_event_id': createdEventId,
-      if (lastEventId != null) 'last_event_id': lastEventId,
-      if (lastServerSequence != null)
-        'last_server_sequence': lastServerSequence,
-      if (programJson != null) 'program_json': programJson,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  LoyaltyProgramsCompanion copyWith({
-    Value<String>? id,
-    Value<bool>? active,
-    Value<int>? version,
-    Value<String?>? createdEventId,
-    Value<String?>? lastEventId,
-    Value<int?>? lastServerSequence,
-    Value<String?>? programJson,
-    Value<int>? rowid,
-  }) {
-    return LoyaltyProgramsCompanion(
-      id: id ?? this.id,
-      active: active ?? this.active,
-      version: version ?? this.version,
-      createdEventId: createdEventId ?? this.createdEventId,
-      lastEventId: lastEventId ?? this.lastEventId,
-      lastServerSequence: lastServerSequence ?? this.lastServerSequence,
-      programJson: programJson ?? this.programJson,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (active.present) {
-      map['active'] = Variable<bool>(active.value);
-    }
-    if (version.present) {
-      map['version'] = Variable<int>(version.value);
-    }
-    if (createdEventId.present) {
-      map['created_event_id'] = Variable<String>(createdEventId.value);
-    }
-    if (lastEventId.present) {
-      map['last_event_id'] = Variable<String>(lastEventId.value);
-    }
-    if (lastServerSequence.present) {
-      map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
-    }
-    if (programJson.present) {
-      map['program_json'] = Variable<String>(programJson.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('LoyaltyProgramsCompanion(')
-          ..write('id: $id, ')
-          ..write('active: $active, ')
-          ..write('version: $version, ')
-          ..write('createdEventId: $createdEventId, ')
-          ..write('lastEventId: $lastEventId, ')
-          ..write('lastServerSequence: $lastServerSequence, ')
-          ..write('programJson: $programJson, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
 class $CustomerCardBatchesTable extends CustomerCardBatches
     with TableInfo<$CustomerCardBatchesTable, CustomerCardBatchRow> {
   @override
@@ -32962,6 +32459,1877 @@ class CustomerCardsCompanion extends UpdateCompanion<CustomerCardRow> {
   }
 }
 
+class $CustomerCardAssignmentsTable extends CustomerCardAssignments
+    with TableInfo<$CustomerCardAssignmentsTable, CustomerCardAssignment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomerCardAssignmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _createdEventIdMeta = const VerificationMeta(
+    'createdEventId',
+  );
+  @override
+  late final GeneratedColumn<String> createdEventId = GeneratedColumn<String>(
+    'created_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastEventIdMeta = const VerificationMeta(
+    'lastEventId',
+  );
+  @override
+  late final GeneratedColumn<String> lastEventId = GeneratedColumn<String>(
+    'last_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastServerSequenceMeta =
+      const VerificationMeta('lastServerSequence');
+  @override
+  late final GeneratedColumn<int> lastServerSequence = GeneratedColumn<int>(
+    'last_server_sequence',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _cardIdMeta = const VerificationMeta('cardId');
+  @override
+  late final GeneratedColumn<String> cardId = GeneratedColumn<String>(
+    'card_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'UNIQUE REFERENCES customer_cards (id)',
+    ),
+  );
+  static const VerificationMeta _clienteIdMeta = const VerificationMeta(
+    'clienteId',
+  );
+  @override
+  late final GeneratedColumn<String> clienteId = GeneratedColumn<String>(
+    'cliente_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES clientes (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    cardId,
+    clienteId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'customer_card_assignments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomerCardAssignment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('created_event_id')) {
+      context.handle(
+        _createdEventIdMeta,
+        createdEventId.isAcceptableOrUnknown(
+          data['created_event_id']!,
+          _createdEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_event_id')) {
+      context.handle(
+        _lastEventIdMeta,
+        lastEventId.isAcceptableOrUnknown(
+          data['last_event_id']!,
+          _lastEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_server_sequence')) {
+      context.handle(
+        _lastServerSequenceMeta,
+        lastServerSequence.isAcceptableOrUnknown(
+          data['last_server_sequence']!,
+          _lastServerSequenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('card_id')) {
+      context.handle(
+        _cardIdMeta,
+        cardId.isAcceptableOrUnknown(data['card_id']!, _cardIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cardIdMeta);
+    }
+    if (data.containsKey('cliente_id')) {
+      context.handle(
+        _clienteIdMeta,
+        clienteId.isAcceptableOrUnknown(data['cliente_id']!, _clienteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clienteIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomerCardAssignment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomerCardAssignment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      createdEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_event_id'],
+      ),
+      lastEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_event_id'],
+      ),
+      lastServerSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_server_sequence'],
+      ),
+      cardId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}card_id'],
+      )!,
+      clienteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cliente_id'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomerCardAssignmentsTable createAlias(String alias) {
+    return $CustomerCardAssignmentsTable(attachedDatabase, alias);
+  }
+}
+
+class CustomerCardAssignment extends DataClass
+    implements Insertable<CustomerCardAssignment> {
+  /// Unique global ID generated on the device as a UUID
+  final String id;
+
+  /// Logical deletion flag (active = true means not deleted)
+  final bool active;
+
+  /// Version for optimistic concurrency control and conflict resolution
+  final int version;
+
+  /// Reference to the event that created this record
+  final String? createdEventId;
+
+  /// Reference to the last event that modified this record
+  final String? lastEventId;
+
+  /// Sync cursor representing the official server sequence
+  final int? lastServerSequence;
+
+  /// Issued card; unique ownership is enforced in both engines.
+  final String cardId;
+
+  /// Customer who accepted the card.
+  final String clienteId;
+  const CustomerCardAssignment({
+    required this.id,
+    required this.active,
+    required this.version,
+    this.createdEventId,
+    this.lastEventId,
+    this.lastServerSequence,
+    required this.cardId,
+    required this.clienteId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['active'] = Variable<bool>(active);
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || createdEventId != null) {
+      map['created_event_id'] = Variable<String>(createdEventId);
+    }
+    if (!nullToAbsent || lastEventId != null) {
+      map['last_event_id'] = Variable<String>(lastEventId);
+    }
+    if (!nullToAbsent || lastServerSequence != null) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence);
+    }
+    map['card_id'] = Variable<String>(cardId);
+    map['cliente_id'] = Variable<String>(clienteId);
+    return map;
+  }
+
+  CustomerCardAssignmentsCompanion toCompanion(bool nullToAbsent) {
+    return CustomerCardAssignmentsCompanion(
+      id: Value(id),
+      active: Value(active),
+      version: Value(version),
+      createdEventId: createdEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdEventId),
+      lastEventId: lastEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastEventId),
+      lastServerSequence: lastServerSequence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastServerSequence),
+      cardId: Value(cardId),
+      clienteId: Value(clienteId),
+    );
+  }
+
+  factory CustomerCardAssignment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomerCardAssignment(
+      id: serializer.fromJson<String>(json['id']),
+      active: serializer.fromJson<bool>(json['active']),
+      version: serializer.fromJson<int>(json['version']),
+      createdEventId: serializer.fromJson<String?>(json['createdEventId']),
+      lastEventId: serializer.fromJson<String?>(json['lastEventId']),
+      lastServerSequence: serializer.fromJson<int?>(json['lastServerSequence']),
+      cardId: serializer.fromJson<String>(json['cardId']),
+      clienteId: serializer.fromJson<String>(json['clienteId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'active': serializer.toJson<bool>(active),
+      'version': serializer.toJson<int>(version),
+      'createdEventId': serializer.toJson<String?>(createdEventId),
+      'lastEventId': serializer.toJson<String?>(lastEventId),
+      'lastServerSequence': serializer.toJson<int?>(lastServerSequence),
+      'cardId': serializer.toJson<String>(cardId),
+      'clienteId': serializer.toJson<String>(clienteId),
+    };
+  }
+
+  CustomerCardAssignment copyWith({
+    String? id,
+    bool? active,
+    int? version,
+    Value<String?> createdEventId = const Value.absent(),
+    Value<String?> lastEventId = const Value.absent(),
+    Value<int?> lastServerSequence = const Value.absent(),
+    String? cardId,
+    String? clienteId,
+  }) => CustomerCardAssignment(
+    id: id ?? this.id,
+    active: active ?? this.active,
+    version: version ?? this.version,
+    createdEventId: createdEventId.present
+        ? createdEventId.value
+        : this.createdEventId,
+    lastEventId: lastEventId.present ? lastEventId.value : this.lastEventId,
+    lastServerSequence: lastServerSequence.present
+        ? lastServerSequence.value
+        : this.lastServerSequence,
+    cardId: cardId ?? this.cardId,
+    clienteId: clienteId ?? this.clienteId,
+  );
+  CustomerCardAssignment copyWithCompanion(
+    CustomerCardAssignmentsCompanion data,
+  ) {
+    return CustomerCardAssignment(
+      id: data.id.present ? data.id.value : this.id,
+      active: data.active.present ? data.active.value : this.active,
+      version: data.version.present ? data.version.value : this.version,
+      createdEventId: data.createdEventId.present
+          ? data.createdEventId.value
+          : this.createdEventId,
+      lastEventId: data.lastEventId.present
+          ? data.lastEventId.value
+          : this.lastEventId,
+      lastServerSequence: data.lastServerSequence.present
+          ? data.lastServerSequence.value
+          : this.lastServerSequence,
+      cardId: data.cardId.present ? data.cardId.value : this.cardId,
+      clienteId: data.clienteId.present ? data.clienteId.value : this.clienteId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomerCardAssignment(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('cardId: $cardId, ')
+          ..write('clienteId: $clienteId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    cardId,
+    clienteId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomerCardAssignment &&
+          other.id == this.id &&
+          other.active == this.active &&
+          other.version == this.version &&
+          other.createdEventId == this.createdEventId &&
+          other.lastEventId == this.lastEventId &&
+          other.lastServerSequence == this.lastServerSequence &&
+          other.cardId == this.cardId &&
+          other.clienteId == this.clienteId);
+}
+
+class CustomerCardAssignmentsCompanion
+    extends UpdateCompanion<CustomerCardAssignment> {
+  final Value<String> id;
+  final Value<bool> active;
+  final Value<int> version;
+  final Value<String?> createdEventId;
+  final Value<String?> lastEventId;
+  final Value<int?> lastServerSequence;
+  final Value<String> cardId;
+  final Value<String> clienteId;
+  final Value<int> rowid;
+  const CustomerCardAssignmentsCompanion({
+    this.id = const Value.absent(),
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    this.cardId = const Value.absent(),
+    this.clienteId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomerCardAssignmentsCompanion.insert({
+    required String id,
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    required String cardId,
+    required String clienteId,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       cardId = Value(cardId),
+       clienteId = Value(clienteId);
+  static Insertable<CustomerCardAssignment> custom({
+    Expression<String>? id,
+    Expression<bool>? active,
+    Expression<int>? version,
+    Expression<String>? createdEventId,
+    Expression<String>? lastEventId,
+    Expression<int>? lastServerSequence,
+    Expression<String>? cardId,
+    Expression<String>? clienteId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (active != null) 'active': active,
+      if (version != null) 'version': version,
+      if (createdEventId != null) 'created_event_id': createdEventId,
+      if (lastEventId != null) 'last_event_id': lastEventId,
+      if (lastServerSequence != null)
+        'last_server_sequence': lastServerSequence,
+      if (cardId != null) 'card_id': cardId,
+      if (clienteId != null) 'cliente_id': clienteId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomerCardAssignmentsCompanion copyWith({
+    Value<String>? id,
+    Value<bool>? active,
+    Value<int>? version,
+    Value<String?>? createdEventId,
+    Value<String?>? lastEventId,
+    Value<int?>? lastServerSequence,
+    Value<String>? cardId,
+    Value<String>? clienteId,
+    Value<int>? rowid,
+  }) {
+    return CustomerCardAssignmentsCompanion(
+      id: id ?? this.id,
+      active: active ?? this.active,
+      version: version ?? this.version,
+      createdEventId: createdEventId ?? this.createdEventId,
+      lastEventId: lastEventId ?? this.lastEventId,
+      lastServerSequence: lastServerSequence ?? this.lastServerSequence,
+      cardId: cardId ?? this.cardId,
+      clienteId: clienteId ?? this.clienteId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (createdEventId.present) {
+      map['created_event_id'] = Variable<String>(createdEventId.value);
+    }
+    if (lastEventId.present) {
+      map['last_event_id'] = Variable<String>(lastEventId.value);
+    }
+    if (lastServerSequence.present) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
+    }
+    if (cardId.present) {
+      map['card_id'] = Variable<String>(cardId.value);
+    }
+    if (clienteId.present) {
+      map['cliente_id'] = Variable<String>(clienteId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomerCardAssignmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('cardId: $cardId, ')
+          ..write('clienteId: $clienteId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LoyaltyMovementsTable extends LoyaltyMovements
+    with TableInfo<$LoyaltyMovementsTable, LoyaltyMovement> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LoyaltyMovementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _createdEventIdMeta = const VerificationMeta(
+    'createdEventId',
+  );
+  @override
+  late final GeneratedColumn<String> createdEventId = GeneratedColumn<String>(
+    'created_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastEventIdMeta = const VerificationMeta(
+    'lastEventId',
+  );
+  @override
+  late final GeneratedColumn<String> lastEventId = GeneratedColumn<String>(
+    'last_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastServerSequenceMeta =
+      const VerificationMeta('lastServerSequence');
+  @override
+  late final GeneratedColumn<int> lastServerSequence = GeneratedColumn<int>(
+    'last_server_sequence',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _saleIdMeta = const VerificationMeta('saleId');
+  @override
+  late final GeneratedColumn<String> saleId = GeneratedColumn<String>(
+    'sale_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sales (id)',
+    ),
+  );
+  static const VerificationMeta _clienteIdMeta = const VerificationMeta(
+    'clienteId',
+  );
+  @override
+  late final GeneratedColumn<String> clienteId = GeneratedColumn<String>(
+    'cliente_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES clientes (id)',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pointsAtomsMeta = const VerificationMeta(
+    'pointsAtoms',
+  );
+  @override
+  late final GeneratedColumn<String> pointsAtoms = GeneratedColumn<String>(
+    'points_atoms',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _partialCostMeta = const VerificationMeta(
+    'partialCost',
+  );
+  @override
+  late final GeneratedColumn<bool> partialCost = GeneratedColumn<bool>(
+    'partial_cost',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("partial_cost" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _occurredAtMsMeta = const VerificationMeta(
+    'occurredAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> occurredAtMs = GeneratedColumn<int>(
+    'occurred_at_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    saleId,
+    clienteId,
+    kind,
+    pointsAtoms,
+    state,
+    partialCost,
+    occurredAtMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'loyalty_movements';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LoyaltyMovement> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('created_event_id')) {
+      context.handle(
+        _createdEventIdMeta,
+        createdEventId.isAcceptableOrUnknown(
+          data['created_event_id']!,
+          _createdEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_event_id')) {
+      context.handle(
+        _lastEventIdMeta,
+        lastEventId.isAcceptableOrUnknown(
+          data['last_event_id']!,
+          _lastEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_server_sequence')) {
+      context.handle(
+        _lastServerSequenceMeta,
+        lastServerSequence.isAcceptableOrUnknown(
+          data['last_server_sequence']!,
+          _lastServerSequenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sale_id')) {
+      context.handle(
+        _saleIdMeta,
+        saleId.isAcceptableOrUnknown(data['sale_id']!, _saleIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_saleIdMeta);
+    }
+    if (data.containsKey('cliente_id')) {
+      context.handle(
+        _clienteIdMeta,
+        clienteId.isAcceptableOrUnknown(data['cliente_id']!, _clienteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clienteIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('points_atoms')) {
+      context.handle(
+        _pointsAtomsMeta,
+        pointsAtoms.isAcceptableOrUnknown(
+          data['points_atoms']!,
+          _pointsAtomsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_pointsAtomsMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('partial_cost')) {
+      context.handle(
+        _partialCostMeta,
+        partialCost.isAcceptableOrUnknown(
+          data['partial_cost']!,
+          _partialCostMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_partialCostMeta);
+    }
+    if (data.containsKey('occurred_at_ms')) {
+      context.handle(
+        _occurredAtMsMeta,
+        occurredAtMs.isAcceptableOrUnknown(
+          data['occurred_at_ms']!,
+          _occurredAtMsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_occurredAtMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LoyaltyMovement map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LoyaltyMovement(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      createdEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_event_id'],
+      ),
+      lastEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_event_id'],
+      ),
+      lastServerSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_server_sequence'],
+      ),
+      saleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sale_id'],
+      )!,
+      clienteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cliente_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      pointsAtoms: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}points_atoms'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      partialCost: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}partial_cost'],
+      )!,
+      occurredAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}occurred_at_ms'],
+      )!,
+    );
+  }
+
+  @override
+  $LoyaltyMovementsTable createAlias(String alias) {
+    return $LoyaltyMovementsTable(attachedDatabase, alias);
+  }
+}
+
+class LoyaltyMovement extends DataClass implements Insertable<LoyaltyMovement> {
+  /// Unique global ID generated on the device as a UUID
+  final String id;
+
+  /// Logical deletion flag (active = true means not deleted)
+  final bool active;
+
+  /// Version for optimistic concurrency control and conflict resolution
+  final int version;
+
+  /// Reference to the event that created this record
+  final String? createdEventId;
+
+  /// Reference to the last event that modified this record
+  final String? lastEventId;
+
+  /// Sync cursor representing the official server sequence
+  final int? lastServerSequence;
+
+  /// Historical sale; a return refers to the same sale.
+  final String saleId;
+
+  /// Frozen customer; never substituted by a conflicting card owner.
+  final String clienteId;
+
+  /// earn or reverse; reversals retain the original sale's rate.
+  final String kind;
+
+  /// Signed exact integer, scaled by 100,000,000; text avoids integer overflow.
+  final String pointsAtoms;
+
+  /// available, credit_pending, card_conflict or program_conflict.
+  final String state;
+
+  /// True when at least one original line had no known standard cost.
+  final bool partialCost;
+
+  /// Business event time in UTC milliseconds.
+  final int occurredAtMs;
+  const LoyaltyMovement({
+    required this.id,
+    required this.active,
+    required this.version,
+    this.createdEventId,
+    this.lastEventId,
+    this.lastServerSequence,
+    required this.saleId,
+    required this.clienteId,
+    required this.kind,
+    required this.pointsAtoms,
+    required this.state,
+    required this.partialCost,
+    required this.occurredAtMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['active'] = Variable<bool>(active);
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || createdEventId != null) {
+      map['created_event_id'] = Variable<String>(createdEventId);
+    }
+    if (!nullToAbsent || lastEventId != null) {
+      map['last_event_id'] = Variable<String>(lastEventId);
+    }
+    if (!nullToAbsent || lastServerSequence != null) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence);
+    }
+    map['sale_id'] = Variable<String>(saleId);
+    map['cliente_id'] = Variable<String>(clienteId);
+    map['kind'] = Variable<String>(kind);
+    map['points_atoms'] = Variable<String>(pointsAtoms);
+    map['state'] = Variable<String>(state);
+    map['partial_cost'] = Variable<bool>(partialCost);
+    map['occurred_at_ms'] = Variable<int>(occurredAtMs);
+    return map;
+  }
+
+  LoyaltyMovementsCompanion toCompanion(bool nullToAbsent) {
+    return LoyaltyMovementsCompanion(
+      id: Value(id),
+      active: Value(active),
+      version: Value(version),
+      createdEventId: createdEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdEventId),
+      lastEventId: lastEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastEventId),
+      lastServerSequence: lastServerSequence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastServerSequence),
+      saleId: Value(saleId),
+      clienteId: Value(clienteId),
+      kind: Value(kind),
+      pointsAtoms: Value(pointsAtoms),
+      state: Value(state),
+      partialCost: Value(partialCost),
+      occurredAtMs: Value(occurredAtMs),
+    );
+  }
+
+  factory LoyaltyMovement.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LoyaltyMovement(
+      id: serializer.fromJson<String>(json['id']),
+      active: serializer.fromJson<bool>(json['active']),
+      version: serializer.fromJson<int>(json['version']),
+      createdEventId: serializer.fromJson<String?>(json['createdEventId']),
+      lastEventId: serializer.fromJson<String?>(json['lastEventId']),
+      lastServerSequence: serializer.fromJson<int?>(json['lastServerSequence']),
+      saleId: serializer.fromJson<String>(json['saleId']),
+      clienteId: serializer.fromJson<String>(json['clienteId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      pointsAtoms: serializer.fromJson<String>(json['pointsAtoms']),
+      state: serializer.fromJson<String>(json['state']),
+      partialCost: serializer.fromJson<bool>(json['partialCost']),
+      occurredAtMs: serializer.fromJson<int>(json['occurredAtMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'active': serializer.toJson<bool>(active),
+      'version': serializer.toJson<int>(version),
+      'createdEventId': serializer.toJson<String?>(createdEventId),
+      'lastEventId': serializer.toJson<String?>(lastEventId),
+      'lastServerSequence': serializer.toJson<int?>(lastServerSequence),
+      'saleId': serializer.toJson<String>(saleId),
+      'clienteId': serializer.toJson<String>(clienteId),
+      'kind': serializer.toJson<String>(kind),
+      'pointsAtoms': serializer.toJson<String>(pointsAtoms),
+      'state': serializer.toJson<String>(state),
+      'partialCost': serializer.toJson<bool>(partialCost),
+      'occurredAtMs': serializer.toJson<int>(occurredAtMs),
+    };
+  }
+
+  LoyaltyMovement copyWith({
+    String? id,
+    bool? active,
+    int? version,
+    Value<String?> createdEventId = const Value.absent(),
+    Value<String?> lastEventId = const Value.absent(),
+    Value<int?> lastServerSequence = const Value.absent(),
+    String? saleId,
+    String? clienteId,
+    String? kind,
+    String? pointsAtoms,
+    String? state,
+    bool? partialCost,
+    int? occurredAtMs,
+  }) => LoyaltyMovement(
+    id: id ?? this.id,
+    active: active ?? this.active,
+    version: version ?? this.version,
+    createdEventId: createdEventId.present
+        ? createdEventId.value
+        : this.createdEventId,
+    lastEventId: lastEventId.present ? lastEventId.value : this.lastEventId,
+    lastServerSequence: lastServerSequence.present
+        ? lastServerSequence.value
+        : this.lastServerSequence,
+    saleId: saleId ?? this.saleId,
+    clienteId: clienteId ?? this.clienteId,
+    kind: kind ?? this.kind,
+    pointsAtoms: pointsAtoms ?? this.pointsAtoms,
+    state: state ?? this.state,
+    partialCost: partialCost ?? this.partialCost,
+    occurredAtMs: occurredAtMs ?? this.occurredAtMs,
+  );
+  LoyaltyMovement copyWithCompanion(LoyaltyMovementsCompanion data) {
+    return LoyaltyMovement(
+      id: data.id.present ? data.id.value : this.id,
+      active: data.active.present ? data.active.value : this.active,
+      version: data.version.present ? data.version.value : this.version,
+      createdEventId: data.createdEventId.present
+          ? data.createdEventId.value
+          : this.createdEventId,
+      lastEventId: data.lastEventId.present
+          ? data.lastEventId.value
+          : this.lastEventId,
+      lastServerSequence: data.lastServerSequence.present
+          ? data.lastServerSequence.value
+          : this.lastServerSequence,
+      saleId: data.saleId.present ? data.saleId.value : this.saleId,
+      clienteId: data.clienteId.present ? data.clienteId.value : this.clienteId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      pointsAtoms: data.pointsAtoms.present
+          ? data.pointsAtoms.value
+          : this.pointsAtoms,
+      state: data.state.present ? data.state.value : this.state,
+      partialCost: data.partialCost.present
+          ? data.partialCost.value
+          : this.partialCost,
+      occurredAtMs: data.occurredAtMs.present
+          ? data.occurredAtMs.value
+          : this.occurredAtMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LoyaltyMovement(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('saleId: $saleId, ')
+          ..write('clienteId: $clienteId, ')
+          ..write('kind: $kind, ')
+          ..write('pointsAtoms: $pointsAtoms, ')
+          ..write('state: $state, ')
+          ..write('partialCost: $partialCost, ')
+          ..write('occurredAtMs: $occurredAtMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    saleId,
+    clienteId,
+    kind,
+    pointsAtoms,
+    state,
+    partialCost,
+    occurredAtMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LoyaltyMovement &&
+          other.id == this.id &&
+          other.active == this.active &&
+          other.version == this.version &&
+          other.createdEventId == this.createdEventId &&
+          other.lastEventId == this.lastEventId &&
+          other.lastServerSequence == this.lastServerSequence &&
+          other.saleId == this.saleId &&
+          other.clienteId == this.clienteId &&
+          other.kind == this.kind &&
+          other.pointsAtoms == this.pointsAtoms &&
+          other.state == this.state &&
+          other.partialCost == this.partialCost &&
+          other.occurredAtMs == this.occurredAtMs);
+}
+
+class LoyaltyMovementsCompanion extends UpdateCompanion<LoyaltyMovement> {
+  final Value<String> id;
+  final Value<bool> active;
+  final Value<int> version;
+  final Value<String?> createdEventId;
+  final Value<String?> lastEventId;
+  final Value<int?> lastServerSequence;
+  final Value<String> saleId;
+  final Value<String> clienteId;
+  final Value<String> kind;
+  final Value<String> pointsAtoms;
+  final Value<String> state;
+  final Value<bool> partialCost;
+  final Value<int> occurredAtMs;
+  final Value<int> rowid;
+  const LoyaltyMovementsCompanion({
+    this.id = const Value.absent(),
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    this.saleId = const Value.absent(),
+    this.clienteId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.pointsAtoms = const Value.absent(),
+    this.state = const Value.absent(),
+    this.partialCost = const Value.absent(),
+    this.occurredAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LoyaltyMovementsCompanion.insert({
+    required String id,
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    required String saleId,
+    required String clienteId,
+    required String kind,
+    required String pointsAtoms,
+    required String state,
+    required bool partialCost,
+    required int occurredAtMs,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       saleId = Value(saleId),
+       clienteId = Value(clienteId),
+       kind = Value(kind),
+       pointsAtoms = Value(pointsAtoms),
+       state = Value(state),
+       partialCost = Value(partialCost),
+       occurredAtMs = Value(occurredAtMs);
+  static Insertable<LoyaltyMovement> custom({
+    Expression<String>? id,
+    Expression<bool>? active,
+    Expression<int>? version,
+    Expression<String>? createdEventId,
+    Expression<String>? lastEventId,
+    Expression<int>? lastServerSequence,
+    Expression<String>? saleId,
+    Expression<String>? clienteId,
+    Expression<String>? kind,
+    Expression<String>? pointsAtoms,
+    Expression<String>? state,
+    Expression<bool>? partialCost,
+    Expression<int>? occurredAtMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (active != null) 'active': active,
+      if (version != null) 'version': version,
+      if (createdEventId != null) 'created_event_id': createdEventId,
+      if (lastEventId != null) 'last_event_id': lastEventId,
+      if (lastServerSequence != null)
+        'last_server_sequence': lastServerSequence,
+      if (saleId != null) 'sale_id': saleId,
+      if (clienteId != null) 'cliente_id': clienteId,
+      if (kind != null) 'kind': kind,
+      if (pointsAtoms != null) 'points_atoms': pointsAtoms,
+      if (state != null) 'state': state,
+      if (partialCost != null) 'partial_cost': partialCost,
+      if (occurredAtMs != null) 'occurred_at_ms': occurredAtMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LoyaltyMovementsCompanion copyWith({
+    Value<String>? id,
+    Value<bool>? active,
+    Value<int>? version,
+    Value<String?>? createdEventId,
+    Value<String?>? lastEventId,
+    Value<int?>? lastServerSequence,
+    Value<String>? saleId,
+    Value<String>? clienteId,
+    Value<String>? kind,
+    Value<String>? pointsAtoms,
+    Value<String>? state,
+    Value<bool>? partialCost,
+    Value<int>? occurredAtMs,
+    Value<int>? rowid,
+  }) {
+    return LoyaltyMovementsCompanion(
+      id: id ?? this.id,
+      active: active ?? this.active,
+      version: version ?? this.version,
+      createdEventId: createdEventId ?? this.createdEventId,
+      lastEventId: lastEventId ?? this.lastEventId,
+      lastServerSequence: lastServerSequence ?? this.lastServerSequence,
+      saleId: saleId ?? this.saleId,
+      clienteId: clienteId ?? this.clienteId,
+      kind: kind ?? this.kind,
+      pointsAtoms: pointsAtoms ?? this.pointsAtoms,
+      state: state ?? this.state,
+      partialCost: partialCost ?? this.partialCost,
+      occurredAtMs: occurredAtMs ?? this.occurredAtMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (createdEventId.present) {
+      map['created_event_id'] = Variable<String>(createdEventId.value);
+    }
+    if (lastEventId.present) {
+      map['last_event_id'] = Variable<String>(lastEventId.value);
+    }
+    if (lastServerSequence.present) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
+    }
+    if (saleId.present) {
+      map['sale_id'] = Variable<String>(saleId.value);
+    }
+    if (clienteId.present) {
+      map['cliente_id'] = Variable<String>(clienteId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (pointsAtoms.present) {
+      map['points_atoms'] = Variable<String>(pointsAtoms.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (partialCost.present) {
+      map['partial_cost'] = Variable<bool>(partialCost.value);
+    }
+    if (occurredAtMs.present) {
+      map['occurred_at_ms'] = Variable<int>(occurredAtMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LoyaltyMovementsCompanion(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('saleId: $saleId, ')
+          ..write('clienteId: $clienteId, ')
+          ..write('kind: $kind, ')
+          ..write('pointsAtoms: $pointsAtoms, ')
+          ..write('state: $state, ')
+          ..write('partialCost: $partialCost, ')
+          ..write('occurredAtMs: $occurredAtMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LoyaltyProgramsTable extends LoyaltyPrograms
+    with TableInfo<$LoyaltyProgramsTable, LoyaltyProgramRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LoyaltyProgramsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _createdEventIdMeta = const VerificationMeta(
+    'createdEventId',
+  );
+  @override
+  late final GeneratedColumn<String> createdEventId = GeneratedColumn<String>(
+    'created_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastEventIdMeta = const VerificationMeta(
+    'lastEventId',
+  );
+  @override
+  late final GeneratedColumn<String> lastEventId = GeneratedColumn<String>(
+    'last_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastServerSequenceMeta =
+      const VerificationMeta('lastServerSequence');
+  @override
+  late final GeneratedColumn<int> lastServerSequence = GeneratedColumn<int>(
+    'last_server_sequence',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _programJsonMeta = const VerificationMeta(
+    'programJson',
+  );
+  @override
+  late final GeneratedColumn<String> programJson = GeneratedColumn<String>(
+    'program_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    programJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'loyalty_programs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LoyaltyProgramRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('created_event_id')) {
+      context.handle(
+        _createdEventIdMeta,
+        createdEventId.isAcceptableOrUnknown(
+          data['created_event_id']!,
+          _createdEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_event_id')) {
+      context.handle(
+        _lastEventIdMeta,
+        lastEventId.isAcceptableOrUnknown(
+          data['last_event_id']!,
+          _lastEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_server_sequence')) {
+      context.handle(
+        _lastServerSequenceMeta,
+        lastServerSequence.isAcceptableOrUnknown(
+          data['last_server_sequence']!,
+          _lastServerSequenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('program_json')) {
+      context.handle(
+        _programJsonMeta,
+        programJson.isAcceptableOrUnknown(
+          data['program_json']!,
+          _programJsonMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LoyaltyProgramRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LoyaltyProgramRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      createdEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_event_id'],
+      ),
+      lastEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_event_id'],
+      ),
+      lastServerSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_server_sequence'],
+      ),
+      programJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}program_json'],
+      ),
+    );
+  }
+
+  @override
+  $LoyaltyProgramsTable createAlias(String alias) {
+    return $LoyaltyProgramsTable(attachedDatabase, alias);
+  }
+}
+
+class LoyaltyProgramRow extends DataClass
+    implements Insertable<LoyaltyProgramRow> {
+  /// Unique global ID generated on the device as a UUID
+  final String id;
+
+  /// Logical deletion flag (active = true means not deleted)
+  final bool active;
+
+  /// Version for optimistic concurrency control and conflict resolution
+  final int version;
+
+  /// Reference to the event that created this record
+  final String? createdEventId;
+
+  /// Reference to the last event that modified this record
+  final String? lastEventId;
+
+  /// Sync cursor representing the official server sequence
+  final int? lastServerSequence;
+
+  /// Snapshot canónico del programa; NULL significa sin configurar.
+  final String? programJson;
+  const LoyaltyProgramRow({
+    required this.id,
+    required this.active,
+    required this.version,
+    this.createdEventId,
+    this.lastEventId,
+    this.lastServerSequence,
+    this.programJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['active'] = Variable<bool>(active);
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || createdEventId != null) {
+      map['created_event_id'] = Variable<String>(createdEventId);
+    }
+    if (!nullToAbsent || lastEventId != null) {
+      map['last_event_id'] = Variable<String>(lastEventId);
+    }
+    if (!nullToAbsent || lastServerSequence != null) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence);
+    }
+    if (!nullToAbsent || programJson != null) {
+      map['program_json'] = Variable<String>(programJson);
+    }
+    return map;
+  }
+
+  LoyaltyProgramsCompanion toCompanion(bool nullToAbsent) {
+    return LoyaltyProgramsCompanion(
+      id: Value(id),
+      active: Value(active),
+      version: Value(version),
+      createdEventId: createdEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdEventId),
+      lastEventId: lastEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastEventId),
+      lastServerSequence: lastServerSequence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastServerSequence),
+      programJson: programJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(programJson),
+    );
+  }
+
+  factory LoyaltyProgramRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LoyaltyProgramRow(
+      id: serializer.fromJson<String>(json['id']),
+      active: serializer.fromJson<bool>(json['active']),
+      version: serializer.fromJson<int>(json['version']),
+      createdEventId: serializer.fromJson<String?>(json['createdEventId']),
+      lastEventId: serializer.fromJson<String?>(json['lastEventId']),
+      lastServerSequence: serializer.fromJson<int?>(json['lastServerSequence']),
+      programJson: serializer.fromJson<String?>(json['programJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'active': serializer.toJson<bool>(active),
+      'version': serializer.toJson<int>(version),
+      'createdEventId': serializer.toJson<String?>(createdEventId),
+      'lastEventId': serializer.toJson<String?>(lastEventId),
+      'lastServerSequence': serializer.toJson<int?>(lastServerSequence),
+      'programJson': serializer.toJson<String?>(programJson),
+    };
+  }
+
+  LoyaltyProgramRow copyWith({
+    String? id,
+    bool? active,
+    int? version,
+    Value<String?> createdEventId = const Value.absent(),
+    Value<String?> lastEventId = const Value.absent(),
+    Value<int?> lastServerSequence = const Value.absent(),
+    Value<String?> programJson = const Value.absent(),
+  }) => LoyaltyProgramRow(
+    id: id ?? this.id,
+    active: active ?? this.active,
+    version: version ?? this.version,
+    createdEventId: createdEventId.present
+        ? createdEventId.value
+        : this.createdEventId,
+    lastEventId: lastEventId.present ? lastEventId.value : this.lastEventId,
+    lastServerSequence: lastServerSequence.present
+        ? lastServerSequence.value
+        : this.lastServerSequence,
+    programJson: programJson.present ? programJson.value : this.programJson,
+  );
+  LoyaltyProgramRow copyWithCompanion(LoyaltyProgramsCompanion data) {
+    return LoyaltyProgramRow(
+      id: data.id.present ? data.id.value : this.id,
+      active: data.active.present ? data.active.value : this.active,
+      version: data.version.present ? data.version.value : this.version,
+      createdEventId: data.createdEventId.present
+          ? data.createdEventId.value
+          : this.createdEventId,
+      lastEventId: data.lastEventId.present
+          ? data.lastEventId.value
+          : this.lastEventId,
+      lastServerSequence: data.lastServerSequence.present
+          ? data.lastServerSequence.value
+          : this.lastServerSequence,
+      programJson: data.programJson.present
+          ? data.programJson.value
+          : this.programJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LoyaltyProgramRow(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('programJson: $programJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    active,
+    version,
+    createdEventId,
+    lastEventId,
+    lastServerSequence,
+    programJson,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LoyaltyProgramRow &&
+          other.id == this.id &&
+          other.active == this.active &&
+          other.version == this.version &&
+          other.createdEventId == this.createdEventId &&
+          other.lastEventId == this.lastEventId &&
+          other.lastServerSequence == this.lastServerSequence &&
+          other.programJson == this.programJson);
+}
+
+class LoyaltyProgramsCompanion extends UpdateCompanion<LoyaltyProgramRow> {
+  final Value<String> id;
+  final Value<bool> active;
+  final Value<int> version;
+  final Value<String?> createdEventId;
+  final Value<String?> lastEventId;
+  final Value<int?> lastServerSequence;
+  final Value<String?> programJson;
+  final Value<int> rowid;
+  const LoyaltyProgramsCompanion({
+    this.id = const Value.absent(),
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    this.programJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LoyaltyProgramsCompanion.insert({
+    required String id,
+    this.active = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdEventId = const Value.absent(),
+    this.lastEventId = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
+    this.programJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id);
+  static Insertable<LoyaltyProgramRow> custom({
+    Expression<String>? id,
+    Expression<bool>? active,
+    Expression<int>? version,
+    Expression<String>? createdEventId,
+    Expression<String>? lastEventId,
+    Expression<int>? lastServerSequence,
+    Expression<String>? programJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (active != null) 'active': active,
+      if (version != null) 'version': version,
+      if (createdEventId != null) 'created_event_id': createdEventId,
+      if (lastEventId != null) 'last_event_id': lastEventId,
+      if (lastServerSequence != null)
+        'last_server_sequence': lastServerSequence,
+      if (programJson != null) 'program_json': programJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LoyaltyProgramsCompanion copyWith({
+    Value<String>? id,
+    Value<bool>? active,
+    Value<int>? version,
+    Value<String?>? createdEventId,
+    Value<String?>? lastEventId,
+    Value<int?>? lastServerSequence,
+    Value<String?>? programJson,
+    Value<int>? rowid,
+  }) {
+    return LoyaltyProgramsCompanion(
+      id: id ?? this.id,
+      active: active ?? this.active,
+      version: version ?? this.version,
+      createdEventId: createdEventId ?? this.createdEventId,
+      lastEventId: lastEventId ?? this.lastEventId,
+      lastServerSequence: lastServerSequence ?? this.lastServerSequence,
+      programJson: programJson ?? this.programJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (createdEventId.present) {
+      map['created_event_id'] = Variable<String>(createdEventId.value);
+    }
+    if (lastEventId.present) {
+      map['last_event_id'] = Variable<String>(lastEventId.value);
+    }
+    if (lastServerSequence.present) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
+    }
+    if (programJson.present) {
+      map['program_json'] = Variable<String>(programJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LoyaltyProgramsCompanion(')
+          ..write('id: $id, ')
+          ..write('active: $active, ')
+          ..write('version: $version, ')
+          ..write('createdEventId: $createdEventId, ')
+          ..write('lastEventId: $lastEventId, ')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('programJson: $programJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $CustomerCardDocumentsTable extends CustomerCardDocuments
     with TableInfo<$CustomerCardDocumentsTable, CustomerCardDocumentRow> {
   @override
@@ -33544,12 +34912,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $SupplierReceiptItemsTable supplierReceiptItems =
       $SupplierReceiptItemsTable(this);
-  late final $LoyaltyProgramsTable loyaltyPrograms = $LoyaltyProgramsTable(
-    this,
-  );
   late final $CustomerCardBatchesTable customerCardBatches =
       $CustomerCardBatchesTable(this);
   late final $CustomerCardsTable customerCards = $CustomerCardsTable(this);
+  late final $CustomerCardAssignmentsTable customerCardAssignments =
+      $CustomerCardAssignmentsTable(this);
+  late final $LoyaltyMovementsTable loyaltyMovements = $LoyaltyMovementsTable(
+    this,
+  );
+  late final $LoyaltyProgramsTable loyaltyPrograms = $LoyaltyProgramsTable(
+    this,
+  );
   late final $CustomerCardDocumentsTable customerCardDocuments =
       $CustomerCardDocumentsTable(this);
   late final Index uxBulkEditBatchProduct = Index(
@@ -33656,6 +35029,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'ix_supplier_receipt_items_lookup',
     'CREATE INDEX ix_supplier_receipt_items_lookup ON supplier_receipt_items (order_item_id, receipt_id)',
   );
+  late final Index ixLoyaltyCustomer = Index(
+    'ix_loyalty_customer',
+    'CREATE INDEX ix_loyalty_customer ON loyalty_movements (cliente_id, occurred_at_ms, id)',
+  );
   late final SaleAdjustmentDao saleAdjustmentDao = SaleAdjustmentDao(
     this as AppDatabase,
   );
@@ -33734,9 +35111,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     supplierOrderItems,
     supplierReceipts,
     supplierReceiptItems,
-    loyaltyPrograms,
     customerCardBatches,
     customerCards,
+    customerCardAssignments,
+    loyaltyMovements,
+    loyaltyPrograms,
     customerCardDocuments,
     uxBulkEditBatchProduct,
     uxProductVariantsProductSort,
@@ -33764,6 +35143,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ixSupplierOrderItemsLookup,
     ixSupplierReceiptsLookup,
     ixSupplierReceiptItemsLookup,
+    ixLoyaltyCustomer,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -34444,6 +35824,51 @@ final class $$ClientesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $CustomerCardAssignmentsTable,
+    List<CustomerCardAssignment>
+  >
+  _customerCardAssignmentsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.customerCardAssignments,
+        aliasName: 'clientes__id__customer_card_assignments__cliente_id',
+      );
+
+  $$CustomerCardAssignmentsTableProcessedTableManager
+  get customerCardAssignmentsRefs {
+    final manager = $$CustomerCardAssignmentsTableTableManager(
+      $_db,
+      $_db.customerCardAssignments,
+    ).filter((f) => f.clienteId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _customerCardAssignmentsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$LoyaltyMovementsTable, List<LoyaltyMovement>>
+  _loyaltyMovementsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.loyaltyMovements,
+    aliasName: 'clientes__id__loyalty_movements__cliente_id',
+  );
+
+  $$LoyaltyMovementsTableProcessedTableManager get loyaltyMovementsRefs {
+    final manager = $$LoyaltyMovementsTableTableManager(
+      $_db,
+      $_db.loyaltyMovements,
+    ).filter((f) => f.clienteId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _loyaltyMovementsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ClientesTableFilterComposer
@@ -34586,6 +36011,57 @@ class $$ClientesTableFilterComposer
           }) => $$CustomerPaymentsTableFilterComposer(
             $db: $db,
             $table: $db.customerPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> customerCardAssignmentsRefs(
+    Expression<bool> Function($$CustomerCardAssignmentsTableFilterComposer f) f,
+  ) {
+    final $$CustomerCardAssignmentsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.customerCardAssignments,
+          getReferencedColumn: (t) => t.clienteId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CustomerCardAssignmentsTableFilterComposer(
+                $db: $db,
+                $table: $db.customerCardAssignments,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> loyaltyMovementsRefs(
+    Expression<bool> Function($$LoyaltyMovementsTableFilterComposer f) f,
+  ) {
+    final $$LoyaltyMovementsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.loyaltyMovements,
+      getReferencedColumn: (t) => t.clienteId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LoyaltyMovementsTableFilterComposer(
+            $db: $db,
+            $table: $db.loyaltyMovements,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -34784,6 +36260,58 @@ class $$ClientesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> customerCardAssignmentsRefs<T extends Object>(
+    Expression<T> Function($$CustomerCardAssignmentsTableAnnotationComposer a)
+    f,
+  ) {
+    final $$CustomerCardAssignmentsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.customerCardAssignments,
+          getReferencedColumn: (t) => t.clienteId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CustomerCardAssignmentsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.customerCardAssignments,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> loyaltyMovementsRefs<T extends Object>(
+    Expression<T> Function($$LoyaltyMovementsTableAnnotationComposer a) f,
+  ) {
+    final $$LoyaltyMovementsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.loyaltyMovements,
+      getReferencedColumn: (t) => t.clienteId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LoyaltyMovementsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.loyaltyMovements,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ClientesTableTableManager
@@ -34804,6 +36332,8 @@ class $$ClientesTableTableManager
             bool saleAdjustmentsRefs,
             bool creditSalesRefs,
             bool customerPaymentsRefs,
+            bool customerCardAssignmentsRefs,
+            bool loyaltyMovementsRefs,
           })
         > {
   $$ClientesTableTableManager(_$AppDatabase db, $ClientesTable table)
@@ -34875,6 +36405,8 @@ class $$ClientesTableTableManager
                 saleAdjustmentsRefs = false,
                 creditSalesRefs = false,
                 customerPaymentsRefs = false,
+                customerCardAssignmentsRefs = false,
+                loyaltyMovementsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -34883,6 +36415,8 @@ class $$ClientesTableTableManager
                     if (saleAdjustmentsRefs) db.saleAdjustments,
                     if (creditSalesRefs) db.creditSales,
                     if (customerPaymentsRefs) db.customerPayments,
+                    if (customerCardAssignmentsRefs) db.customerCardAssignments,
+                    if (loyaltyMovementsRefs) db.loyaltyMovements,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -34971,6 +36505,48 @@ class $$ClientesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (customerCardAssignmentsRefs)
+                        await $_getPrefetchedData<
+                          ClienteRow,
+                          $ClientesTable,
+                          CustomerCardAssignment
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClientesTableReferences
+                              ._customerCardAssignmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClientesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).customerCardAssignmentsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.clienteId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (loyaltyMovementsRefs)
+                        await $_getPrefetchedData<
+                          ClienteRow,
+                          $ClientesTable,
+                          LoyaltyMovement
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClientesTableReferences
+                              ._loyaltyMovementsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClientesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).loyaltyMovementsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.clienteId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -34996,6 +36572,8 @@ typedef $$ClientesTableProcessedTableManager =
         bool saleAdjustmentsRefs,
         bool creditSalesRefs,
         bool customerPaymentsRefs,
+        bool customerCardAssignmentsRefs,
+        bool loyaltyMovementsRefs,
       })
     >;
 typedef $$CategoriesTableCreateCompanionBuilder =
@@ -42912,6 +44490,26 @@ final class $$SalesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$LoyaltyMovementsTable, List<LoyaltyMovement>>
+  _loyaltyMovementsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.loyaltyMovements,
+    aliasName: 'sales__id__loyalty_movements__sale_id',
+  );
+
+  $$LoyaltyMovementsTableProcessedTableManager get loyaltyMovementsRefs {
+    final manager = $$LoyaltyMovementsTableTableManager(
+      $_db,
+      $_db.loyaltyMovements,
+    ).filter((f) => f.saleId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _loyaltyMovementsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SalesTableFilterComposer extends Composer<_$AppDatabase, $SalesTable> {
@@ -43138,6 +44736,31 @@ class $$SalesTableFilterComposer extends Composer<_$AppDatabase, $SalesTable> {
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> loyaltyMovementsRefs(
+    Expression<bool> Function($$LoyaltyMovementsTableFilterComposer f) f,
+  ) {
+    final $$LoyaltyMovementsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.loyaltyMovements,
+      getReferencedColumn: (t) => t.saleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LoyaltyMovementsTableFilterComposer(
+            $db: $db,
+            $table: $db.loyaltyMovements,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 }
@@ -43460,6 +45083,31 @@ class $$SalesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> loyaltyMovementsRefs<T extends Object>(
+    Expression<T> Function($$LoyaltyMovementsTableAnnotationComposer a) f,
+  ) {
+    final $$LoyaltyMovementsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.loyaltyMovements,
+      getReferencedColumn: (t) => t.saleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LoyaltyMovementsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.loyaltyMovements,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SalesTableTableManager
@@ -43482,6 +45130,7 @@ class $$SalesTableTableManager
             bool saleAdjustmentsRefs,
             bool creditSalesRefs,
             bool saleDeliveryIncidentsRefs,
+            bool loyaltyMovementsRefs,
           })
         > {
   $$SalesTableTableManager(_$AppDatabase db, $SalesTable table)
@@ -43581,6 +45230,7 @@ class $$SalesTableTableManager
                 saleAdjustmentsRefs = false,
                 creditSalesRefs = false,
                 saleDeliveryIncidentsRefs = false,
+                loyaltyMovementsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -43590,6 +45240,7 @@ class $$SalesTableTableManager
                     if (saleAdjustmentsRefs) db.saleAdjustments,
                     if (creditSalesRefs) db.creditSales,
                     if (saleDeliveryIncidentsRefs) db.saleDeliveryIncidents,
+                    if (loyaltyMovementsRefs) db.loyaltyMovements,
                   ],
                   addJoins:
                       <
@@ -43730,6 +45381,27 @@ class $$SalesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (loyaltyMovementsRefs)
+                        await $_getPrefetchedData<
+                          SaleRow,
+                          $SalesTable,
+                          LoyaltyMovement
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SalesTableReferences
+                              ._loyaltyMovementsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SalesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).loyaltyMovementsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.saleId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -43757,6 +45429,7 @@ typedef $$SalesTableProcessedTableManager =
         bool saleAdjustmentsRefs,
         bool creditSalesRefs,
         bool saleDeliveryIncidentsRefs,
+        bool loyaltyMovementsRefs,
       })
     >;
 typedef $$SaleItemsTableCreateCompanionBuilder =
@@ -60458,258 +62131,6 @@ typedef $$SupplierReceiptItemsTableProcessedTableManager =
         bool movementId,
       })
     >;
-typedef $$LoyaltyProgramsTableCreateCompanionBuilder =
-    LoyaltyProgramsCompanion Function({
-      required String id,
-      Value<bool> active,
-      Value<int> version,
-      Value<String?> createdEventId,
-      Value<String?> lastEventId,
-      Value<int?> lastServerSequence,
-      Value<String?> programJson,
-      Value<int> rowid,
-    });
-typedef $$LoyaltyProgramsTableUpdateCompanionBuilder =
-    LoyaltyProgramsCompanion Function({
-      Value<String> id,
-      Value<bool> active,
-      Value<int> version,
-      Value<String?> createdEventId,
-      Value<String?> lastEventId,
-      Value<int?> lastServerSequence,
-      Value<String?> programJson,
-      Value<int> rowid,
-    });
-
-class $$LoyaltyProgramsTableFilterComposer
-    extends Composer<_$AppDatabase, $LoyaltyProgramsTable> {
-  $$LoyaltyProgramsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get active => $composableBuilder(
-    column: $table.active,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get version => $composableBuilder(
-    column: $table.version,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get createdEventId => $composableBuilder(
-    column: $table.createdEventId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get lastEventId => $composableBuilder(
-    column: $table.lastEventId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get lastServerSequence => $composableBuilder(
-    column: $table.lastServerSequence,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get programJson => $composableBuilder(
-    column: $table.programJson,
-    builder: (column) => ColumnFilters(column),
-  );
-}
-
-class $$LoyaltyProgramsTableOrderingComposer
-    extends Composer<_$AppDatabase, $LoyaltyProgramsTable> {
-  $$LoyaltyProgramsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get active => $composableBuilder(
-    column: $table.active,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get version => $composableBuilder(
-    column: $table.version,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get createdEventId => $composableBuilder(
-    column: $table.createdEventId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get lastEventId => $composableBuilder(
-    column: $table.lastEventId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get lastServerSequence => $composableBuilder(
-    column: $table.lastServerSequence,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get programJson => $composableBuilder(
-    column: $table.programJson,
-    builder: (column) => ColumnOrderings(column),
-  );
-}
-
-class $$LoyaltyProgramsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $LoyaltyProgramsTable> {
-  $$LoyaltyProgramsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<bool> get active =>
-      $composableBuilder(column: $table.active, builder: (column) => column);
-
-  GeneratedColumn<int> get version =>
-      $composableBuilder(column: $table.version, builder: (column) => column);
-
-  GeneratedColumn<String> get createdEventId => $composableBuilder(
-    column: $table.createdEventId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get lastEventId => $composableBuilder(
-    column: $table.lastEventId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get lastServerSequence => $composableBuilder(
-    column: $table.lastServerSequence,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get programJson => $composableBuilder(
-    column: $table.programJson,
-    builder: (column) => column,
-  );
-}
-
-class $$LoyaltyProgramsTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $LoyaltyProgramsTable,
-          LoyaltyProgramRow,
-          $$LoyaltyProgramsTableFilterComposer,
-          $$LoyaltyProgramsTableOrderingComposer,
-          $$LoyaltyProgramsTableAnnotationComposer,
-          $$LoyaltyProgramsTableCreateCompanionBuilder,
-          $$LoyaltyProgramsTableUpdateCompanionBuilder,
-          (
-            LoyaltyProgramRow,
-            BaseReferences<
-              _$AppDatabase,
-              $LoyaltyProgramsTable,
-              LoyaltyProgramRow
-            >,
-          ),
-          LoyaltyProgramRow,
-          PrefetchHooks Function()
-        > {
-  $$LoyaltyProgramsTableTableManager(
-    _$AppDatabase db,
-    $LoyaltyProgramsTable table,
-  ) : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$LoyaltyProgramsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$LoyaltyProgramsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$LoyaltyProgramsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<bool> active = const Value.absent(),
-                Value<int> version = const Value.absent(),
-                Value<String?> createdEventId = const Value.absent(),
-                Value<String?> lastEventId = const Value.absent(),
-                Value<int?> lastServerSequence = const Value.absent(),
-                Value<String?> programJson = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => LoyaltyProgramsCompanion(
-                id: id,
-                active: active,
-                version: version,
-                createdEventId: createdEventId,
-                lastEventId: lastEventId,
-                lastServerSequence: lastServerSequence,
-                programJson: programJson,
-                rowid: rowid,
-              ),
-          createCompanionCallback:
-              ({
-                required String id,
-                Value<bool> active = const Value.absent(),
-                Value<int> version = const Value.absent(),
-                Value<String?> createdEventId = const Value.absent(),
-                Value<String?> lastEventId = const Value.absent(),
-                Value<int?> lastServerSequence = const Value.absent(),
-                Value<String?> programJson = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => LoyaltyProgramsCompanion.insert(
-                id: id,
-                active: active,
-                version: version,
-                createdEventId: createdEventId,
-                lastEventId: lastEventId,
-                lastServerSequence: lastServerSequence,
-                programJson: programJson,
-                rowid: rowid,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
-              .toList(),
-          prefetchHooksCallback: null,
-        ),
-      );
-}
-
-typedef $$LoyaltyProgramsTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $LoyaltyProgramsTable,
-      LoyaltyProgramRow,
-      $$LoyaltyProgramsTableFilterComposer,
-      $$LoyaltyProgramsTableOrderingComposer,
-      $$LoyaltyProgramsTableAnnotationComposer,
-      $$LoyaltyProgramsTableCreateCompanionBuilder,
-      $$LoyaltyProgramsTableUpdateCompanionBuilder,
-      (
-        LoyaltyProgramRow,
-        BaseReferences<_$AppDatabase, $LoyaltyProgramsTable, LoyaltyProgramRow>,
-      ),
-      LoyaltyProgramRow,
-      PrefetchHooks Function()
-    >;
 typedef $$CustomerCardBatchesTableCreateCompanionBuilder =
     CustomerCardBatchesCompanion Function({
       required String id,
@@ -61207,6 +62628,31 @@ final class $$CustomerCardsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<
+    $CustomerCardAssignmentsTable,
+    List<CustomerCardAssignment>
+  >
+  _customerCardAssignmentsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.customerCardAssignments,
+        aliasName: 'customer_cards__id__customer_card_assignments__card_id',
+      );
+
+  $$CustomerCardAssignmentsTableProcessedTableManager
+  get customerCardAssignmentsRefs {
+    final manager = $$CustomerCardAssignmentsTableTableManager(
+      $_db,
+      $_db.customerCardAssignments,
+    ).filter((f) => f.cardId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _customerCardAssignmentsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$CustomerCardsTableFilterComposer
@@ -61279,6 +62725,32 @@ class $$CustomerCardsTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> customerCardAssignmentsRefs(
+    Expression<bool> Function($$CustomerCardAssignmentsTableFilterComposer f) f,
+  ) {
+    final $$CustomerCardAssignmentsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.customerCardAssignments,
+          getReferencedColumn: (t) => t.cardId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CustomerCardAssignmentsTableFilterComposer(
+                $db: $db,
+                $table: $db.customerCardAssignments,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
   }
 }
 
@@ -61418,6 +62890,33 @@ class $$CustomerCardsTableAnnotationComposer
         );
     return composer;
   }
+
+  Expression<T> customerCardAssignmentsRefs<T extends Object>(
+    Expression<T> Function($$CustomerCardAssignmentsTableAnnotationComposer a)
+    f,
+  ) {
+    final $$CustomerCardAssignmentsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.customerCardAssignments,
+          getReferencedColumn: (t) => t.cardId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CustomerCardAssignmentsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.customerCardAssignments,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$CustomerCardsTableTableManager
@@ -61433,7 +62932,10 @@ class $$CustomerCardsTableTableManager
           $$CustomerCardsTableUpdateCompanionBuilder,
           (CustomerCardRow, $$CustomerCardsTableReferences),
           CustomerCardRow,
-          PrefetchHooks Function({bool batchId})
+          PrefetchHooks Function({
+            bool batchId,
+            bool customerCardAssignmentsRefs,
+          })
         > {
   $$CustomerCardsTableTableManager(_$AppDatabase db, $CustomerCardsTable table)
     : super(
@@ -61502,7 +63004,507 @@ class $$CustomerCardsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({batchId = false}) {
+          prefetchHooksCallback:
+              ({batchId = false, customerCardAssignmentsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (customerCardAssignmentsRefs) db.customerCardAssignments,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (batchId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.batchId,
+                                    referencedTable:
+                                        $$CustomerCardsTableReferences
+                                            ._batchIdTable(db),
+                                    referencedColumn:
+                                        $$CustomerCardsTableReferences
+                                            ._batchIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (customerCardAssignmentsRefs)
+                        await $_getPrefetchedData<
+                          CustomerCardRow,
+                          $CustomerCardsTable,
+                          CustomerCardAssignment
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CustomerCardsTableReferences
+                              ._customerCardAssignmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CustomerCardsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).customerCardAssignmentsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.cardId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$CustomerCardsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomerCardsTable,
+      CustomerCardRow,
+      $$CustomerCardsTableFilterComposer,
+      $$CustomerCardsTableOrderingComposer,
+      $$CustomerCardsTableAnnotationComposer,
+      $$CustomerCardsTableCreateCompanionBuilder,
+      $$CustomerCardsTableUpdateCompanionBuilder,
+      (CustomerCardRow, $$CustomerCardsTableReferences),
+      CustomerCardRow,
+      PrefetchHooks Function({bool batchId, bool customerCardAssignmentsRefs})
+    >;
+typedef $$CustomerCardAssignmentsTableCreateCompanionBuilder =
+    CustomerCardAssignmentsCompanion Function({
+      required String id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      required String cardId,
+      required String clienteId,
+      Value<int> rowid,
+    });
+typedef $$CustomerCardAssignmentsTableUpdateCompanionBuilder =
+    CustomerCardAssignmentsCompanion Function({
+      Value<String> id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      Value<String> cardId,
+      Value<String> clienteId,
+      Value<int> rowid,
+    });
+
+final class $$CustomerCardAssignmentsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $CustomerCardAssignmentsTable,
+          CustomerCardAssignment
+        > {
+  $$CustomerCardAssignmentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CustomerCardsTable _cardIdTable(_$AppDatabase db) => db.customerCards
+      .createAlias('customer_card_assignments__card_id__customer_cards__id');
+
+  $$CustomerCardsTableProcessedTableManager get cardId {
+    final $_column = $_itemColumn<String>('card_id')!;
+
+    final manager = $$CustomerCardsTableTableManager(
+      $_db,
+      $_db.customerCards,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_cardIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ClientesTable _clienteIdTable(_$AppDatabase db) => db.clientes
+      .createAlias('customer_card_assignments__cliente_id__clientes__id');
+
+  $$ClientesTableProcessedTableManager get clienteId {
+    final $_column = $_itemColumn<String>('cliente_id')!;
+
+    final manager = $$ClientesTableTableManager(
+      $_db,
+      $_db.clientes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_clienteIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CustomerCardAssignmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomerCardAssignmentsTable> {
+  $$CustomerCardAssignmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CustomerCardsTableFilterComposer get cardId {
+    final $$CustomerCardsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.customerCards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerCardsTableFilterComposer(
+            $db: $db,
+            $table: $db.customerCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClientesTableFilterComposer get clienteId {
+    final $$ClientesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClientesTableFilterComposer(
+            $db: $db,
+            $table: $db.clientes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CustomerCardAssignmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomerCardAssignmentsTable> {
+  $$CustomerCardAssignmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CustomerCardsTableOrderingComposer get cardId {
+    final $$CustomerCardsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.customerCards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerCardsTableOrderingComposer(
+            $db: $db,
+            $table: $db.customerCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClientesTableOrderingComposer get clienteId {
+    final $$ClientesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClientesTableOrderingComposer(
+            $db: $db,
+            $table: $db.clientes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CustomerCardAssignmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomerCardAssignmentsTable> {
+  $$CustomerCardAssignmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => column,
+  );
+
+  $$CustomerCardsTableAnnotationComposer get cardId {
+    final $$CustomerCardsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.customerCards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerCardsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.customerCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClientesTableAnnotationComposer get clienteId {
+    final $$ClientesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClientesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.clientes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CustomerCardAssignmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomerCardAssignmentsTable,
+          CustomerCardAssignment,
+          $$CustomerCardAssignmentsTableFilterComposer,
+          $$CustomerCardAssignmentsTableOrderingComposer,
+          $$CustomerCardAssignmentsTableAnnotationComposer,
+          $$CustomerCardAssignmentsTableCreateCompanionBuilder,
+          $$CustomerCardAssignmentsTableUpdateCompanionBuilder,
+          (CustomerCardAssignment, $$CustomerCardAssignmentsTableReferences),
+          CustomerCardAssignment,
+          PrefetchHooks Function({bool cardId, bool clienteId})
+        > {
+  $$CustomerCardAssignmentsTableTableManager(
+    _$AppDatabase db,
+    $CustomerCardAssignmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomerCardAssignmentsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$CustomerCardAssignmentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CustomerCardAssignmentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                Value<String> cardId = const Value.absent(),
+                Value<String> clienteId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomerCardAssignmentsCompanion(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                cardId: cardId,
+                clienteId: clienteId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                required String cardId,
+                required String clienteId,
+                Value<int> rowid = const Value.absent(),
+              }) => CustomerCardAssignmentsCompanion.insert(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                cardId: cardId,
+                clienteId: clienteId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$CustomerCardAssignmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({cardId = false, clienteId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -61522,16 +63524,33 @@ class $$CustomerCardsTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (batchId) {
+                    if (cardId) {
                       state =
                           state.withJoin(
                                 currentTable: table,
-                                currentColumn: table.batchId,
-                                referencedTable: $$CustomerCardsTableReferences
-                                    ._batchIdTable(db),
-                                referencedColumn: $$CustomerCardsTableReferences
-                                    ._batchIdTable(db)
-                                    .id,
+                                currentColumn: table.cardId,
+                                referencedTable:
+                                    $$CustomerCardAssignmentsTableReferences
+                                        ._cardIdTable(db),
+                                referencedColumn:
+                                    $$CustomerCardAssignmentsTableReferences
+                                        ._cardIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (clienteId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.clienteId,
+                                referencedTable:
+                                    $$CustomerCardAssignmentsTableReferences
+                                        ._clienteIdTable(db),
+                                referencedColumn:
+                                    $$CustomerCardAssignmentsTableReferences
+                                        ._clienteIdTable(db)
+                                        .id,
                               )
                               as T;
                     }
@@ -61547,19 +63566,849 @@ class $$CustomerCardsTableTableManager
       );
 }
 
-typedef $$CustomerCardsTableProcessedTableManager =
+typedef $$CustomerCardAssignmentsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $CustomerCardsTable,
-      CustomerCardRow,
-      $$CustomerCardsTableFilterComposer,
-      $$CustomerCardsTableOrderingComposer,
-      $$CustomerCardsTableAnnotationComposer,
-      $$CustomerCardsTableCreateCompanionBuilder,
-      $$CustomerCardsTableUpdateCompanionBuilder,
-      (CustomerCardRow, $$CustomerCardsTableReferences),
-      CustomerCardRow,
-      PrefetchHooks Function({bool batchId})
+      $CustomerCardAssignmentsTable,
+      CustomerCardAssignment,
+      $$CustomerCardAssignmentsTableFilterComposer,
+      $$CustomerCardAssignmentsTableOrderingComposer,
+      $$CustomerCardAssignmentsTableAnnotationComposer,
+      $$CustomerCardAssignmentsTableCreateCompanionBuilder,
+      $$CustomerCardAssignmentsTableUpdateCompanionBuilder,
+      (CustomerCardAssignment, $$CustomerCardAssignmentsTableReferences),
+      CustomerCardAssignment,
+      PrefetchHooks Function({bool cardId, bool clienteId})
+    >;
+typedef $$LoyaltyMovementsTableCreateCompanionBuilder =
+    LoyaltyMovementsCompanion Function({
+      required String id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      required String saleId,
+      required String clienteId,
+      required String kind,
+      required String pointsAtoms,
+      required String state,
+      required bool partialCost,
+      required int occurredAtMs,
+      Value<int> rowid,
+    });
+typedef $$LoyaltyMovementsTableUpdateCompanionBuilder =
+    LoyaltyMovementsCompanion Function({
+      Value<String> id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      Value<String> saleId,
+      Value<String> clienteId,
+      Value<String> kind,
+      Value<String> pointsAtoms,
+      Value<String> state,
+      Value<bool> partialCost,
+      Value<int> occurredAtMs,
+      Value<int> rowid,
+    });
+
+final class $$LoyaltyMovementsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $LoyaltyMovementsTable, LoyaltyMovement> {
+  $$LoyaltyMovementsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SalesTable _saleIdTable(_$AppDatabase db) =>
+      db.sales.createAlias('loyalty_movements__sale_id__sales__id');
+
+  $$SalesTableProcessedTableManager get saleId {
+    final $_column = $_itemColumn<String>('sale_id')!;
+
+    final manager = $$SalesTableTableManager(
+      $_db,
+      $_db.sales,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_saleIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ClientesTable _clienteIdTable(_$AppDatabase db) =>
+      db.clientes.createAlias('loyalty_movements__cliente_id__clientes__id');
+
+  $$ClientesTableProcessedTableManager get clienteId {
+    final $_column = $_itemColumn<String>('cliente_id')!;
+
+    final manager = $$ClientesTableTableManager(
+      $_db,
+      $_db.clientes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_clienteIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LoyaltyMovementsTableFilterComposer
+    extends Composer<_$AppDatabase, $LoyaltyMovementsTable> {
+  $$LoyaltyMovementsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pointsAtoms => $composableBuilder(
+    column: $table.pointsAtoms,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get partialCost => $composableBuilder(
+    column: $table.partialCost,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get occurredAtMs => $composableBuilder(
+    column: $table.occurredAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SalesTableFilterComposer get saleId {
+    final $$SalesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleId,
+      referencedTable: $db.sales,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SalesTableFilterComposer(
+            $db: $db,
+            $table: $db.sales,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClientesTableFilterComposer get clienteId {
+    final $$ClientesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClientesTableFilterComposer(
+            $db: $db,
+            $table: $db.clientes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LoyaltyMovementsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LoyaltyMovementsTable> {
+  $$LoyaltyMovementsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pointsAtoms => $composableBuilder(
+    column: $table.pointsAtoms,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get partialCost => $composableBuilder(
+    column: $table.partialCost,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get occurredAtMs => $composableBuilder(
+    column: $table.occurredAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SalesTableOrderingComposer get saleId {
+    final $$SalesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleId,
+      referencedTable: $db.sales,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SalesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sales,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClientesTableOrderingComposer get clienteId {
+    final $$ClientesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClientesTableOrderingComposer(
+            $db: $db,
+            $table: $db.clientes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LoyaltyMovementsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LoyaltyMovementsTable> {
+  $$LoyaltyMovementsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get pointsAtoms => $composableBuilder(
+    column: $table.pointsAtoms,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<bool> get partialCost => $composableBuilder(
+    column: $table.partialCost,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get occurredAtMs => $composableBuilder(
+    column: $table.occurredAtMs,
+    builder: (column) => column,
+  );
+
+  $$SalesTableAnnotationComposer get saleId {
+    final $$SalesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleId,
+      referencedTable: $db.sales,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SalesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sales,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClientesTableAnnotationComposer get clienteId {
+    final $$ClientesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClientesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.clientes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LoyaltyMovementsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LoyaltyMovementsTable,
+          LoyaltyMovement,
+          $$LoyaltyMovementsTableFilterComposer,
+          $$LoyaltyMovementsTableOrderingComposer,
+          $$LoyaltyMovementsTableAnnotationComposer,
+          $$LoyaltyMovementsTableCreateCompanionBuilder,
+          $$LoyaltyMovementsTableUpdateCompanionBuilder,
+          (LoyaltyMovement, $$LoyaltyMovementsTableReferences),
+          LoyaltyMovement,
+          PrefetchHooks Function({bool saleId, bool clienteId})
+        > {
+  $$LoyaltyMovementsTableTableManager(
+    _$AppDatabase db,
+    $LoyaltyMovementsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LoyaltyMovementsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LoyaltyMovementsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LoyaltyMovementsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                Value<String> saleId = const Value.absent(),
+                Value<String> clienteId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> pointsAtoms = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<bool> partialCost = const Value.absent(),
+                Value<int> occurredAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LoyaltyMovementsCompanion(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                saleId: saleId,
+                clienteId: clienteId,
+                kind: kind,
+                pointsAtoms: pointsAtoms,
+                state: state,
+                partialCost: partialCost,
+                occurredAtMs: occurredAtMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                required String saleId,
+                required String clienteId,
+                required String kind,
+                required String pointsAtoms,
+                required String state,
+                required bool partialCost,
+                required int occurredAtMs,
+                Value<int> rowid = const Value.absent(),
+              }) => LoyaltyMovementsCompanion.insert(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                saleId: saleId,
+                clienteId: clienteId,
+                kind: kind,
+                pointsAtoms: pointsAtoms,
+                state: state,
+                partialCost: partialCost,
+                occurredAtMs: occurredAtMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$LoyaltyMovementsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({saleId = false, clienteId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (saleId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.saleId,
+                                referencedTable:
+                                    $$LoyaltyMovementsTableReferences
+                                        ._saleIdTable(db),
+                                referencedColumn:
+                                    $$LoyaltyMovementsTableReferences
+                                        ._saleIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (clienteId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.clienteId,
+                                referencedTable:
+                                    $$LoyaltyMovementsTableReferences
+                                        ._clienteIdTable(db),
+                                referencedColumn:
+                                    $$LoyaltyMovementsTableReferences
+                                        ._clienteIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LoyaltyMovementsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LoyaltyMovementsTable,
+      LoyaltyMovement,
+      $$LoyaltyMovementsTableFilterComposer,
+      $$LoyaltyMovementsTableOrderingComposer,
+      $$LoyaltyMovementsTableAnnotationComposer,
+      $$LoyaltyMovementsTableCreateCompanionBuilder,
+      $$LoyaltyMovementsTableUpdateCompanionBuilder,
+      (LoyaltyMovement, $$LoyaltyMovementsTableReferences),
+      LoyaltyMovement,
+      PrefetchHooks Function({bool saleId, bool clienteId})
+    >;
+typedef $$LoyaltyProgramsTableCreateCompanionBuilder =
+    LoyaltyProgramsCompanion Function({
+      required String id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      Value<String?> programJson,
+      Value<int> rowid,
+    });
+typedef $$LoyaltyProgramsTableUpdateCompanionBuilder =
+    LoyaltyProgramsCompanion Function({
+      Value<String> id,
+      Value<bool> active,
+      Value<int> version,
+      Value<String?> createdEventId,
+      Value<String?> lastEventId,
+      Value<int?> lastServerSequence,
+      Value<String?> programJson,
+      Value<int> rowid,
+    });
+
+class $$LoyaltyProgramsTableFilterComposer
+    extends Composer<_$AppDatabase, $LoyaltyProgramsTable> {
+  $$LoyaltyProgramsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get programJson => $composableBuilder(
+    column: $table.programJson,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LoyaltyProgramsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LoyaltyProgramsTable> {
+  $$LoyaltyProgramsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get programJson => $composableBuilder(
+    column: $table.programJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LoyaltyProgramsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LoyaltyProgramsTable> {
+  $$LoyaltyProgramsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get createdEventId => $composableBuilder(
+    column: $table.createdEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastEventId => $composableBuilder(
+    column: $table.lastEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastServerSequence => $composableBuilder(
+    column: $table.lastServerSequence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get programJson => $composableBuilder(
+    column: $table.programJson,
+    builder: (column) => column,
+  );
+}
+
+class $$LoyaltyProgramsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LoyaltyProgramsTable,
+          LoyaltyProgramRow,
+          $$LoyaltyProgramsTableFilterComposer,
+          $$LoyaltyProgramsTableOrderingComposer,
+          $$LoyaltyProgramsTableAnnotationComposer,
+          $$LoyaltyProgramsTableCreateCompanionBuilder,
+          $$LoyaltyProgramsTableUpdateCompanionBuilder,
+          (
+            LoyaltyProgramRow,
+            BaseReferences<
+              _$AppDatabase,
+              $LoyaltyProgramsTable,
+              LoyaltyProgramRow
+            >,
+          ),
+          LoyaltyProgramRow,
+          PrefetchHooks Function()
+        > {
+  $$LoyaltyProgramsTableTableManager(
+    _$AppDatabase db,
+    $LoyaltyProgramsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LoyaltyProgramsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LoyaltyProgramsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LoyaltyProgramsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                Value<String?> programJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LoyaltyProgramsCompanion(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                programJson: programJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<bool> active = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String?> createdEventId = const Value.absent(),
+                Value<String?> lastEventId = const Value.absent(),
+                Value<int?> lastServerSequence = const Value.absent(),
+                Value<String?> programJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LoyaltyProgramsCompanion.insert(
+                id: id,
+                active: active,
+                version: version,
+                createdEventId: createdEventId,
+                lastEventId: lastEventId,
+                lastServerSequence: lastServerSequence,
+                programJson: programJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LoyaltyProgramsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LoyaltyProgramsTable,
+      LoyaltyProgramRow,
+      $$LoyaltyProgramsTableFilterComposer,
+      $$LoyaltyProgramsTableOrderingComposer,
+      $$LoyaltyProgramsTableAnnotationComposer,
+      $$LoyaltyProgramsTableCreateCompanionBuilder,
+      $$LoyaltyProgramsTableUpdateCompanionBuilder,
+      (
+        LoyaltyProgramRow,
+        BaseReferences<_$AppDatabase, $LoyaltyProgramsTable, LoyaltyProgramRow>,
+      ),
+      LoyaltyProgramRow,
+      PrefetchHooks Function()
     >;
 typedef $$CustomerCardDocumentsTableCreateCompanionBuilder =
     CustomerCardDocumentsCompanion Function({
@@ -62049,12 +64898,19 @@ class $AppDatabaseManager {
       $$SupplierReceiptsTableTableManager(_db, _db.supplierReceipts);
   $$SupplierReceiptItemsTableTableManager get supplierReceiptItems =>
       $$SupplierReceiptItemsTableTableManager(_db, _db.supplierReceiptItems);
-  $$LoyaltyProgramsTableTableManager get loyaltyPrograms =>
-      $$LoyaltyProgramsTableTableManager(_db, _db.loyaltyPrograms);
   $$CustomerCardBatchesTableTableManager get customerCardBatches =>
       $$CustomerCardBatchesTableTableManager(_db, _db.customerCardBatches);
   $$CustomerCardsTableTableManager get customerCards =>
       $$CustomerCardsTableTableManager(_db, _db.customerCards);
+  $$CustomerCardAssignmentsTableTableManager get customerCardAssignments =>
+      $$CustomerCardAssignmentsTableTableManager(
+        _db,
+        _db.customerCardAssignments,
+      );
+  $$LoyaltyMovementsTableTableManager get loyaltyMovements =>
+      $$LoyaltyMovementsTableTableManager(_db, _db.loyaltyMovements);
+  $$LoyaltyProgramsTableTableManager get loyaltyPrograms =>
+      $$LoyaltyProgramsTableTableManager(_db, _db.loyaltyPrograms);
   $$CustomerCardDocumentsTableTableManager get customerCardDocuments =>
       $$CustomerCardDocumentsTableTableManager(_db, _db.customerCardDocuments);
 }

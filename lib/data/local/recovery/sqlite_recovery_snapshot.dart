@@ -1,3 +1,4 @@
+import '../drift/loyalty_schema.dart';
 import '../drift/customer_card_schema.dart';
 import '../drift/supplier_order_schema.dart';
 import '../../../application/recovery/recovery_physical_provenance.dart';
@@ -73,6 +74,7 @@ class SqliteRecoverySnapshot implements RecoverySnapshot {
   @override
   List<String> get tables => [
     ...recoveryRevisionTables,
+    ...loyaltyTableNames,
     ...supplierOrderTableNames,
     ...customerCardTableNames.where((t) => t != 'customer_card_documents'),
   ];

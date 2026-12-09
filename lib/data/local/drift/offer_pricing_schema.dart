@@ -1,4 +1,5 @@
 import 'recognized_customer_card_sql.dart';
+import 'loyalty_schema.dart';
 import 'customer_card_schema.dart';
 import 'recognized_supplier_order_layout_sql.dart';
 import 'recognized_compact_barcode_sql.dart';
@@ -457,7 +458,10 @@ bool hasRecognizedSupplierOrderLayoutSchema(Database db) {
 }
 
 bool hasRecognizedCustomerCardSchema(Database db) {
-  if (db.select('PRAGMA user_version').single['user_version'] != 17) {
+  if (![
+    17,
+    18,
+  ].contains(db.select('PRAGMA user_version').single['user_version'])) {
     return false;
   }
   final additions = sqlite3.openInMemory();
@@ -468,6 +472,19 @@ bool hasRecognizedCustomerCardSchema(Database db) {
     final extra = _fingerprint(additions), actual = _fingerprint(db);
     if (!extra.entries.every((e) => actual[e.key] == e.value)) return false;
     actual.removeWhere((key, _) => extra.containsKey(key));
+    if (db.select('PRAGMA user_version').single['user_version'] == 18) {
+      final loyalty = sqlite3.openInMemory();
+      try {
+        for (final ddl in [...recognizedLoyaltySql, ...loyaltyExtraSql]) {
+          loyalty.execute(ddl);
+        }
+        final fp = _fingerprint(loyalty);
+        if (!fp.entries.every((e) => actual[e.key] == e.value)) return false;
+        actual.removeWhere((k, _) => fp.containsKey(k));
+      } finally {
+        loyalty.close();
+      }
+    }
     final layouts = sqlite3.openInMemory();
     try {
       for (final ddl in recognizedSupplierOrderLayoutSql.values) {
@@ -551,7 +568,7 @@ Future<void> prepareAppDatabase(
     final probe = sqlite3.open(file.path, mode: OpenMode.readOnly);
     final version = probe.select('PRAGMA user_version').single['user_version'];
     probe.close();
-    if (version == 17) return;
+    if (version == 18) return;
   }
   if (!legacy && !current) {
     throw StateError(
@@ -576,7 +593,7 @@ Future<void> prepareAppDatabase(
       }
       _validate(db);
       final version = db.select('PRAGMA user_version').single['user_version'];
-      if (version == 17) {
+      if (version == 18) {
         db.execute('COMMIT');
         return;
       }
@@ -596,14 +613,19 @@ Future<void> prepareAppDatabase(
       if (version < 14) _addBarcodeDates(db);
       if (version < 15) _addCompactBarcodes(db);
       if (version < 16) _addSupplierOrderLayoutSchema(db);
-      for (final ddl in [
-        ...recognizedCustomerCardSql,
-        ...customerCardExtraSql,
-      ]) {
+      if (version < 17) {
+        for (final ddl in [
+          ...recognizedCustomerCardSql,
+          ...customerCardExtraSql,
+        ]) {
+          db.execute(ddl);
+        }
+      }
+      for (final ddl in [...recognizedLoyaltySql, ...loyaltyExtraSql]) {
         db.execute(ddl);
       }
       afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 17');
+      db.execute('PRAGMA user_version = 18');
       _validate(db);
       if (!hasRecognizedCustomerCardSchema(db)) {
         throw StateError('Esquema migrado inesperado.');

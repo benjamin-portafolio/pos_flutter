@@ -14,6 +14,7 @@ import '../../sync/projections/producto_projection_store.dart';
 import '../../sync/projections/inventory_projection_store.dart';
 import '../local_command_context.dart';
 import 'confirmar_venta_command.dart';
+import '../customer_cards/customer_loyalty_command_service.dart';
 
 class VentaCommandService {
   VentaCommandService({
@@ -24,6 +25,7 @@ class VentaCommandService {
     required this.context,
     this.cash,
     this.clientes,
+    this.loyalty,
   });
   final SaleDraftProjectionStore drafts;
   final ProductoProjectionStore products;
@@ -32,6 +34,7 @@ class VentaCommandService {
   final LocalCommandContext context;
   final CajaCommandService? cash;
   final ClienteProjectionStore? clientes;
+  final CustomerLoyaltyCommandService? loyalty;
   final _uuid = const Uuid();
 
   Future<String> confirmar(
@@ -49,10 +52,11 @@ class VentaCommandService {
         sale.totalMinor != command.expectedTotalMinor) {
       throw SaleDraftChangedException();
     }
-    final cliente = command.clienteId == null
+    final selectedCustomerId = command.clienteId;
+    final cliente = selectedCustomerId == null
         ? null
-        : await clientes?.findById(command.clienteId!);
-    if ((command.clienteId != null &&
+        : await clientes?.findById(selectedCustomerId);
+    if ((selectedCustomerId != null &&
             (cliente == null ||
                 !cliente.active ||
                 cliente.createdEventId == null)) ||
@@ -166,6 +170,7 @@ class VentaCommandService {
     }
     final received = credit ? 0 : command.receivedMinor ?? sale.totalMinor;
     final payload = VentaConfirmadaPayload(
+      loyalty: await loyalty?.snapshot(sale.id, cliente?.id),
       cash: await cash?.binding(
         method: command.paymentMethod,
         amountMinor: sale.totalMinor,

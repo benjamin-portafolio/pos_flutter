@@ -1,3 +1,4 @@
+import 'recovery_customer_loyalty_validator.dart';
 import 'dart:convert';
 import 'recovery_snapshot.dart';
 import '../../domain/customer_cards/loyalty_program.dart';
@@ -6,6 +7,7 @@ import '../sync/payloads/loyalty_program_saved_payload.dart';
 
 class RecoveryCustomerCardValidator {
   static void validate(RecoverySnapshot s) {
+    RecoveryCustomerLoyaltyValidator.validate(s);
     void check(bool b) {
       if (!b) {
         throw StateError(

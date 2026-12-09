@@ -2,7 +2,8 @@ import 'package:drift/drift.dart';
 import 'common_fields.dart';
 import 'customer_card_batches.dart';
 
-/// Tarjetas sin titular. CommonFields conserva procedencia del evento de emisión.
+/// Tarjetas emitidas; el titular vive en customer_card_assignments.
+/// CommonFields conserva la procedencia del evento de emisión.
 @DataClassName('CustomerCardRow')
 class CustomerCards extends Table with CommonFields {
   /// Lote propietario, no se elimina para liberar códigos.

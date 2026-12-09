@@ -1,3 +1,4 @@
+import '../sync/payloads/customer_card_assigned_payload.dart';
 import '../sync/payloads/customer_card_batch_issued_payload.dart';
 import '../sync/payloads/loyalty_program_saved_payload.dart';
 import '../sync/payloads/supplier_order_layout_saved_payload.dart';
@@ -73,6 +74,8 @@ class RecoveryEventContract {
 
   static bool supports(String type) => _aggregates.containsKey(type);
   static const _aggregates = <String, String>{
+    CustomerCardAssignedPayload.eventType:
+        CustomerCardAssignedPayload.aggregateType,
     CustomerCardBatchIssuedPayload.eventType:
         CustomerCardBatchIssuedPayload.aggregateType,
     LoyaltyProgramSavedPayload.eventType:
@@ -135,6 +138,10 @@ class RecoveryEventContract {
 
   static Iterable<String> dependencies(String type, Map<String, Object?> json) {
     switch (type) {
+      case CustomerCardAssignedPayload.eventType:
+        final p = CustomerCardAssignedPayload.fromJson(json);
+        _shape(json, p.toJson(), '', type);
+        return p.dependencies;
       case CustomerCardBatchIssuedPayload.eventType:
         final p = CustomerCardBatchIssuedPayload.fromJson(json);
         _shape(json, p.toJson(), '', type);

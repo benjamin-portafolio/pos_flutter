@@ -60,6 +60,7 @@ class VentaBorradorEliminadoEventHandler {
         lastEventId: event.eventId,
         lastServerSequence: null,
         pricingContractVersion: sale?.pricingContractVersion ?? 2,
+        clienteId: sale?.clienteId,
         pricingMode: sale?.pricingMode ?? 'normal',
         userId: event.userId,
         deviceId: event.deviceId,

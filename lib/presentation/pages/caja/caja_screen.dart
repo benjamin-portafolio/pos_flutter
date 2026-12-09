@@ -1,3 +1,4 @@
+import '../gestion_clientes/customer_cards/customer_loyalty_panel.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -311,6 +312,8 @@ class CajaScreenState extends State<CajaScreen> {
           MaterialPageRoute(
             builder: (_) => PaymentMethodScreen(
               totalMinor: sale.totalMinor,
+              initialClienteId: sale.clienteId,
+              draft: sale,
               saleId: sale.id,
               expectedDraftEventId: sale.lastEventId,
               expectedVersion: sale.version,
@@ -502,6 +505,8 @@ class CajaScreenState extends State<CajaScreen> {
     key: const Key('sale_product_list'),
     padding: const EdgeInsets.all(12),
     children: [
+      if (sale?.clienteId != null)
+        CustomerLoyaltyPanel(clienteId: sale!.clienteId!, draft: sale),
       if (sale == null || sale.items.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 32),

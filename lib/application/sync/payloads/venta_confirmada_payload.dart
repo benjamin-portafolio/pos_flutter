@@ -1,4 +1,5 @@
 import 'cash_binding_payload.dart';
+import 'loyalty_sale_snapshot.dart';
 import '../local_event_store.dart';
 import 'confirmed_sale_line.dart';
 import 'inventory_movement_payload.dart';
@@ -10,6 +11,7 @@ class VentaConfirmadaPayload {
     this.pricingContractVersion,
     this.pricingMode,
     this.cash,
+    this.loyalty,
     this.paymentMethod = 'cash',
     String? paymentReference,
     this.clienteId,
@@ -49,6 +51,9 @@ class VentaConfirmadaPayload {
           throw const FormatException('Origen incoherente con tarifa global.');
         }
       }
+    }
+    if (loyalty != null && clienteId == null) {
+      throw const FormatException('Puntos sin cliente.');
     }
     CashBindingPayload.optional(cash?.toJson(), paymentMethod, totalMinor);
     if (paymentMethod == 'cash' || paymentMethod == 'transfer') {
@@ -125,6 +130,7 @@ class VentaConfirmadaPayload {
   final int? pricingContractVersion;
   final String? pricingMode;
   final CashBindingPayload? cash;
+  final LoyaltySaleSnapshot? loyalty;
   final String? paymentReference;
   static const aggregateType = 'sale';
   static const eventType = 'venta_confirmada';
@@ -137,6 +143,7 @@ class VentaConfirmadaPayload {
   final List<String> dependencyEventIds;
   Map<String, Object?> toJson() => {
     if (cash != null) 'cash': cash!.toJson(),
+    if (loyalty != null) 'loyalty': loyalty!.toJson(),
     if (pricingContractVersion != null) ...{
       'pricing_contract_version': pricingContractVersion,
       'pricing_mode': pricingMode,
@@ -170,6 +177,11 @@ class VentaConfirmadaPayload {
         j['payment_method'] as String,
         j['total_minor'] as int,
       ),
+      loyalty: j['loyalty'] == null
+          ? null
+          : LoyaltySaleSnapshot.fromJson(
+              Map<String, Object?>.from(j['loyalty'] as Map),
+            ),
       paymentId: j['payment_id'] as String?,
       pricingContractVersion: j['pricing_contract_version'] as int?,
       pricingMode: j['pricing_mode'] as String?,
@@ -194,6 +206,8 @@ class VentaConfirmadaPayload {
   }
   List<LocalEventRef> refs(String saleId) => [
     ...?cash?.refs,
+    if (loyalty != null)
+      LocalEventRef.affects(refType: 'loyalty_account', refId: clienteId!),
     LocalEventRef.affects(refType: 'sale', refId: saleId),
     if (paymentId != null)
       LocalEventRef.affects(refType: 'payment', refId: paymentId!),

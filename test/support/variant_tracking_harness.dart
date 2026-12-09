@@ -1,3 +1,13 @@
+import 'package:pos_flutter/application/sync/handlers/customer_loyalty_event_handler.dart';
+import 'package:pos_flutter/application/sync/payloads/customer_card_assigned_payload.dart';
+import 'package:pos_flutter/application/sync/payloads/cliente_venta_borrador_seleccionado_payload.dart';
+import 'package:pos_flutter/data/local/drift/drift_customer_loyalty_store.dart';
+import 'package:pos_flutter/data/local/drift/drift_cliente_projection_store.dart';
+import 'package:pos_flutter/application/sync/handlers/cliente_event_handler.dart';
+import 'package:pos_flutter/application/sync/payloads/cliente_creado_payload.dart';
+import 'package:pos_flutter/application/sync/handlers/abono_cliente_event_handler.dart';
+import 'package:pos_flutter/application/sync/payloads/abono_cliente_registrado_payload.dart';
+import 'package:pos_flutter/data/local/drift/drift_customer_credit_store.dart';
 import 'package:pos_flutter/data/local/drift/drift_customer_card_store.dart';
 import 'package:pos_flutter/application/sync/handlers/customer_card_event_handler.dart';
 import 'package:pos_flutter/application/sync/payloads/customer_card_batch_issued_payload.dart';
@@ -122,6 +132,17 @@ class VariantTrackingHarness {
     );
     processor = EventProcessor(
       handlers: {
+        CustomerCardAssignedPayload.eventType: CustomerLoyaltyEventHandler(
+          loyalty,
+          db.saleDao,
+        ).apply,
+        ClienteVentaBorradorSeleccionadoPayload.eventType:
+            CustomerLoyaltyEventHandler(loyalty, db.saleDao).apply,
+        ClienteCreadoPayload.eventType: ClienteEventHandler(clientes).apply,
+        AbonoClienteRegistradoPayload.eventType: AbonoClienteEventHandler(
+          DriftCustomerCreditStore(db),
+          cash: cashHandler,
+        ).apply,
         CustomerCardBatchIssuedPayload.eventType: CustomerCardEventHandler(
           cards,
         ).apply,
@@ -227,6 +248,7 @@ class VariantTrackingHarness {
     cleaner = SyncConflictProjectionCleaner(
       supplierOrderLayoutStore: layouts,
       customerCardStore: cards,
+      customerLoyaltyStore: loyalty,
       supplierOrderStore: orders,
       proveedorProjectionStore: suppliers,
       espacioProjectionStore: DriftEspacioProjectionStore(
@@ -253,6 +275,8 @@ class VariantTrackingHarness {
       serverEchoAcknowledger: ServerEchoAcknowledger(
         supplierOrderLayoutStore: layouts,
         customerCardStore: cards,
+        clienteProjectionStore: clientes,
+        customerLoyaltyStore: loyalty,
         supplierOrderStore: orders,
         saleAdjustmentStore: adjustmentStore,
         saleReconciliationStore: reconciliationStore,
@@ -310,6 +334,8 @@ class VariantTrackingHarness {
   final LocalCommandContext context;
   final AppDatabase db;
   late final cards = DriftCustomerCardStore(db);
+  late final loyalty = DriftCustomerLoyaltyStore(db);
+  late final clientes = DriftClienteProjectionStore(db.clienteDao);
   late final layouts = DriftSupplierOrderLayoutStore(db);
   late final orders = DriftSupplierOrderStore(db);
   late final suppliers = DriftProveedorProjectionStore(db.proveedorDao);
@@ -334,6 +360,7 @@ class VariantTrackingHarness {
     bool tracked = true,
     String? initial,
     String name = 'Artículo',
+    String? standardCost,
     SaleConfiguration sale = const UnitSaleConfiguration(),
     String unit = InventoryUnitIds.piece,
   }) async {
@@ -345,7 +372,7 @@ class VariantTrackingHarness {
           CrearArticuloVarianteCommand(
             nombre: null,
             precioVenta: '10',
-            costoEstandar: null,
+            costoEstandar: standardCost,
             inventoryUnitId: tracked ? unit : null,
             initialStockQuantity: initial,
           ),

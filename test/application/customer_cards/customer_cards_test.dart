@@ -389,7 +389,11 @@ void main() {
       await h.db.customSelect('SELECT 1').get();
       await h.dispose();
       var db = sql.sqlite3.open(file.path);
-      for (final t in customerCardTableNames.reversed) {
+      for (final t in [
+        'loyalty_movements',
+        'customer_card_assignments',
+        ...customerCardTableNames.reversed,
+      ]) {
         db.execute('DROP TABLE $t');
       }
       db.execute('PRAGMA user_version=16');

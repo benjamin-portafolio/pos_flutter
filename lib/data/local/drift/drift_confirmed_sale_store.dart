@@ -1,3 +1,4 @@
+import 'drift_customer_loyalty_store.dart';
 import 'drift_customer_credit_store.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart';
@@ -164,11 +165,16 @@ class DriftConfirmedSaleStore implements ConfirmedSaleStore {
         );
       }
     }
+    await DriftCustomerLoyaltyStore(db).rebuild();
   });
   @override
   Future<void> acknowledge(String eventId, int serverSequence) =>
       db.transaction(() async {
         await DriftCustomerCreditStore(db).acknowledge(eventId, serverSequence);
+        final source = await db.eventDao.obtenerEventoPorId(eventId);
+        if (source?.eventType == VentaConfirmadaPayload.eventType) {
+          await DriftCustomerLoyaltyStore(db).rebuild();
+        }
         await (db.update(db.sales)..where((t) => t.lastEventId.equals(eventId)))
             .write(SalesCompanion(lastServerSequence: Value(serverSequence)));
         await (db.update(

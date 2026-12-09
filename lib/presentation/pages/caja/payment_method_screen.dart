@@ -1,3 +1,6 @@
+import 'sale_loyalty_notice.dart';
+import '../../../domain/ventas/sale_draft.dart';
+import '../gestion_clientes/customer_cards/customer_loyalty_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,6 +23,8 @@ class PaymentMethodScreen extends StatefulWidget {
   const PaymentMethodScreen({
     required this.totalMinor,
     this.saleId,
+    this.initialClienteId,
+    this.draft,
     this.expectedDraftEventId,
     this.expectedVersion,
     this.commandService,
@@ -28,6 +33,8 @@ class PaymentMethodScreen extends StatefulWidget {
     super.key,
   });
 
+  final String? initialClienteId;
+  final SaleDraft? draft;
   final int totalMinor;
   final int? expectedVersion;
   final String? saleId, expectedDraftEventId;
@@ -57,11 +64,16 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   final _cashKey = GlobalKey<CashPaymentContentState>();
   Cliente? _cliente;
   bool _processing = false;
+  bool _loadingCliente = false;
+  bool _customerLoadFailed = false;
   var _tab = _PaymentTab.cash;
   late bool _enterArmed;
 
   bool get _canConfirmSale =>
-      widget.saleId != null && widget.expectedDraftEventId != null;
+      !_loadingCliente &&
+      !_customerLoadFailed &&
+      widget.saleId != null &&
+      widget.expectedDraftEventId != null;
 
   bool get _canConfirmCredit =>
       _canConfirmSale && widget.totalMinor > 0 && _cliente != null;
@@ -74,6 +86,42 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
         !widget.consumeOpeningEnter ||
         !HardwareKeyboard.instance.logicalKeysPressed.any(_isEnterKey);
     _focusCash();
+    if (widget.initialClienteId != null) {
+      _loadInitialCliente();
+    }
+  }
+
+  Future<void> _loadInitialCliente() async {
+    _loadingCliente = true;
+    try {
+      final rows =
+          await (widget.clienteRepository ?? getIt<ClienteRepository>())
+              .watchClientes()
+              .first;
+      if (!mounted) return;
+      setState(() {
+        _cliente = rows
+            .where((c) => c.id == widget.initialClienteId && c.active)
+            .firstOrNull;
+        _loadingCliente = false;
+        _customerLoadFailed = _cliente == null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingCliente = false;
+        _customerLoadFailed = true;
+      });
+    }
+    if (mounted && _customerLoadFailed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo cargar el titular. Selecciona un cliente antes de cobrar.',
+          ),
+        ),
+      );
+    }
   }
 
   bool _handleKeyEvent(KeyEvent event) {
@@ -99,7 +147,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   }
 
   Future<void> _selectCliente() async {
-    if (_processing) return;
+    if (_processing || _loadingCliente) return;
     final selected = await Navigator.push<Cliente>(
       context,
       MaterialPageRoute(
@@ -107,14 +155,19 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
             ClientePickerScreen(repository: widget.clienteRepository),
       ),
     );
-    if (mounted && selected != null) setState(() => _cliente = selected);
+    if (mounted && selected != null) {
+      setState(() {
+        _cliente = selected;
+        _customerLoadFailed = false;
+      });
+    }
   }
 
   Future<void> _confirm(
     ConfirmarVentaCommand Function() command, {
     bool openReceipt = false,
   }) async {
-    if (_processing) return;
+    if (_processing || !_canConfirmSale) return;
     final saleId = widget.saleId;
     if (saleId == null || widget.expectedDraftEventId == null) return;
     setState(() => _processing = true);
@@ -122,6 +175,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
       await (widget.commandService ?? getIt<VentaCommandService>()).confirmar(
         command(),
       );
+      if (!mounted) return;
+      await SaleLoyaltyNotice.show(context, saleId, _cliente?.id);
       if (!mounted) return;
       if (_tab == _PaymentTab.cash && !openReceipt) {
         Navigator.pop(context, true);
@@ -272,10 +327,23 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
               ),
               _ClientSelector(
                 cliente: _cliente,
-                enabled: !_processing,
+                enabled: !_processing && !_loadingCliente,
                 onSelect: _selectCliente,
-                onClear: () => setState(() => _cliente = null),
+                onClear: () => setState(() {
+                  _cliente = null;
+                  _customerLoadFailed = false;
+                }),
               ),
+              if (_cliente != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 180),
+                  child: SingleChildScrollView(
+                    child: CustomerLoyaltyPanel(
+                      clienteId: _cliente!.id,
+                      draft: widget.draft,
+                    ),
+                  ),
+                ),
               Expanded(
                 child: IndexedStack(
                   index: _tab.index,

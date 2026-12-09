@@ -1,3 +1,4 @@
+import '../../../../domain/customer_cards/customer_card_code.dart';
 import '../../../../application/commands/ventas/agregar_producto_borrador_command.dart';
 import '../../../../application/commands/ventas/venta_borrador_command_service.dart';
 import '../../../../domain/articulos/sale_configuration.dart';
@@ -38,6 +39,7 @@ class SaleBarcodeReadCoordinator {
     requestQuantity,
     Future<VariantePorCodigoBarras?> Function(String code)? assignUnknownCode,
     Future<void> Function()? waitUntilReady,
+    Future<bool> Function(String)? readCustomerCard,
     void Function()? onSaving,
     void Function()? onCommandStarted,
   }) async {
@@ -56,6 +58,14 @@ class SaleBarcodeReadCoordinator {
 
     try {
       if (!canContinue()) return result(SaleBarcodeReadOutcome.interrupted);
+      if (CustomerCardCode.isCard(code)) {
+        final selected = await readCustomerCard?.call(code) ?? false;
+        return result(
+          selected
+              ? SaleBarcodeReadOutcome.customerSelected
+              : SaleBarcodeReadOutcome.customerNotSelected,
+        );
+      }
       final candidates = await _products.buscarVariantesPorCodigoBarras(code);
       await waitUntilReady?.call();
       if (!canContinue()) return result(SaleBarcodeReadOutcome.interrupted);

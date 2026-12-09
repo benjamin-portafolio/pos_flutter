@@ -1,3 +1,4 @@
+import 'customer_cards/customer_loyalty_panel.dart';
 import 'package:flutter/material.dart';
 import '../../../application/config/app_config_controller.dart';
 import '../../../core/di/injection.dart';
@@ -158,6 +159,7 @@ class _ClienteAccountScreenState extends State<ClienteAccountScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           children: [
             Text(cliente.telefono ?? 'Sin teléfono registrado'),
+            CustomerLoyaltyPanel(clienteId: cliente.id, showHistory: true),
             SelectableText(
               'Cliente: ${widget.cliente.id}',
               style: Theme.of(context).textTheme.bodySmall,

@@ -1,3 +1,8 @@
+import '../../../application/sync/payloads/customer_card_assigned_payload.dart';
+import '../../../application/sync/payloads/loyalty_program_saved_payload.dart';
+import '../../../application/sync/payloads/venta_confirmada_payload.dart';
+import '../../../application/sync/payloads/abono_cliente_registrado_payload.dart';
+import 'drift_customer_loyalty_store.dart';
 import 'drift_sale_reconciliation_store.dart';
 import '../../../application/sync/payloads/operacion_venta_conciliada_payload.dart';
 import 'drift_sale_adjustment_store.dart';
@@ -118,6 +123,15 @@ class DriftSyncPersistence implements SyncPersistence, SyncedEventHistory {
       if (status == 'delivered' && serverSequence != null) {
         await store.acknowledge(eventId, serverSequence);
       }
+    }
+    if (record != null &&
+        {
+          CustomerCardAssignedPayload.eventType,
+          LoyaltyProgramSavedPayload.eventType,
+          VentaConfirmadaPayload.eventType,
+          AbonoClienteRegistradoPayload.eventType,
+        }.contains(record.eventType)) {
+      await DriftCustomerLoyaltyStore(_db).rebuild();
     }
     if (status == 'delivered') {
       if (serverSequence != null) {

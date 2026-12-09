@@ -66,7 +66,7 @@ class ClienteCommandService {
     );
   }
 
-  Future<void> crearCliente(CrearClienteCommand command) async {
+  Future<String> crearCliente(CrearClienteCommand command) async {
     final payload = ClienteCreadoPayload.fromJson({
       'nombre': command.nombre,
       'telefono': command.telefono,
@@ -91,5 +91,6 @@ class ClienteCommandService {
         ),
       ],
     );
+    return event.aggregateId;
   }
 }

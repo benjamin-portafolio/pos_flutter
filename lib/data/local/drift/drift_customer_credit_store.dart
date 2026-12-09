@@ -1,3 +1,4 @@
+import 'drift_customer_loyalty_store.dart';
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../../../application/sync/models/sync_event.dart';
@@ -147,6 +148,7 @@ class DriftCustomerCreditStore implements CustomerCreditStore {
             ),
       ]),
     );
+    await DriftCustomerLoyaltyStore(db).rebuild();
   }
 
   @override

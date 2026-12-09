@@ -1,3 +1,4 @@
+import '../gestion_clientes/customer_cards/customer_loyalty_panel.dart';
 import '../ajustes/sale_incident_action.dart';
 import 'dart:typed_data';
 import '../ajustes/sale_adjustment_actions.dart';
@@ -87,6 +88,8 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
   }) => Column(
     children: [
       if (sale != null) ...[
+        if (sale.clienteId != null)
+          CustomerLoyaltyPanel(clienteId: sale.clienteId!, saleId: sale.id),
         for (final a in sale.adjustments.where((a) => a.incidentId != null))
           SaleIncidentAction(incidentId: a.incidentId!),
         Row(

@@ -1,3 +1,5 @@
+import '../../application/sync/projections/customer_loyalty_store.dart';
+import '../../data/local/drift/drift_customer_loyalty_store.dart';
 import '../../domain/repositories/customer_card_repository.dart';
 import '../../data/repositories/drift_customer_card_repository.dart';
 import '../../application/commands/local_command_context.dart';
@@ -260,6 +262,9 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
       renderer: getIt<CustomerCardRenderer>(),
       context: getIt<LocalCommandContext>(),
     ),
+  );
+  getIt.registerLazySingleton<CustomerLoyaltyStore>(
+    () => DriftCustomerLoyaltyStore(getIt<AppDatabase>()),
   );
   getIt.registerLazySingleton<CustomerCardStore>(
     () => DriftCustomerCardStore(getIt<AppDatabase>()),

@@ -178,7 +178,7 @@ class _CustomerCardsScreenState extends State<CustomerCardsScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         const Text(
-          'Tarjetas sin titular. La asignación por escaneo corresponde a una entrega posterior. Generar tarjetas no registra clientes ni otorga puntos.',
+          'Tarjetas sin titular. Escanea una en Caja para asociarla a un cliente nuevo o existente. Los puntos se generan al confirmar compras identificadas con un programa configurado.',
         ),
         TextField(
           controller: count,

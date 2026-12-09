@@ -1,4 +1,7 @@
 import 'tables/loyalty_programs.dart';
+import 'tables/customer_card_assignments.dart';
+import 'tables/loyalty_movements.dart';
+import 'loyalty_schema.dart';
 import 'tables/customer_card_batches.dart';
 import 'tables/customer_cards.dart';
 import 'tables/customer_card_documents.dart';
@@ -81,6 +84,7 @@ import '../../../application/sync/projections/quotation_projection.dart';
 import '../../../application/sync/projections/quotation_item_projection.dart';
 import '../../../application/sync/payloads/quotation_selection_snapshot.dart';
 
+
 part 'app_database.g.dart';
 part 'daos/sale_adjustment_dao.dart';
 part 'daos/bulk_edit_operation_dao.dart';
@@ -154,6 +158,8 @@ const _preserveRestoredDatabaseFileName = '.pos_db_restored';
     SupplierOrderItems,
     SupplierReceipts,
     SupplierReceiptItems,
+    CustomerCardAssignments,
+    LoyaltyMovements,
     LoyaltyPrograms,
     CustomerCardBatches,
     CustomerCards,
@@ -185,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -200,7 +206,7 @@ class AppDatabase extends _$AppDatabase {
       for (final sql in supplierOrderLayoutRevisionTriggers) {
         await customStatement(sql);
       }
-      for (final sql in customerCardExtraSql) {
+      for (final sql in [...customerCardExtraSql, ...loyaltyExtraSql]) {
         await customStatement(sql);
       }
       await _seedInventoryUnits();

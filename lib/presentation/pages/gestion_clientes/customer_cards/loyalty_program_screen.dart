@@ -89,7 +89,7 @@ class _LoyaltyProgramScreenState extends State<LoyaltyProgramScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
-                'Esta entrega guarda la configuración, pero todavía no otorga puntos. Generar tarjetas no exige configurar el programa.',
+                'Las compras identificadas acumulan puntos sobre su margen estándar histórico. Crédito: puntos pendientes hasta liquidar. Generar tarjetas no exige configurar el programa.',
               ),
               Text(
                 base?.program == null

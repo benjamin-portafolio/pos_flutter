@@ -7,6 +7,7 @@ class SaleDraft {
     this.lastEventId,
     this.version = 0,
     this.pricingMode = 'normal',
+    this.clienteId,
     required this.totalMinor,
     required List<SaleDraftItem> items,
   }) : items = List.unmodifiable(items);
@@ -15,6 +16,7 @@ class SaleDraft {
   final String pricingMode;
   final String id;
   final String? lastEventId;
+  final String? clienteId;
   final int totalMinor;
   final List<SaleDraftItem> items;
 

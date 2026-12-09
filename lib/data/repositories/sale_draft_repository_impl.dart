@@ -72,6 +72,7 @@ class SaleDraftRepositoryImpl implements SaleDraftRepository {
       lastEventId: sale.lastEventId,
       version: sale.version,
       pricingMode: sale.pricingMode ?? 'normal',
+      clienteId: sale.clienteId,
       totalMinor: sale.totalMinor,
       items: [
         for (final row in rows)

@@ -11,6 +11,7 @@ class SaleProjection extends SyncProjection {
     required super.lastServerSequence,
     this.pricingContractVersion,
     this.pricingMode,
+    this.clienteId,
     required this.userId,
     required this.deviceId,
     required this.status,
@@ -20,6 +21,7 @@ class SaleProjection extends SyncProjection {
   });
   final int? pricingContractVersion;
   final String? pricingMode;
+  final String? clienteId;
   final String userId;
   final String deviceId;
   final SaleStatus status;

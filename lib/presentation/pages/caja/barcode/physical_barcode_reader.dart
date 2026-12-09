@@ -1,3 +1,5 @@
+import '../../../../domain/customer_cards/customer_card_code.dart';
+import '../customer_card_scan_flow.dart';
 import 'dart:async';
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
@@ -228,6 +230,11 @@ class PhysicalBarcodeReaderState extends State<PhysicalBarcodeReader>
   void _startSession() {
     final session = PhysicalBarcodeReaderController(
       coordinator: widget.coordinator,
+      readCustomerCard: (code, canContinue) => _showReaderInteraction<bool>(
+        () => CustomerCardScanFlow(
+          repository: widget.saleDraftRepository,
+        ).run(context, code, canContinue: canContinue),
+      ).then((v) => v ?? false),
       selectProduct: (candidates) => _showReaderDialog<VariantePorCodigoBarras>(
         (_) => BarcodeProductSelectionDialog(candidates: candidates),
       ),
@@ -376,6 +383,7 @@ class PhysicalBarcodeReaderState extends State<PhysicalBarcodeReader>
       _session?.isAccepting == true &&
       !_closing &&
       _ownDialogDepth == 0 &&
+      !CustomerCardCode.isCardPrefix(_text.text) &&
       _letter.hasMatch(_text.text);
 
   void _queryChanged() {
@@ -438,6 +446,10 @@ class PhysicalBarcodeReaderState extends State<PhysicalBarcodeReader>
           'Agregado: ${result.candidate!.nombreProducto} · '
               '${result.measuredQuantity ?? "1"} '
               '${result.quantity?.displayUnitSymbol ?? "unidad"}',
+        SaleBarcodeReadOutcome.customerSelected =>
+          'Cliente seleccionado para la venta.',
+        SaleBarcodeReadOutcome.customerNotSelected =>
+          'Tarjeta revisada; no se cambió el cliente.',
         SaleBarcodeReadOutcome.notFound =>
           'No se encontró un artículo con este código.',
         SaleBarcodeReadOutcome.selectionCancelled => 'Selección cancelada.',

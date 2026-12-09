@@ -1,9 +1,9 @@
+import '../../../../domain/customer_cards/customer_card_code.dart';
 import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../../domain/articulos/codigo_barras.dart';
 import '../../../../domain/articulos/variante_por_codigo_barras.dart';
 import '../../articulos/sale_quantity_form_result.dart';
 import 'physical_barcode_read_admission.dart';
@@ -29,10 +29,12 @@ class PhysicalBarcodeReaderController extends ChangeNotifier {
       bool Function() canContinue,
     )?
     assignUnknownCode,
+    Future<bool> Function(String, bool Function())? readCustomerCard,
   }) : _coordinator = coordinator,
        _selectProduct = selectProduct,
        _requestQuantity = requestQuantity,
-       _assignUnknownCode = assignUnknownCode;
+       _assignUnknownCode = assignUnknownCode,
+       _readCustomerCard = readCustomerCard;
 
   final SaleBarcodeReadCoordinator _coordinator;
   final Future<VariantePorCodigoBarras?> Function(List<VariantePorCodigoBarras>)
@@ -41,6 +43,7 @@ class PhysicalBarcodeReaderController extends ChangeNotifier {
   _requestQuantity;
   final Future<VariantePorCodigoBarras?> Function(String, bool Function())?
   _assignUnknownCode;
+  final Future<bool> Function(String, bool Function())? _readCustomerCard;
   final _queue = Queue<String>();
   final _done = Completer<void>();
   Completer<void>? _resumeSignal;
@@ -89,7 +92,7 @@ class PhysicalBarcodeReaderController extends ChangeNotifier {
     if (!isAccepting) return PhysicalBarcodeReadAdmission.notAccepting;
     final String? code;
     try {
-      code = CodigoBarras.fromInput(input).value;
+      code = CustomerCardCode.scan(input);
     } on ArgumentError {
       return PhysicalBarcodeReadAdmission.invalid;
     }
@@ -199,6 +202,13 @@ class PhysicalBarcodeReaderController extends ChangeNotifier {
                 : (code) => _interact(
                     () => _assignUnknownCode(code, () => !_terminated),
                   ),
+            readCustomerCard: _readCustomerCard == null
+                ? null
+                : (code) async =>
+                      (await _interact(
+                        () => _readCustomerCard(code, () => !_terminated),
+                      )) ??
+                      false,
             onSaving: () {
               _saving = true;
               _notify();

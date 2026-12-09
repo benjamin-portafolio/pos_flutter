@@ -1,3 +1,5 @@
+import 'customer_card_scan_flow.dart';
+import '../../../domain/customer_cards/customer_card_code.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,7 +11,6 @@ import '../gestion_inventario/articulos/barcode_article_creation_flow.dart';
 import 'barcode/sale_barcode_assignment_flow.dart';
 import 'barcode/sale_barcode_assigned_exception.dart';
 import '../../../core/di/injection.dart';
-import '../../../domain/articulos/codigo_barras.dart';
 import '../../../domain/articulos/variante_por_codigo_barras.dart';
 import '../../../domain/repositories/producto_repository.dart';
 import '../../../domain/repositories/sale_draft_repository.dart';
@@ -173,7 +174,7 @@ class _SaleBarcodeScannerScreenState extends State<SaleBarcodeScannerScreen>
       final raw = barcode.rawValue;
       if (raw == null) continue;
       try {
-        final code = CodigoBarras.fromInput(raw).value;
+        final code = CustomerCardCode.scan(raw);
         if (code != null) codes.add(code);
       } on ArgumentError {
         codes.add('\u0000$raw');
@@ -226,6 +227,28 @@ class _SaleBarcodeScannerScreenState extends State<SaleBarcodeScannerScreen>
       final result = await _coordinator.read(
         code,
         canContinue: () => _canFinishRead(generation),
+        readCustomerCard: (code) async {
+          _dialogOpen = true;
+          _gate.setCameraActive(false);
+          _updateCamera();
+          try {
+            return await CustomerCardScanFlow(
+              repository:
+                  widget.saleDraftRepository ?? getIt<SaleDraftRepository>(),
+            ).run(
+              context,
+              code,
+              canContinue: () =>
+                  mounted &&
+                  !_closing &&
+                  !_disposed &&
+                  generation == _readGeneration,
+            );
+          } finally {
+            _dialogOpen = false;
+            _updateCamera();
+          }
+        },
         selectProduct: (candidates) =>
             _showReaderDialog<VariantePorCodigoBarras>(
               (_) => BarcodeProductSelectionDialog(candidates: candidates),
@@ -279,6 +302,10 @@ class _SaleBarcodeScannerScreenState extends State<SaleBarcodeScannerScreen>
       switch (result.outcome) {
         case SaleBarcodeReadOutcome.added:
           _setMessage('Artículo agregado. Retira la etiqueta para repetir.');
+        case SaleBarcodeReadOutcome.customerSelected:
+          _setMessage('Cliente seleccionado para la venta. Retira la tarjeta.');
+        case SaleBarcodeReadOutcome.customerNotSelected:
+          _setMessage('Tarjeta revisada; no se cambió el cliente.');
         case SaleBarcodeReadOutcome.notFound:
           _setMessage('No se encontró un artículo con este código.');
         case SaleBarcodeReadOutcome.selectionCancelled:
