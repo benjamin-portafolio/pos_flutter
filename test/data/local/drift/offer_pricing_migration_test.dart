@@ -332,7 +332,7 @@ void main() {
           raw.select('SELECT name FROM products').single['name'],
           'Confirmado en WAL',
         );
-        expect(raw.select('PRAGMA user_version').single.values.single, 18);
+        expect(raw.select('PRAGMA user_version').single.values.single, 19);
       } finally {
         raw.close();
       }

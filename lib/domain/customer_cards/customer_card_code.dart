@@ -3,7 +3,10 @@ import '../articulos/codigo_barras.dart';
 
 /// A scan can identify a product or a loyalty card; product validation stays numeric.
 class CustomerCardCode {
-  static bool isCard(String value) => RegExp(r'^TC[0-9]{24}$').hasMatch(value);
+  /// Nuevas emisiones: TC + 12 dígitos; lectura compatible con los 24 anteriores.
+  static const digits = 12;
+  static bool isCard(String value) =>
+      RegExp(r'^TC(?:[0-9]{12}|[0-9]{24})$').hasMatch(value);
   static String? scan(String? input) {
     final normalized = unorm.nfkc(input ?? '').trim().toUpperCase();
     if (isCard(normalized)) return normalized;

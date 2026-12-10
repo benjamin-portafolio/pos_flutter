@@ -22,7 +22,7 @@ class CustomerCards extends Table with CommonFields {
   Set<Column> get primaryKey => {id};
   @override
   List<String> get customConstraints => [
-    "CHECK (length(code) = 26 AND substr(code,1,2) = 'TC' AND substr(code,3) NOT GLOB '*[^0-9]*')",
+    "CHECK (length(code) IN (14,26) AND substr(code,1,2) = 'TC' AND substr(code,3) NOT GLOB '*[^0-9]*')",
     'CHECK (position BETWEEN 0 AND 199)',
     'UNIQUE (batch_id, position)',
     'CHECK (version = 1)',

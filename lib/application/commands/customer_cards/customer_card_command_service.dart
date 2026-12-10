@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../../../domain/customer_cards/customer_card_code.dart';
 import 'package:uuid/uuid.dart';
 import '../../../domain/customer_cards/customer_card.dart';
 import '../../../domain/customer_cards/customer_card_batch.dart';
@@ -31,7 +32,7 @@ class CustomerCardCommandService {
   final String Function() newCode;
   static String _randomCode() {
     final r = Random.secure();
-    return 'TC${List.generate(24, (_) => r.nextInt(10)).join()}';
+    return 'TC${List.generate(CustomerCardCode.digits, (_) => r.nextInt(10)).join()}';
   }
 
   Future<CustomerCardBatch> issue(
@@ -49,7 +50,7 @@ class CustomerCardCommandService {
       return existing;
     }
     await availability.requireCompatible(
-      capability: CustomerCardBatchIssuedPayload.capability,
+      capability: CustomerCardBatchIssuedPayload.shortCodeCapability,
       operation: 'emitir tarjetas de clientes',
     );
     if (c.count < 1 || c.count > 200) {

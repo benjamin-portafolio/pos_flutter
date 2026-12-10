@@ -244,6 +244,11 @@ class SyncPushService {
           e.eventType == LoyaltyProgramSavedPayload.eventType ||
           e.eventType == CustomerCardBatchIssuedPayload.eventType,
     )) {
+      final needsShortCodes = events.any(
+        (e) =>
+            e.eventType == CustomerCardBatchIssuedPayload.eventType &&
+            CustomerCardBatchIssuedPayload.fromJson(e.payload).hasShortCodes,
+      );
       final health = await SyncHealthService(
         endpointConfig: _endpointConfig,
         client: _client,
@@ -252,7 +257,11 @@ class SyncPushService {
       if (!health.isAvailable ||
           !health.capabilities.contains(
             CustomerCardBatchIssuedPayload.capability,
-          )) {
+          ) ||
+          (needsShortCodes &&
+              !health.capabilities.contains(
+                CustomerCardBatchIssuedPayload.shortCodeCapability,
+              ))) {
         throw const SyncPushException(
           'Actualiza el servidor para sincronizar tarjetas y programa. Se conservan los eventos pendientes.',
         );

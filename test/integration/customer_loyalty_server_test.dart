@@ -93,13 +93,21 @@ void main() {
               config: h.config,
               endpoint: SyncEndpointConfig(initialBaseUrl: url!),
               store: cards.Capabilities()
-                ..value = ['customer_cards_v1', 'customer_loyalty_v1'],
+                ..value = [
+                  'customer_cards_v1',
+                  'customer_card_short_codes_v1',
+                  'customer_loyalty_v1',
+                ],
             ),
           );
       final cardService = cards.service(
         a,
         caps: cards.Capabilities()
-          ..value = ['customer_cards_v1', 'customer_loyalty_v1'],
+          ..value = [
+            'customer_cards_v1',
+            'customer_card_short_codes_v1',
+            'customer_loyalty_v1',
+          ],
       );
       await cardService.saveProgram(
         SaveLoyaltyProgramCommand(

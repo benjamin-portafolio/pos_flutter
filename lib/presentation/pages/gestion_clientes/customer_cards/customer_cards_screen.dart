@@ -78,11 +78,7 @@ class _CustomerCardsScreenState extends State<CustomerCardsScreen> {
         paper: paper,
       );
       final bytes = await getIt<CustomerCardRenderer>().render(s, const [
-        CustomerCard(
-          id: 'example',
-          code: 'TC000000000000000000000000',
-          position: 0,
-        ),
+        CustomerCard(id: 'example', code: 'TC000000000000', position: 0),
       ], example: true);
       await _show(
         bytes,

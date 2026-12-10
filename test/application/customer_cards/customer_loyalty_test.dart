@@ -1,3 +1,6 @@
+import 'package:sqlite3/sqlite3.dart' as sql;
+import 'package:pos_flutter/data/local/drift/recognized_customer_card_sql.dart';
+import 'package:pos_flutter/data/local/drift/customer_card_schema.dart';
 import 'package:pos_flutter/application/sync/payloads/customer_card_batch_issued_payload.dart';
 import 'package:pos_flutter/application/sync/payloads/devolucion_venta_registrada_payload.dart';
 import 'dart:convert';
@@ -46,6 +49,14 @@ void main() {
       CustomerCardCode.scan(' tc000000000000000000000001 '),
       'TC000000000000000000000001',
     );
+    expect(CustomerCardCode.scan(' tc123456789012 '), 'TC123456789012');
+    expect(CustomerCardCode.scan('ＴＣ１２３４５６７８９０１２'), 'TC123456789012');
+    for (final n in [0, 1, 11, 13, 23, 25]) {
+      expect(
+        CustomerCardCode.isCard('TC${List.filled(n, '1').join()}'),
+        isFalse,
+      );
+    }
     expect(CustomerCardCode.scan('００１２３'), '00123');
     expect(() => CustomerCardCode.scan('TC999'), throwsArgumentError);
     expect(CustomerCardCode.isCardPrefix('TC00'), isTrue);
@@ -112,7 +123,11 @@ void main() {
           await h.config.dispose();
         });
         final caps = cards.Capabilities()
-          ..value = ['customer_cards_v1', 'customer_loyalty_v1'];
+          ..value = [
+            'customer_cards_v1',
+            'customer_card_short_codes_v1',
+            'customer_loyalty_v1',
+          ];
         final cardService = cards.service(h, caps: caps);
         final clients = ClienteCommandService(
           eventStore: h.events,
@@ -353,7 +368,11 @@ void main() {
       addTearDown(h.db.close);
       addTearDown(h.config.dispose);
       final caps = cards.Capabilities()
-        ..value = ['customer_cards_v1', 'customer_loyalty_v1'];
+        ..value = [
+          'customer_cards_v1',
+          'customer_card_short_codes_v1',
+          'customer_loyalty_v1',
+        ];
       final batch = await cards
           .service(h, caps: caps)
           .issue(cards.issue(count: 1));
@@ -428,7 +447,7 @@ void main() {
     },
   );
   test(
-    'v17 migration preserves rows and rollback, then recognizes complete v18',
+    'v17 migration preserves rows and rollback, then recognizes complete v19',
     () async {
       final dir = await Directory.systemTemp.createTemp('loyalty-migration-');
       addTearDown(() => dir.delete(recursive: true));
@@ -436,13 +455,27 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase(file));
       await db.customSelect('SELECT 1').get();
       await db.close();
-      // Fixture starts from real DDL, removing exactly this additive migration.
-      final sqlite = await Process.run('python3', [
-        '-c',
-        'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute("DROP TABLE loyalty_movements"); c.execute("DROP TABLE customer_card_assignments"); c.execute("PRAGMA user_version=17"); c.execute("INSERT INTO clientes(id,nombre) VALUES(?,?)",("legacy","Conservar")); c.commit()',
-        file.path,
-      ]);
-      expect(sqlite.exitCode, 0, reason: '${sqlite.stderr}');
+      // Reconstruye el CHECK histórico: la longitud corta no existía en v17.
+      final raw = sql.sqlite3.open(file.path);
+      raw.execute('PRAGMA foreign_keys=OFF');
+      raw.execute('DROP TABLE loyalty_movements');
+      raw.execute('DROP TABLE customer_card_assignments');
+      raw.execute('DROP TABLE customer_cards');
+      raw.execute(
+        recognizedCustomerCardSql.singleWhere(
+          (ddl) => ddl.startsWith('CREATE TABLE "customer_cards" '),
+        ),
+      );
+      for (final trigger in customerCardExtraSql.where(
+        (s) => s.contains(' ON customer_cards '),
+      )) {
+        raw.execute(trigger);
+      }
+      raw.execute('PRAGMA user_version=17');
+      raw.execute(
+        "INSERT INTO clientes(id,nombre) VALUES('legacy','Conservar')",
+      );
+      raw.close();
       await expectLater(
         prepareAppDatabase(
           file,

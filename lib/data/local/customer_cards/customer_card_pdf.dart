@@ -1,3 +1,4 @@
+import '../../../domain/customer_cards/customer_card_code.dart';
 import 'dart:math' as math;
 import 'package:barcode/barcode.dart';
 import 'package:flutter/services.dart';
@@ -33,8 +34,7 @@ class CustomerCardPdf implements CustomerCardRenderer {
       throw const FormatException('Lote PDF inválido.');
     }
     for (final c in cards) {
-      if (!RegExp(r'^TC[0-9]{24}$').hasMatch(c.code) ||
-          moduleWidth(c.code) < .254 * mm) {
+      if (!CustomerCardCode.isCard(c.code) || moduleWidth(c.code) < .254 * mm) {
         throw const FormatException('Código ilegible en el diseño.');
       }
     }

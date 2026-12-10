@@ -1,3 +1,7 @@
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pos_flutter/application/sync/exceptions/sync_push_exception.dart';
+import 'package:pos_flutter/application/sync/payloads/customer_card_batch_issued_payload.dart';
 import 'package:pos_flutter/data/local/recovery/sqlite_baseline_bootstrap_installer.dart';
 import 'package:pos_flutter/application/recovery/recovery_json.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +36,8 @@ import 'package:pos_flutter/domain/customer_cards/loyalty_program.dart';
 import 'package:pos_flutter/domain/customer_cards/customer_card_snapshot.dart';
 import 'package:pos_flutter/application/customer_cards/customer_card_renderer.dart';
 import 'package:pos_flutter/domain/customer_cards/customer_card.dart';
+import 'package:pos_flutter/domain/customer_cards/customer_card_code.dart';
+import 'package:pos_flutter/data/local/drift/recognized_customer_card_sql.dart';
 import 'package:pos_flutter/data/local/recovery/drift_recovery_snapshot_source.dart';
 import 'package:pos_flutter/application/recovery/recovery_cancellation.dart';
 import 'package:pos_flutter/application/recovery/recovery_customer_card_validator.dart';
@@ -45,7 +51,7 @@ extension _CloseHarness on VariantTrackingHarness {
 }
 
 class Capabilities extends SyncCapabilityStore {
-  List<String>? value = ['customer_cards_v1'];
+  List<String>? value = ['customer_cards_v1', 'customer_card_short_codes_v1'];
   int reads = 0;
   @override
   Future<List<String>?> read(String endpoint) async {
@@ -104,6 +110,198 @@ class BrokenRenderer implements CustomerCardRenderer {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'emite TC + 12 dígitos y conserva contrato/PDF de tarjetas anteriores',
+    () async {
+      final h = VariantTrackingHarness();
+      addTearDown(h.dispose);
+      final batch = await service(h).issue(issue(count: 200));
+      expect(
+        batch.cards.every((c) => RegExp(r'^TC[0-9]{12}$').hasMatch(c.code)),
+        isTrue,
+      );
+      expect(batch.cards.map((c) => c.code).toSet(), hasLength(200));
+      const legacy = 'TC123456789012345678901234';
+      final old = await service(h, code: () => legacy).issue(issue(count: 1));
+      final event = (await h.storedEvents()).last;
+      final restored = CustomerCardBatchIssuedPayload.fromJson(event.payload);
+      expect(restored.cards.single.code, legacy);
+      expect(CustomerCardCode.scan(legacy), legacy);
+      expect(
+        await CustomerCardPdf().render(old.snapshot, old.cards),
+        isNotEmpty,
+      );
+      expect(
+        CustomerCardPdf.modules(batch.cards.first.code),
+        lessThan(CustomerCardPdf.modules(legacy)),
+      );
+    },
+  );
+  for (final short in [false, true]) {
+    test(
+      'push verifica capacidad corta sin perder pendientes: short=$short',
+      () async {
+        final h = VariantTrackingHarness(mode: AppMode.serverSync);
+        addTearDown(h.dispose);
+        final batch = await service(
+          h,
+          code: short ? null : () => 'TC123456789012345678901234',
+        ).issue(issue(count: 1));
+        final event = (await h.storedEvents()).single;
+        var compatible = false, posts = 0;
+        final client = MockClient((request) async {
+          if (request.url.path == '/sync/health') {
+            return http.Response(
+              jsonEncode({
+                'status': 'ok',
+                'capabilities': [
+                  'customer_cards_v1',
+                  if (compatible) 'customer_card_short_codes_v1',
+                ],
+              }),
+              200,
+            );
+          }
+          posts++;
+          expect(request.method, 'POST');
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'event_id': event.eventId,
+                  'status': 'accepted',
+                  'server_sequence': 1,
+                },
+              ],
+            }),
+            200,
+          );
+        });
+        addTearDown(client.close);
+        final push = h.push('http://cards.test', client: client);
+        if (short) {
+          await expectLater(
+            push.pushPendingEvents(),
+            throwsA(isA<SyncPushException>()),
+          );
+          expect(posts, 0);
+          expect(
+            (await h.history.pendingEvents()).single.eventId,
+            event.eventId,
+          );
+          expect(
+            (await h.cards.batch(batch.id))!.cards.single.code,
+            batch.cards.single.code,
+          );
+          compatible = true;
+        }
+        expect((await push.pushPendingEvents()).synced, 1);
+        expect(posts, 1);
+        expect(await h.history.pendingEvents(), isEmpty);
+      },
+    );
+  }
+  for (final mode in AppMode.values) {
+    test(
+      'v18→v19 conserva tarjetas, asignaciones y PDFs con rollback: ${mode.name}',
+      () async {
+        final dir = await Directory.systemTemp.createTemp(
+          'short-cards-migration-',
+        );
+        addTearDown(() => dir.delete(recursive: true));
+        final file = File('${dir.path}/database.sqlite');
+        final h = VariantTrackingHarness(
+          mode: mode,
+          database: AppDatabase.forTesting(NativeDatabase(file)),
+        );
+        final batch = await service(
+          h,
+          code: () => 'TC123456789012345678901234',
+        ).issue(issue(count: 1));
+        await DriftCustomerCardDocuments(
+          db: h.db,
+          renderer: CustomerCardPdf(),
+          context: h.context,
+          directory: () async => dir,
+        ).publish(batch, recovery: false);
+        await h.dispose();
+        var raw = sql.sqlite3.open(file.path);
+        raw.execute('PRAGMA foreign_keys=OFF');
+        final oldDdl = recognizedCustomerCardSql.singleWhere(
+          (s) => s.startsWith('CREATE TABLE "customer_cards" '),
+        );
+        raw.execute(oldDdl.replaceFirst('"customer_cards"', '"old_cards"'));
+        raw.execute('INSERT INTO old_cards SELECT * FROM customer_cards');
+        raw.execute('DROP TABLE customer_cards');
+        raw.execute('ALTER TABLE old_cards RENAME TO customer_cards');
+        for (final trigger in customerCardExtraSql.where(
+          (s) => s.contains(' ON customer_cards '),
+        )) {
+          raw.execute(trigger);
+        }
+        raw.execute(
+          "INSERT INTO clientes(id,nombre) VALUES('customer','Conservar')",
+        );
+        raw.execute(
+          'INSERT INTO customer_card_assignments(id,card_id,cliente_id) VALUES(?,?,?)',
+          [batch.cards.single.id, batch.cards.single.id, 'customer'],
+        );
+        raw.execute('PRAGMA user_version=18');
+        expect(hasRecognizedCustomerCardSchema(raw), isTrue);
+        final before = {
+          for (final row in raw.select(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+          ))
+            row['name']: raw
+                .select('SELECT * FROM "${row['name']}"')
+                .map((r) => Map<String, Object?>.from(r))
+                .toList(),
+        };
+        raw.close();
+        await expectLater(
+          prepareAppDatabase(
+            file,
+            afterAlterForTesting: (_) => throw StateError('rollback'),
+          ),
+          throwsStateError,
+        );
+        raw = sql.sqlite3.open(file.path);
+        expect(raw.select('PRAGMA user_version').single.values.single, 18);
+        expect(hasRecognizedCustomerCardSchema(raw), isTrue);
+        raw.close();
+        await prepareAppDatabase(file);
+        await prepareAppDatabase(file);
+        raw = sql.sqlite3.open(file.path);
+        try {
+          expect(hasCurrentAppDatabaseSchema(raw), isTrue);
+          expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
+          for (final entry in before.entries) {
+            expect(
+              raw
+                  .select('SELECT * FROM "${entry.key}"')
+                  .map((r) => Map<String, Object?>.from(r))
+                  .toList(),
+              entry.value,
+              reason: entry.key,
+            );
+          }
+        } finally {
+          raw.close();
+        }
+        final reopened = VariantTrackingHarness(
+          mode: mode,
+          database: AppDatabase.forTesting(NativeDatabase(file)),
+        );
+        addTearDown(reopened.dispose);
+        final next = await service(reopened).issue(issue(count: 1));
+        expect(next.cards.single.code.length, 14);
+        expect(
+          (await reopened.loyalty.card(batch.cards.single.code))!.clienteId,
+          'customer',
+        );
+      },
+    );
+  }
   for (final mode in AppMode.values) {
     test(
       '${mode.name}: programa exacto, versión, base y estado sin configurar',
@@ -228,6 +426,9 @@ void main() {
         throwsStateError,
       );
       caps.value = ['customer_cards_v1'];
+      await expectLater(c.issue(issue()), throwsStateError);
+      expect(await h.storedEvents(), isEmpty);
+      caps.value = ['customer_cards_v1', 'customer_card_short_codes_v1'];
       await c.issue(issue());
       expect((await h.storedEvents()).length, 1);
     },
