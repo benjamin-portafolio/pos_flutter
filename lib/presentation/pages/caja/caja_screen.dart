@@ -461,7 +461,7 @@ class CajaScreenState extends State<CajaScreen> {
           direction: sidebar ? Axis.horizontal : Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _buildSaleList(sale)),
+            Expanded(child: _buildSaleList(sale, showCustomer: !sidebar)),
             if (sidebar)
               SizedBox(
                 width: 300,
@@ -472,9 +472,36 @@ class CajaScreenState extends State<CajaScreen> {
                     children: [
                       summary,
                       Expanded(
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: SingleChildScrollView(child: actions),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: constraints.maxHeight,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      if (sale?.clienteId != null)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          child: CustomerLoyaltyPanel(
+                                            clienteId: sale!.clienteId!,
+                                            draft: sale,
+                                          ),
+                                        )
+                                      else
+                                        const SizedBox.shrink(),
+                                      actions,
+                                    ],
+                                  ),
+                                ),
+                              ),
                         ),
                       ),
                     ],
@@ -501,11 +528,14 @@ class CajaScreenState extends State<CajaScreen> {
     ),
   );
 
-  Widget _buildSaleList(SaleDraft? sale) => ListView(
+  Widget _buildSaleList(
+    SaleDraft? sale, {
+    required bool showCustomer,
+  }) => ListView(
     key: const Key('sale_product_list'),
     padding: const EdgeInsets.all(12),
     children: [
-      if (sale?.clienteId != null)
+      if (showCustomer && sale?.clienteId != null)
         CustomerLoyaltyPanel(clienteId: sale!.clienteId!, draft: sale),
       if (sale == null || sale.items.isEmpty)
         const Padding(

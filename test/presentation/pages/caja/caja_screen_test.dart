@@ -6,12 +6,22 @@ import 'package:pos_flutter/application/commands/ventas/actualizar_producto_borr
 import 'package:pos_flutter/application/commands/ventas/eliminar_producto_borrador_command.dart';
 import 'package:pos_flutter/application/commands/ventas/limpiar_venta_borrador_command.dart';
 import 'package:pos_flutter/application/commands/ventas/venta_borrador_command_service.dart';
+import 'package:pos_flutter/application/sync/projections/customer_card_store.dart';
+import 'package:pos_flutter/application/sync/projections/customer_loyalty_store.dart';
+import 'package:pos_flutter/application/sync/projections/loyalty_program_projection.dart';
+import 'package:pos_flutter/core/di/injection.dart';
+import 'package:pos_flutter/domain/clientes/cliente.dart';
+import 'package:pos_flutter/domain/customer_cards/loyalty_balance.dart';
+import 'package:pos_flutter/domain/customer_cards/loyalty_calculator.dart';
+import 'package:pos_flutter/domain/customer_cards/loyalty_program.dart';
+import 'package:pos_flutter/domain/repositories/cliente_repository.dart';
 import 'package:pos_flutter/domain/ventas/sale_draft.dart';
 import 'package:pos_flutter/domain/ventas/sale_draft_item.dart';
 import 'package:pos_flutter/presentation/pages/caja/caja_screen.dart';
 import 'package:pos_flutter/presentation/pages/caja/draft_item_inline_editor.dart';
 import 'package:pos_flutter/presentation/pages/caja/models/sale_draft_display.dart';
 import 'package:pos_flutter/presentation/pages/caja/payment_method_screen.dart';
+import 'package:pos_flutter/presentation/pages/gestion_clientes/customer_cards/customer_loyalty_panel.dart';
 
 import '../../../support/fake_sale_draft_repository.dart';
 import '../../../support/fake_producto_repository.dart';
@@ -19,6 +29,111 @@ import '../../../support/fake_unidad_inventario_repository.dart';
 import '../../../support/sale_draft_fixtures.dart';
 
 void main() {
+  for (final layout in [
+    (TargetPlatform.windows, 1280.0, true),
+    (TargetPlatform.macOS, 1280.0, true),
+    (TargetPlatform.linux, 1280.0, true),
+    (TargetPlatform.windows, 700.0, false),
+    (TargetPlatform.android, 1100.0, false),
+    (TargetPlatform.iOS, 360.0, false),
+  ]) {
+    testWidgets(
+      'cliente en ${layout.$1.name} a ${layout.$2} conserva tamaño del total y ubicación adaptativa',
+      (tester) async {
+        _phone(tester, width: layout.$2);
+        _registerCustomer();
+        final updates = StreamController<SaleDraft?>.broadcast();
+        addTearDown(updates.close);
+        final sale = _longSale();
+        await _pump(
+          tester,
+          sale,
+          source: () async* {
+            yield sale;
+            yield* updates.stream;
+          },
+        );
+        final amount = find.byKey(const Key('sale_total_amount'));
+        final totalBefore = tester.getRect(amount);
+        final fontBefore = tester.widget<Text>(amount).style!.fontSize;
+        updates.add(
+          SaleDraft(
+            id: sale.id,
+            clienteId: 'customer',
+            totalMinor: sale.totalMinor,
+            items: sale.items,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final panel = find.byType(CustomerLoyaltyPanel);
+        final list = find.byKey(const Key('sale_product_list'));
+        expect(panel, findsOneWidget);
+        expect(find.text('Cliente: María López'), findsOneWidget);
+        expect(find.text('Puntos disponibles: 120'), findsOneWidget);
+        expect(tester.getRect(amount), totalBefore);
+        expect(tester.widget<Text>(amount).style!.fontSize, fontBefore);
+        if (layout.$3) {
+          expect(tester.getRect(panel).top, greaterThan(totalBefore.bottom));
+          expect(
+            tester.getRect(panel).left,
+            greaterThanOrEqualTo(tester.getRect(list).right),
+          );
+          final customerBefore = tester.getRect(panel);
+          await tester.drag(list, const Offset(0, -700));
+          await tester.pumpAndSettle();
+          expect(tester.getRect(panel), customerBefore);
+        } else {
+          expect(find.descendant(of: list, matching: panel), findsOneWidget);
+        }
+        expect(amount.hitTestable(), findsOneWidget);
+        expect(find.text(r'Cobrar: $240.00').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant({layout.$1}),
+    );
+  }
+
+  testWidgets(
+    'lateral de poca altura desplaza cliente y acciones sin reducir ni mover el total',
+    (tester) async {
+      _phone(tester, width: 1280);
+      tester.view.physicalSize = const Size(1280, 400);
+      _registerCustomer();
+      final sale = _longSale();
+      await _pump(
+        tester,
+        SaleDraft(
+          id: sale.id,
+          clienteId: 'customer',
+          totalMinor: sale.totalMinor,
+          items: sale.items,
+        ),
+      );
+      final amount = find.byKey(const Key('sale_total_amount'));
+      final before = tester.getRect(amount);
+      expect(tester.widget<Text>(amount).style!.fontSize, 48);
+      final scroll = find.ancestor(
+        of: find.byType(CustomerLoyaltyPanel),
+        matching: find.byType(Scrollable),
+      );
+      expect(
+        tester.state<ScrollableState>(scroll).position.maxScrollExtent,
+        greaterThan(0),
+      );
+      await tester.scrollUntilVisible(
+        find.text(r'Cobrar: $240.00'),
+        100,
+        scrollable: scroll,
+      );
+      expect(find.text(r'Cobrar: $240.00').hitTestable(), findsOneWidget);
+      expect(amount.hitTestable(), findsOneWidget);
+      expect(tester.getRect(amount), before);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
   for (final layout in [
     (TargetPlatform.windows, 1280.0, true),
     (TargetPlatform.macOS, 1280.0, true),
@@ -544,6 +659,50 @@ class _Commands implements VentaBorradorCommandService {
     if (fail) throw StateError('fallo');
     await gate;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void _registerCustomer() {
+  getIt.registerSingleton<ClienteRepository>(_Customers());
+  getIt.registerSingleton<CustomerLoyaltyStore>(_Loyalty());
+  getIt.registerSingleton<CustomerCardStore>(_Cards());
+  addTearDown(getIt.reset);
+}
+
+class _Customers implements ClienteRepository {
+  @override
+  Stream<List<Cliente>> watchClientes() => Stream.value([
+    const Cliente(id: 'customer', nombre: 'María López', telefono: null),
+  ]);
+}
+
+class _Loyalty implements CustomerLoyaltyStore {
+  @override
+  Stream<LoyaltyBalance> watchBalance(String clienteId) => Stream.value(
+    LoyaltyBalance(
+      available: BigInt.from(120) * LoyaltyCalculator.atomsPerPoint,
+      pending: LoyaltyCalculator.atomsPerPoint,
+      blocked: LoyaltyCalculator.atomsPerPoint,
+    ),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Cards implements CustomerCardStore {
+  @override
+  Future<LoyaltyProgramProjection?> program() async => LoyaltyProgramProjection(
+    id: 'program',
+    program: LoyaltyProgram(
+      name: 'Lealtad',
+      rateMicros: 1000000,
+      targetPoints: 200,
+      benefit: 'Descuento en la siguiente compra',
+    ),
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
