@@ -1,3 +1,4 @@
+import 'payloads/loyalty_points_redeemed_payload.dart';
 import 'payloads/customer_card_assigned_payload.dart';
 import 'payloads/customer_card_batch_issued_payload.dart';
 import 'payloads/loyalty_program_saved_payload.dart';
@@ -90,7 +91,8 @@ class SyncPreflightService {
     // A sparse preflight does not establish the supplier catalog required by
     // product snapshots. Pull the ordered history before projecting those states.
     if (response.events.any((e) {
-      if (e.eventType == CustomerCardAssignedPayload.eventType ||
+      if (e.eventType == LoyaltyPointsRedeemedPayload.eventType ||
+          e.eventType == CustomerCardAssignedPayload.eventType ||
           e.eventType == LoyaltyProgramSavedPayload.eventType ||
           e.eventType == CustomerCardBatchIssuedPayload.eventType ||
           e.eventType == SupplierOrderLayoutSavedPayload.eventType ||

@@ -16,6 +16,8 @@ import 'enroll_customer_card_command.dart';
 import '../local_command_context.dart';
 import 'assign_customer_card_command.dart';
 import 'select_sale_customer_command.dart';
+import 'redeem_loyalty_points_command.dart';
+import '../../sync/payloads/loyalty_points_redeemed_payload.dart';
 
 class CustomerLoyaltyCommandService {
   CustomerLoyaltyCommandService({
@@ -36,6 +38,79 @@ class CustomerLoyaltyCommandService {
   final LocalEventStore events;
   final LocalCommandContext context;
   final SupplierReplenishmentAvailability availability;
+  Future<void> redeem(
+    RedeemLoyaltyPointsCommand command,
+  ) => store.atomic(() async {
+    InventoryMovementPayload.requiredUuidV4(command.id, 'canje_id');
+    InventoryMovementPayload.requiredUuidV4(command.clienteId, 'cliente_id');
+    InventoryMovementPayload.requiredUuidV4(
+      command.expectedProgramEventId,
+      'program_event_id',
+    );
+    final prior = await store.redemptionEvent(command.id);
+    if (prior != null) {
+      final payload = LoyaltyPointsRedeemedPayload.fromJson(prior.payload);
+      if (payload.clienteId == command.clienteId &&
+          payload.programEventId == command.expectedProgramEventId &&
+          prior.applicationStatus == 'applied' &&
+          !['rejected', 'conflict'].contains(prior.deliveryStatus)) {
+        return;
+      }
+      throw StateError(
+        'El intento de canje ya existe con otro estado. Consulta el historial.',
+      );
+    }
+    await availability.requireCompatible(
+      capability: LoyaltyPointsRedeemedPayload.capability,
+      operation: 'canjear puntos',
+    );
+    final customer = await clientes.findById(command.clienteId);
+    final current = await cards.program();
+    if (customer == null ||
+        !customer.active ||
+        customer.createdEventId == null) {
+      throw StateError('Cliente no disponible.');
+    }
+    if (current == null ||
+        !current.active ||
+        current.program == null ||
+        current.lastEventId != command.expectedProgramEventId) {
+      throw StateError(
+        'El programa cambió. Revisa la meta y confirma de nuevo.',
+      );
+    }
+    final payload = LoyaltyPointsRedeemedPayload(
+      clienteId: customer.id,
+      clienteEventId: customer.createdEventId!,
+      programEventId: current.lastEventId!,
+      program: current.program!,
+      occurredAtMs: DateTime.now().millisecondsSinceEpoch,
+      balanceEventIds: await store.redemptionDependencies(customer.id),
+    );
+    final balance = await store.watchBalance(customer.id).first;
+    if (balance.available < payload.pointsAtoms) {
+      throw StateError(
+        'Los puntos disponibles ya no alcanzan para este canje.',
+      );
+    }
+    _refs(payload.refs);
+    await events.appendAndApply(
+      SyncEvent(
+        eventId: command.id,
+        aggregateType: LoyaltyPointsRedeemedPayload.aggregateType,
+        aggregateId: customer.id,
+        eventType: LoyaltyPointsRedeemedPayload.eventType,
+        deviceId: context.deviceId,
+        userId: context.userId,
+        baseVersion: 1,
+        createdAtLocal: DateTime.fromMillisecondsSinceEpoch(
+          payload.occurredAtMs,
+        ),
+        payload: payload.toJson(),
+      ),
+      refs: payload.refs,
+    );
+  });
   Future<String> enroll(EnrollCustomerCardCommand c) => store.atomic(() async {
     final id = await customerCommands.crearCliente(
       CrearClienteCommand(nombre: c.nombre, telefono: c.telefono),

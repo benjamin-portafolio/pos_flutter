@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'recovery_snapshot.dart';
 import '../sync/payloads/customer_card_assigned_payload.dart';
+import '../sync/payloads/loyalty_points_redeemed_payload.dart';
 import '../sync/payloads/venta_confirmada_payload.dart';
 import '../sync/payloads/loyalty_program_saved_payload.dart';
 import '../sync/payloads/sale_adjustment_payload.dart';
@@ -22,6 +23,41 @@ class RecoveryCustomerLoyaltyValidator {
 
     Map<String, Object?> payload(Map<String, Object?> e) =>
         Map<String, Object?>.from(jsonDecode(e['payload'] as String) as Map);
+    for (final e
+        in s
+            .rows('events')
+            .where(
+              (e) => e['event_type'] == LoyaltyPointsRedeemedPayload.eventType,
+            )) {
+      final p = LoyaltyPointsRedeemedPayload.fromJson(payload(e));
+      check(
+        e['aggregate_type'] == LoyaltyPointsRedeemedPayload.aggregateType &&
+            e['aggregate_id'] == p.clienteId &&
+            e['base_version'] == 1 &&
+            e['base_server_sequence'] == null &&
+            !p.dependencies.contains(e['event_id']),
+      );
+      if (['conflict', 'rejected'].contains(e['delivery_status'])) continue;
+      final program = s.event(p.programEventId);
+      check(
+        program != null &&
+            program['event_type'] == LoyaltyProgramSavedPayload.eventType &&
+            LoyaltyProgramSavedPayload.same(
+              LoyaltyProgramSavedPayload.fromJson(payload(program)).after,
+              p.program,
+            ) &&
+            s
+                .rows('clientes')
+                .any(
+                  (c) =>
+                      c['id'] == p.clienteId &&
+                      c['created_event_id'] == p.clienteEventId,
+                ),
+      );
+      for (final id in p.dependencies) {
+        check(s.event(id) != null);
+      }
+    }
     final assignments = {
       for (final a in s.rows('customer_card_assignments'))
         a['card_id'] as String: a,

@@ -7,6 +7,9 @@ import '../../../../domain/customer_cards/loyalty_calculator.dart';
 import '../../../../domain/repositories/cliente_repository.dart';
 import '../../../../domain/ventas/sale_draft.dart';
 import '../../../../domain/clientes/cliente.dart';
+import '../../../../application/commands/customer_cards/customer_loyalty_command_service.dart';
+import '../../../../application/sync/projections/loyalty_program_projection.dart';
+import 'loyalty_redemption_dialog.dart';
 
 class CustomerLoyaltyPanel extends StatefulWidget {
   const CustomerLoyaltyPanel({
@@ -25,6 +28,33 @@ class CustomerLoyaltyPanel extends StatefulWidget {
 }
 
 class _CustomerLoyaltyPanelState extends State<CustomerLoyaltyPanel> {
+  bool _redemptionOpen = false;
+  Future<void> _redeem(LoyaltyProgramProjection program) async {
+    if (_redemptionOpen) return;
+    setState(() => _redemptionOpen = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => LoyaltyRedemptionDialog(
+          clienteId: widget.clienteId,
+          program: program,
+        ),
+      );
+      if (confirmed == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Canje registrado: ${program.program!.targetPoints} puntos · ${program.program!.benefit}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _redemptionOpen = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!getIt.isRegistered<CustomerLoyaltyStore>()) {
@@ -100,6 +130,25 @@ class _CustomerLoyaltyPanelState extends State<CustomerLoyaltyPanel> {
                             LinearProgressIndicator(value: ratio),
                             if (b.available >= target)
                               const Text('Meta alcanzada'),
+                            if (b.available >= target &&
+                                widget.saleId == null &&
+                                p.data!.active &&
+                                p.data!.lastEventId != null &&
+                                getIt
+                                    .isRegistered<
+                                      CustomerLoyaltyCommandService
+                                    >()) ...[
+                              const SizedBox(height: 8),
+                              FilledButton.icon(
+                                onPressed: _redemptionOpen
+                                    ? null
+                                    : () => _redeem(p.data!),
+                                icon: const Icon(Icons.redeem),
+                                label: Text(
+                                  'Canjear ${program.targetPoints} puntos',
+                                ),
+                              ),
+                            ],
                             if (widget.draft != null)
                               Text(
                                 'Esta compra: ${LoyaltyCalculator.display(LoyaltyCalculator.points(margin, program.rateMicros))} puntos estimados${partial ? ' · cálculo parcial: faltan costos' : ''}',
@@ -125,11 +174,16 @@ class _CustomerLoyaltyPanelState extends State<CustomerLoyaltyPanel> {
                           m['sale_id'] == widget.saleId,
                     ))
                       Text(
-                        '${m['kind'] == 'earn' ? 'Compra' : 'Devolución'}: ${LoyaltyCalculator.display(BigInt.parse(m['points_atoms'] as String))} puntos · ${switch (m['state']) {
-                          'available' => 'disponibles',
+                        '${switch (m['kind']) {
+                          'earn' => 'Compra',
+                          'redeem' => 'Canje',
+                          _ => 'Devolución',
+                        }}: ${LoyaltyCalculator.display(BigInt.parse(m['points_atoms'] as String))} puntos · ${switch (m['state']) {
+                          'available' => m['kind'] == 'redeem' ? 'canjeados${m['delivery_status'] == 'pending' ? ' · pendiente de sincronizar' : ''}' : 'disponibles',
                           'credit_pending' => 'pendientes de liquidación',
+                          'redemption_conflict' => 'canje no aplicado · revisar incidencia',
                           _ => 'en revisión',
-                        }}${m['partial_cost'] == true ? ' · cálculo parcial' : ''}',
+                        }}${m['kind'] == 'redeem' ? ' · ${m['benefit']} · ${MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(m['occurred_at_ms'] as int))}' : ''}${m['partial_cost'] == true ? ' · cálculo parcial' : ''}',
                       ),
                   ],
                 ),

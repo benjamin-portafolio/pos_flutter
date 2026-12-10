@@ -1,3 +1,4 @@
+import 'payloads/loyalty_points_redeemed_payload.dart';
 import 'payloads/venta_confirmada_payload.dart';
 import 'payloads/customer_card_assigned_payload.dart';
 import 'payloads/customer_card_batch_issued_payload.dart';
@@ -284,6 +285,23 @@ class SyncPushService {
           )) {
         throw const SyncPushException(
           'Actualiza el servidor para sincronizar asignaciones y puntos. Los eventos se conservan.',
+        );
+      }
+    }
+    if (events.any(
+      (e) => e.eventType == LoyaltyPointsRedeemedPayload.eventType,
+    )) {
+      final health = await SyncHealthService(
+        endpointConfig: _endpointConfig,
+        client: _client,
+        capabilityStore: _capabilityStore,
+      ).check();
+      if (!health.isAvailable ||
+          !health.capabilities.contains(
+            LoyaltyPointsRedeemedPayload.capability,
+          )) {
+        throw const SyncPushException(
+          'Actualiza el servidor para sincronizar canjes. Los eventos se conservan pendientes.',
         );
       }
     }

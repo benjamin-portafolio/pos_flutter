@@ -1,3 +1,4 @@
+import 'package:pos_flutter/application/commands/customer_cards/redeem_loyalty_points_command.dart';
 import 'package:pos_flutter/application/commands/ventas/prepare_sale_adjustment.dart';
 import 'package:pos_flutter/application/commands/ventas/registrar_devolucion_venta_command.dart';
 import 'package:pos_flutter/application/sync/payloads/devolucion_venta_registrada_payload.dart';
@@ -97,6 +98,7 @@ void main() {
                   'customer_cards_v1',
                   'customer_card_short_codes_v1',
                   'customer_loyalty_v1',
+                  'loyalty_redemptions_v1',
                 ],
             ),
           );
@@ -231,17 +233,100 @@ void main() {
             .length,
         1,
       );
-      final adjustment=await PrepareSaleAdjustment(a.adjustments,DriftCashProjectionStore(a.db)).call(
-        saleId:sale,expectedRevision:0,voidSale:false,reason:'Devolución de prueba',action:'credit_reduction',
-        selections:{(await a.db.saleDao.items(sale)).single.id:(quantity:1,destination:'untracked')});
-      await a.adjustments.devolver(RegistrarDevolucionVentaCommand(
-        payload:DevolucionVentaRegistradaPayload.fromJson(adjustment.toJson()),userId:a.context.userId,deviceId:a.context.deviceId));
-      await sync(a);await b.pull(url).pullAvailableEvents();
-      for(final h in [a,b]) {
-        expect((await h.loyalty.watchBalance(ana).first).availableText,'4');
-        expect((await h.loyalty.watchBalance(beto).first).blockedText,'4');
-        expect((await h.db.select(h.db.loyaltyMovements).get()).where((m)=>m.saleId==sale&&m.kind=='reverse').length,1);
+      final adjustment =
+          await PrepareSaleAdjustment(
+            a.adjustments,
+            DriftCashProjectionStore(a.db),
+          ).call(
+            saleId: sale,
+            expectedRevision: 0,
+            voidSale: false,
+            reason: 'Devolución de prueba',
+            action: 'credit_reduction',
+            selections: {
+              (await a.db.saleDao.items(sale)).single.id: (
+                quantity: 1,
+                destination: 'untracked',
+              ),
+            },
+          );
+      await a.adjustments.devolver(
+        RegistrarDevolucionVentaCommand(
+          payload: DevolucionVentaRegistradaPayload.fromJson(
+            adjustment.toJson(),
+          ),
+          userId: a.context.userId,
+          deviceId: a.context.deviceId,
+        ),
+      );
+      await sync(a);
+      await b.pull(url).pullAvailableEvents();
+      for (final h in [a, b]) {
+        expect((await h.loyalty.watchBalance(ana).first).availableText, '4');
+        expect((await h.loyalty.watchBalance(beto).first).blockedText, '4');
+        expect(
+          (await h.db.select(h.db.loyaltyMovements).get())
+              .where((m) => m.saleId == sale && m.kind == 'reverse')
+              .length,
+          1,
+        );
       }
+      // Both tablets spend the same offline balance. The server accepts one
+      // debit and preserves the other as an incident without double spending.
+      await cardService.saveProgram(
+        SaveLoyaltyProgramCommand(
+          program: LoyaltyProgram(
+            name: 'Puntos',
+            rateMicros: 1000000,
+            targetPoints: 3,
+            benefit: 'Café de regalo',
+          ),
+          base: await a.cards.program(),
+        ),
+      );
+      await sync(a);
+      await b.pull(url).pullAvailableEvents();
+      final programEvent = (await a.cards.program())!.lastEventId!;
+      final canjeA = RedeemLoyaltyPointsCommand(
+        id: const Uuid().v4(),
+        clienteId: ana,
+        expectedProgramEventId: programEvent,
+      );
+      final canjeB = RedeemLoyaltyPointsCommand(
+        id: const Uuid().v4(),
+        clienteId: ana,
+        expectedProgramEventId: programEvent,
+      );
+      await loyalty(a).redeem(canjeA);
+      await loyalty(b).redeem(canjeB);
+      expect((await a.loyalty.watchBalance(ana).first).availableText, '1');
+      expect((await b.loyalty.watchBalance(ana).first).availableText, '1');
+      await sync(a);
+      await sync(b);
+      await a.pull(url).pullAvailableEvents();
+      for (final h in [a, b]) {
+        expect((await h.loyalty.watchBalance(ana).first).availableText, '1');
+        await h.pull(url).pullAvailableEvents();
+        await h.loyalty.rebuild();
+        expect((await h.loyalty.watchBalance(ana).first).availableText, '1');
+      }
+      expect(
+        (await b.loyalty.redemptionEvent(canjeB.id))!.deliveryStatus,
+        'conflict',
+      );
+      expect(
+        (await b.loyalty.watchMovements(ana).first).singleWhere(
+          (m) => m['id'] == canjeB.id,
+        )['state'],
+        'redemption_conflict',
+      );
+      await loyalty(a).redeem(canjeA);
+      expect(
+        (await a.loyalty.watchMovements(ana).first).where(
+          (m) => m['kind'] == 'redeem' && m['state'] == 'available',
+        ),
+        hasLength(1),
+      );
       // Bootstrap into a third SQLite validates the real wire mapping of both
       // new tables, exact point atoms, blocked ownership and paid credit.
       final directory = await Directory.systemTemp.createTemp(
@@ -308,7 +393,13 @@ void main() {
       addTearDown(third.close);
       final recovered = DriftCustomerLoyaltyStore(third);
       expect((await recovered.card(batch.cards.single.code))!.clienteId, ana);
-      expect((await recovered.watchBalance(ana).first).availableText, '4');
+      expect((await recovered.watchBalance(ana).first).availableText, '1');
+      expect(
+        (await recovered.watchMovements(ana).first).where(
+          (m) => m['kind'] == 'redeem',
+        ),
+        hasLength(1),
+      );
       expect((await recovered.watchBalance(beto).first).blockedText, '4');
       if (Platform.environment['POS_LOYALTY_EVIDENCE'] case final String path) {
         await File(path).writeAsString(
@@ -317,7 +408,10 @@ void main() {
             'loser_customer': beto,
             'sales_preserved': [saleA, saleB, sale],
             'winner_points_after_payment': '8',
-            'winner_points_after_return':'4',
+            'winner_points_after_return': '4',
+            'winner_points_after_redemption': '1',
+            'redemption_winner': canjeA.id,
+            'redemption_conflict': canjeB.id,
             'loser_blocked': '4',
           }),
         );

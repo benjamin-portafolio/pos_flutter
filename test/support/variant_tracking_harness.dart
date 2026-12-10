@@ -1,3 +1,4 @@
+import 'package:pos_flutter/application/sync/payloads/loyalty_points_redeemed_payload.dart';
 import 'package:pos_flutter/application/sync/handlers/customer_loyalty_event_handler.dart';
 import 'package:pos_flutter/application/sync/payloads/customer_card_assigned_payload.dart';
 import 'package:pos_flutter/application/sync/payloads/cliente_venta_borrador_seleccionado_payload.dart';
@@ -132,6 +133,10 @@ class VariantTrackingHarness {
     );
     processor = EventProcessor(
       handlers: {
+        LoyaltyPointsRedeemedPayload.eventType: CustomerLoyaltyEventHandler(
+          loyalty,
+          db.saleDao,
+        ).apply,
         CustomerCardAssignedPayload.eventType: CustomerLoyaltyEventHandler(
           loyalty,
           db.saleDao,

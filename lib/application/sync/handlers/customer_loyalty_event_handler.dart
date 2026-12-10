@@ -2,6 +2,7 @@ import '../payloads/inventory_movement_payload.dart';
 import '../../../domain/ventas/sale_status.dart';
 import '../models/sync_event.dart';
 import '../payloads/customer_card_assigned_payload.dart';
+import '../payloads/loyalty_points_redeemed_payload.dart';
 import '../payloads/cliente_venta_borrador_seleccionado_payload.dart';
 import '../projections/customer_loyalty_store.dart';
 import '../projections/sale_draft_projection_store.dart';
@@ -12,6 +13,10 @@ class CustomerLoyaltyEventHandler {
   final CustomerLoyaltyStore store;
   final SaleDraftProjectionStore drafts;
   Future<void> apply(SyncEvent e) async {
+    if (e.eventType == LoyaltyPointsRedeemedPayload.eventType) {
+      await store.redeem(e, LoyaltyPointsRedeemedPayload.fromJson(e.payload));
+      return;
+    }
     if (e.eventType == CustomerCardAssignedPayload.eventType) {
       await store.assign(e, CustomerCardAssignedPayload.fromJson(e.payload));
       return;

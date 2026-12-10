@@ -1,4 +1,6 @@
 import 'revalidation/loyalty_program_pending_validator.dart';
+import 'revalidation/loyalty_redemption_pending_validator.dart';
+import 'payloads/loyalty_points_redeemed_payload.dart';
 import 'projections/customer_card_store.dart';
 import 'payloads/loyalty_program_saved_payload.dart';
 import 'revalidation/supplier_order_layout_pending_validator.dart';
@@ -129,6 +131,9 @@ class PendingEventRevalidator {
       cashProjectionStore,
     );
     _validators = {
+      LoyaltyPointsRedeemedPayload.eventType: LoyaltyRedemptionPendingValidator(
+        syncedEventHistory,
+      ),
       if (customerCardStore != null)
         LoyaltyProgramSavedPayload.eventType: LoyaltyProgramPendingValidator(
           customerCardStore,

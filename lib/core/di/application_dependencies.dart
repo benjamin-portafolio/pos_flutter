@@ -1,3 +1,4 @@
+import '../../application/sync/payloads/loyalty_points_redeemed_payload.dart';
 import '../../application/commands/customer_cards/customer_loyalty_command_service.dart';
 import '../../application/sync/handlers/customer_loyalty_event_handler.dart';
 import '../../application/sync/projections/customer_loyalty_store.dart';
@@ -634,6 +635,8 @@ void registerApplicationDependencies(
   getIt.registerLazySingleton<EventProcessor>(
     () => EventProcessor(
       handlers: {
+        LoyaltyPointsRedeemedPayload.eventType:
+            getIt<CustomerLoyaltyEventHandler>().apply,
         CustomerCardAssignedPayload.eventType:
             getIt<CustomerLoyaltyEventHandler>().apply,
         ClienteVentaBorradorSeleccionadoPayload.eventType:

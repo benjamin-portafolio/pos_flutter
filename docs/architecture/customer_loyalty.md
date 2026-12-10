@@ -20,7 +20,31 @@ bloquean puntos, preservando cliente y venta originales.
 SQLite v19 requiere apertura por prepareAppDatabase; no borrar ni reiniciar bases.
 Regenerar Drift y el ER al cambiar tablas. NestJS requiere E1 y la migración E2
 CreateCustomerLoyalty1796688000000; customer_loyalty_v1 verifica instalación
-antes de anunciarse. No iniciar sync en standalone. Los canjes quedan fuera.
+antes de anunciarse. No iniciar sync en standalone.
+
+Canje manual: `CustomerLoyaltyPanel` ofrece «Canjear N puntos» en Caja y ficha
+del cliente al alcanzar la meta con saldo disponible. `LoyaltyRedemptionDialog`
+muestra beneficio, débito y sobrante; cancelar no escribe. Confirmar usa
+`RedeemLoyaltyPointsCommand` con identidad estable y base del programa mostrado;
+valida cliente activo, programa vigente y saldo en la misma transacción local.
+Cada confirmación consume una meta y conserva el resto. No modifica la venta.
+
+`loyalty_points_redeemed` / `customer_loyalty` usa como agregado el cliente.
+El evento aplicado es el libro durable de canjes: congela programa, beneficio,
+meta, cliente, fecha y antecedentes. `watchMovements` une compras/devoluciones
+de loyalty_movements con estos débitos; `watchBalance` suma solo los aplicables.
+No se añaden tablas, columnas, índices, migraciones ni un contador mutable.
+Rebuild, eco y reintento no repiten débitos. Recuperación lógica y bootstrap
+conservan y validan el contrato y sus referencias históricas.
+
+Standalone mantiene not_required/cero event_refs/sin red. Server_sync exige
+`loyalty_redemptions_v1` acreditada para capturar y vuelve a verificarla en push.
+El servidor comparte el bloqueo transaccional de puntos con ventas/abonos/
+devoluciones y valida saldo antes de aceptar. Un canje rechazado/en conflicto
+permanece en historial como no aplicado y deja de restar saldo. El canje offline
+es optimista: dos dispositivos pueden registrar intenciones antes de sincronizar;
+el receptor decide cuál tiene fondos. No garantiza entrega física única offline.
+Contrato, uso y evidencia: `08 - Roadmap/Tarjetas de clientes y puntos/Canje de puntos.md`.
 
 Nuevas tarjetas: TC + 12 dígitos aleatorios, conservando lectura, contratos y PDF
 de TC + 24 dígitos anteriores. No se recortan ni reemiten tarjetas existentes.

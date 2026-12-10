@@ -1,3 +1,4 @@
+import 'payloads/loyalty_points_redeemed_payload.dart';
 import 'payloads/loyalty_program_saved_payload.dart';
 import 'payloads/customer_card_assigned_payload.dart';
 import 'models/sync_event.dart';
@@ -25,6 +26,9 @@ import 'supplier_order_operation.dart';
 /// Las referencias de recursos de pedidos se comprueban además por event_refs.
 class SyncEventDependencies {
   static Set<String> of(SyncEvent event) {
+    if (event.eventType == LoyaltyPointsRedeemedPayload.eventType) {
+      return LoyaltyPointsRedeemedPayload.fromJson(event.payload).dependencies;
+    }
     if (SupplierOrderOperation.eventTypes.contains(event.eventType)) {
       return {?SupplierOrderOperation.decode(event).baseEventId};
     }

@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../../application/sync/models/sync_event.dart';
 import '../../../application/sync/projections/customer_loyalty_store.dart';
 import '../../../application/sync/payloads/customer_card_assigned_payload.dart';
+import '../../../application/sync/payloads/loyalty_points_redeemed_payload.dart';
 import '../../../application/sync/payloads/cliente_venta_borrador_seleccionado_payload.dart';
 import '../../../application/sync/payloads/venta_confirmada_payload.dart';
 import '../../../application/sync/payloads/loyalty_program_saved_payload.dart';
@@ -20,6 +21,88 @@ class DriftCustomerLoyaltyStore implements CustomerLoyaltyStore {
   final AppDatabase db;
   @override
   Future<T> atomic<T>(Future<T> Function() action) => db.transaction(action);
+  @override
+  Future<SyncEvent?> redemptionEvent(String eventId) async {
+    final r = await db.eventDao.obtenerEventoPorId(eventId);
+    if (r == null) return null;
+    if (r.eventType != LoyaltyPointsRedeemedPayload.eventType) {
+      throw StateError('El identificador del canje ya está ocupado.');
+    }
+    return SyncEvent(
+      eventId: r.eventId,
+      aggregateType: r.aggregateType,
+      aggregateId: r.aggregateId,
+      eventType: r.eventType,
+      deviceId: r.deviceId,
+      userId: r.userId,
+      createdAtLocal: r.createdAtLocal,
+      createdAtServer: r.createdAtServer,
+      baseVersion: r.baseVersion,
+      baseServerSequence: r.baseServerSequence,
+      serverSequence: r.serverSequence,
+      applicationStatus: r.applicationStatus,
+      deliveryStatus: r.deliveryStatus,
+      payload: Map<String, Object?>.from(jsonDecode(r.payload) as Map),
+    );
+  }
+
+  @override
+  Future<List<String>> redemptionDependencies(String clienteId) async {
+    final ids = <String>{
+      for (final row in await watchMovements(clienteId).first)
+        if (row['state'] == 'available') row['id'] as String,
+    };
+    // Credit settlement and reconciliation can release points without creating
+    // another earn row. Push must wait for those operations as well.
+    final payments = await (db.select(
+      db.customerPayments,
+    )..where((t) => t.clienteId.equals(clienteId))).get();
+    final effects =
+        await (db.select(db.saleReconciliationEffects)..where(
+              (t) => t.ledger.equals('credit') & t.targetId.equals(clienteId),
+            ))
+            .get();
+    ids.addAll(payments.map((p) => p.createdEventId).whereType<String>());
+    ids.addAll(effects.map((e) => e.eventId));
+    final usable = <String>[];
+    for (final id in ids) {
+      final event = await db.eventDao.obtenerEventoPorId(id);
+      if (event != null &&
+          event.applicationStatus == 'applied' &&
+          !['conflict', 'rejected'].contains(event.deliveryStatus)) {
+        usable.add(id);
+      }
+    }
+    return usable;
+  }
+
+  @override
+  Future<void> redeem(SyncEvent e, LoyaltyPointsRedeemedPayload p) => atomic(
+    () async {
+      if (e.aggregateType != LoyaltyPointsRedeemedPayload.aggregateType ||
+          e.aggregateId != p.clienteId ||
+          e.baseVersion != 1 ||
+          e.baseServerSequence != null ||
+          p.dependencies.contains(e.eventId)) {
+        throw const FormatException('Sobre de canje inválido.');
+      }
+      final customer = await db.clienteDao.findById(p.clienteId);
+      final program = await db.eventDao.obtenerEventoPorId(p.programEventId);
+      if (customer?.createdEventId != p.clienteEventId ||
+          program == null ||
+          program.eventType != LoyaltyProgramSavedPayload.eventType ||
+          !LoyaltyProgramSavedPayload.same(
+            LoyaltyProgramSavedPayload.fromJson(
+              Map<String, Object?>.from(jsonDecode(program.payload) as Map),
+            ).after,
+            p.program,
+          )) {
+        throw StateError('Falta el cliente o el programa histórico del canje.');
+      }
+      // The applied event itself is the immutable debit. Replaying it writes
+      // nothing; rebuilding sale projections cannot erase or repeat this debit.
+    },
+  );
   @override
   Future<CustomerCardAssignment?> card(String code) async {
     final c =
@@ -154,28 +237,62 @@ class DriftCustomerLoyaltyStore implements CustomerLoyaltyStore {
   }
 
   @override
-  Stream<List<Map<String, Object?>>> watchMovements(String clienteId) =>
-      (db.select(db.loyaltyMovements)
-            ..where((t) => t.clienteId.equals(clienteId))
-            ..orderBy([
-              (t) => OrderingTerm.desc(t.occurredAtMs),
-              (t) => OrderingTerm.asc(t.id),
-            ]))
-          .watch()
-          .map(
-            (rows) => [
-              for (final r in rows)
-                {
-                  'id': r.id,
-                  'sale_id': r.saleId,
-                  'kind': r.kind,
-                  'points_atoms': r.pointsAtoms,
-                  'state': r.state,
-                  'partial_cost': r.partialCost,
-                  'occurred_at_ms': r.occurredAtMs,
-                },
-            ],
+  Stream<List<Map<String, Object?>>> watchMovements(String clienteId) => db
+      .customSelect(
+        '''SELECT id,sale_id,kind,points_atoms,state,partial_cost,occurred_at_ms,
+                  NULL AS payload,NULL AS delivery_status,NULL AS rejection_reason
+           FROM loyalty_movements WHERE cliente_id = ?
+           UNION ALL
+           SELECT event_id,NULL,'redeem',NULL,NULL,0,NULL,payload,delivery_status,rejection_reason
+           FROM events WHERE aggregate_type = ? AND aggregate_id = ?
+             AND event_type = ? AND application_status = 'applied' ''',
+        variables: [
+          Variable(clienteId),
+          Variable(LoyaltyPointsRedeemedPayload.aggregateType),
+          Variable(clienteId),
+          Variable(LoyaltyPointsRedeemedPayload.eventType),
+        ],
+        readsFrom: {db.loyaltyMovements, db.events},
+      )
+      .watch()
+      .map((rows) {
+        final result = <Map<String, Object?>>[];
+        for (final row in rows) {
+          final data = row.data;
+          if (data['kind'] != 'redeem') {
+            result.add({...data, 'partial_cost': data['partial_cost'] == 1});
+            continue;
+          }
+          final p = LoyaltyPointsRedeemedPayload.fromJson(
+            Map<String, Object?>.from(
+              jsonDecode(data['payload'] as String) as Map,
+            ),
           );
+          result.add({
+            'id': data['id'],
+            'sale_id': null,
+            'kind': 'redeem',
+            'points_atoms': (-p.pointsAtoms).toString(),
+            'state': ['conflict', 'rejected'].contains(data['delivery_status'])
+                ? 'redemption_conflict'
+                : 'available',
+            'partial_cost': false,
+            'occurred_at_ms': p.occurredAtMs,
+            'benefit': p.program.benefit,
+            'delivery_status': data['delivery_status'],
+            'rejection_reason': data['rejection_reason'],
+          });
+        }
+        result.sort((a, b) {
+          final order = (b['occurred_at_ms'] as int).compareTo(
+            a['occurred_at_ms'] as int,
+          );
+          return order != 0
+              ? order
+              : (a['id'] as String).compareTo(b['id'] as String);
+        });
+        return result;
+      });
   @override
   Stream<LoyaltyBalance> watchBalance(String clienteId) =>
       watchMovements(clienteId).map((rows) {
