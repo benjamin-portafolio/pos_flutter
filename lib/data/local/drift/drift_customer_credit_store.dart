@@ -148,7 +148,7 @@ class DriftCustomerCreditStore implements CustomerCreditStore {
             ),
       ]),
     );
-    await DriftCustomerLoyaltyStore(db).rebuild();
+    await DriftCustomerLoyaltyStore(db).rebuildCustomerCredits(clienteId);
   }
 
   @override

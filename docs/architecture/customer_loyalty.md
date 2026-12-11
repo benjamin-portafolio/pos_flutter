@@ -17,6 +17,35 @@ sync. Catálogo/escaneo de productos no concede puntos. Una venta histórica sin
 snapshot loyalty permanece sin puntos. Los conflictos de asignación/programa
 bloquean puntos, preservando cliente y venta originales.
 
+Cobro optimizado (2026-12-11): `rebuildSale` consulta y actualiza únicamente
+los movimientos y devoluciones de la venta afectada. No reproduce las ventas
+anteriores, incluidas las que no tenían cliente/programa. La venta y sus puntos
+siguen confirmándose en la misma transacción; una falla revierte ambos.
+`rebuildCustomerCredits` limita la actualización a los créditos del cliente
+afectado por FIFO, abonos o anticipos. El cobro a crédito utiliza esa actualización
+una sola vez. El acuse de venta y los cambios de estado de ventas/abonos usan
+también el alcance correspondiente, sin duplicar la reconstrucción al entregar.
+`rebuild` conserva la reconstrucción completa para recuperación y cambios de
+evidencia compartida (programa, asignaciones y conflictos). Los canjes permanecen
+en sus eventos: ninguna de estas rutas elimina ni vuelve a aplicar sus débitos.
+No cambia el esquema físico ni requiere migraciones.
+
+Regresión: `test/application/customer_cards/loyalty_checkout_scope_test.dart`
+verifica ambos modos (8 casos): no leer eventos históricos al cobrar ni al
+acusar una venta en efectivo; venta sin cliente; acumulación y canje conservando
+remanente; FIFO con abonos parciales, rechazo de abono y anticipo; aislamiento
+entre clientes; equivalencia con reconstrucción completa; rollback y reintento
+si falla la escritura de puntos. `dart analyze` sin incidencias. Las suites
+existentes de acumulación/canje alcanzan sus comprobaciones de negocio pero
+cuatro casos fallan al eliminar snapshots temporales bloqueados en Windows;
+se reprodujo el mismo fallo de limpieza sobre HEAD anterior al cambio.
+La ejecución final de las 8 regresiones nuevas junto a las suites de interfaz
+`loyalty_redemption_ui_test.dart`, `customer_loyalty_ui_test.dart` y
+`customer_account_test.dart` terminó con 29 pruebas aprobadas. La suite global
+no está aprobada: se interrumpió tras 76 fallos, incluyendo fixtures con rutas
+de macOS ausentes, comandos no portables, diferencias de digest y archivos
+temporales bloqueados. No se atribuye cobertura global verde a este cambio.
+
 SQLite v19 requiere apertura por prepareAppDatabase; no borrar ni reiniciar bases.
 Regenerar Drift y el ER al cambiar tablas. NestJS requiere E1 y la migración E2
 CreateCustomerLoyalty1796688000000; customer_loyalty_v1 verifica instalación

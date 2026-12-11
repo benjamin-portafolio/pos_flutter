@@ -128,10 +128,26 @@ class DriftSyncPersistence implements SyncPersistence, SyncedEventHistory {
         {
           CustomerCardAssignedPayload.eventType,
           LoyaltyProgramSavedPayload.eventType,
-          VentaConfirmadaPayload.eventType,
-          AbonoClienteRegistradoPayload.eventType,
         }.contains(record.eventType)) {
       await DriftCustomerLoyaltyStore(_db).rebuild();
+    }
+    if (record?.eventType == VentaConfirmadaPayload.eventType &&
+        !(status == 'delivered' && serverSequence != null)) {
+      final p = VentaConfirmadaPayload.fromJson(
+        _eventFromRecord(record!).payload,
+      );
+      final loyalty = DriftCustomerLoyaltyStore(_db);
+      if (p.isCredit) {
+        await loyalty.rebuildCustomerCredits(p.clienteId!);
+      } else {
+        await loyalty.rebuildSale(record.aggregateId);
+      }
+    }
+    if (record?.eventType == AbonoClienteRegistradoPayload.eventType) {
+      final p = AbonoClienteRegistradoPayload.fromJson(
+        _eventFromRecord(record!).payload,
+      );
+      await DriftCustomerLoyaltyStore(_db).rebuildCustomerCredits(p.clienteId);
     }
     if (status == 'delivered') {
       if (serverSequence != null) {

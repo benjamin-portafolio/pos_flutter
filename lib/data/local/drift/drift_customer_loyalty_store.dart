@@ -15,6 +15,7 @@ import '../../../domain/customer_cards/loyalty_balance.dart';
 import '../../../domain/customer_cards/loyalty_calculator.dart';
 import '../../repositories/customer_account_repository_impl.dart';
 import 'app_database.dart' hide CustomerCardAssignment;
+import 'app_database.dart' as drift show CustomerCardAssignment;
 
 class DriftCustomerLoyaltyStore implements CustomerLoyaltyStore {
   DriftCustomerLoyaltyStore(this.db);
@@ -312,24 +313,57 @@ class DriftCustomerLoyaltyStore implements CustomerLoyaltyStore {
   /// Only projected sales and commercially active returns count. Conflicting
   /// physical operations remain evidence in their own ledgers, not points.
   @override
-  Future<void> rebuild() => atomic(() async {
+  Future<void> rebuild() => _rebuild();
+
+  /// Checkout keeps its atomic points projection without replaying other sales.
+  Future<void> rebuildSale(String saleId) => _rebuild(saleId: saleId);
+
+  /// FIFO may settle several sales, but only this customer's credits can change.
+  Future<void> rebuildCustomerCredits(String clienteId) =>
+      _rebuild(creditCustomerId: clienteId);
+
+  Future<void> _rebuild({
+    String? saleId,
+    String? creditCustomerId,
+  }) => atomic(() async {
+    Expression<bool> scope(Expression<String> id) {
+      if (saleId != null) return id.equals(saleId);
+      if (creditCustomerId != null) {
+        return id.isInQuery(
+          db.selectOnly(db.creditSales)
+            ..addColumns([db.creditSales.saleId])
+            ..where(db.creditSales.clienteId.equals(creditCustomerId)),
+        );
+      }
+      return const Constant(true);
+    }
+
     final history = <String, Future<EventRecord?>>{};
     Future<EventRecord?> loadEvent(String? id) => id == null
         ? Future.value(null)
         : history.putIfAbsent(id, () => db.eventDao.obtenerEventoPorId(id));
     bool usable(EventRecord? e) =>
         e != null && !['conflict', 'rejected'].contains(e.deliveryStatus);
-    final assignments = {
-      for (final a in await db.select(db.customerCardAssignments).get())
-        a.cardId: a,
-    };
+    final assignments = <String, Future<drift.CustomerCardAssignment?>>{};
+    Future<drift.CustomerCardAssignment?> assignment(String id) =>
+        assignments.putIfAbsent(
+          id,
+          () => (db.select(
+            db.customerCardAssignments,
+          )..where((t) => t.id.equals(id))).getSingleOrNull(),
+        );
     final adjustments =
-        (await db.select(db.saleAdjustments).get())
+        (await (db.select(
+              db.saleAdjustments,
+            )..where((t) => scope(t.saleId))).get())
             .where((a) => a.commercialActive)
             .toList()
           ..sort((a, b) => a.revision.compareTo(b.revision));
     final existing = {
-      for (final m in await db.select(db.loyaltyMovements).get()) m.id: m,
+      for (final m in await (db.select(
+        db.loyaltyMovements,
+      )..where((t) => scope(t.saleId))).get())
+        m.id: m,
     };
     final keep = <String>{};
     final accounts = <String, Future<Set<String>>>{};
@@ -353,7 +387,7 @@ class DriftCustomerLoyaltyStore implements CustomerLoyaltyStore {
         });
     for (final sale in await (db.select(
       db.sales,
-    )..where((t) => t.status.equals('confirmada'))).get()) {
+    )..where((t) => t.status.equals('confirmada') & scope(t.id))).get()) {
       final e = await loadEvent(sale.createdEventId);
       if (!usable(e) || e!.eventType != VentaConfirmadaPayload.eventType) {
         continue;
@@ -375,8 +409,8 @@ class DriftCustomerLoyaltyStore implements CustomerLoyaltyStore {
           )) {
         state = 'program_conflict';
       } else if (loyalty.cardId != null &&
-          (assignments[loyalty.cardId]?.clienteId != p.clienteId ||
-              assignments[loyalty.cardId]?.createdEventId !=
+          ((await assignment(loyalty.cardId!))?.clienteId != p.clienteId ||
+              (await assignment(loyalty.cardId!))?.createdEventId !=
                   loyalty.assignmentEventId ||
               !usable(await loadEvent(loyalty.assignmentEventId)))) {
         state = 'card_conflict';

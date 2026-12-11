@@ -165,7 +165,10 @@ class DriftConfirmedSaleStore implements ConfirmedSaleStore {
         );
       }
     }
-    await DriftCustomerLoyaltyStore(db).rebuild();
+    // Credit FIFO already refreshed this customer's credit sales above.
+    if (!p.isCredit) {
+      await DriftCustomerLoyaltyStore(db).rebuildSale(event.aggregateId);
+    }
   });
   @override
   Future<void> acknowledge(String eventId, int serverSequence) =>
@@ -173,7 +176,15 @@ class DriftConfirmedSaleStore implements ConfirmedSaleStore {
         await DriftCustomerCreditStore(db).acknowledge(eventId, serverSequence);
         final source = await db.eventDao.obtenerEventoPorId(eventId);
         if (source?.eventType == VentaConfirmadaPayload.eventType) {
-          await DriftCustomerLoyaltyStore(db).rebuild();
+          final p = VentaConfirmadaPayload.fromJson(
+            Map<String, Object?>.from(jsonDecode(source!.payload) as Map),
+          );
+          final loyalty = DriftCustomerLoyaltyStore(db);
+          if (p.isCredit) {
+            await loyalty.rebuildCustomerCredits(p.clienteId!);
+          } else {
+            await loyalty.rebuildSale(source.aggregateId);
+          }
         }
         await (db.update(db.sales)..where((t) => t.lastEventId.equals(eventId)))
             .write(SalesCompanion(lastServerSequence: Value(serverSequence)));
