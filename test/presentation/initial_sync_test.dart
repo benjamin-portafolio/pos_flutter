@@ -19,6 +19,44 @@ import 'package:pos_flutter/presentation/onboarding/first_run_setup_screen.dart'
 void main() {
   tearDown(() async => getIt.reset());
 
+  testWidgets('standalone completa instalación sin Google y conserva ajustes', (
+    tester,
+  ) async {
+    final store = _ConfigStore(AppConfig.initial);
+    final controller = AppConfigController(store.config);
+    getIt.registerSingleton<AppConfigStore>(store);
+    getIt.registerSingleton<AppConfigController>(controller);
+    getIt.registerSingleton<SyncEndpointConfig>(
+      SyncEndpointConfig(initialBaseUrl: 'http://localhost:3000'),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      AppRestartScope(
+        initialConfig: store.config,
+        restartDependencies: (_) async => DependencyBootstrap(
+          appConfig: AppConfig.fromJson(store.config.toJson()),
+        ),
+        builder: (config) => MaterialApp(
+          home: config.setupCompleted
+              ? const Scaffold(body: Text('Listo sin cuenta'))
+              : const FirstRunSetupScreen(),
+        ),
+      ),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Guardar y entrar'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Guardar y entrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Listo sin cuenta'), findsOneWidget);
+    expect(store.config.setupCompleted, isTrue);
+    expect(store.config.authProvider, 'local');
+    expect(store.config.usesGoogleDriveBackup, isFalse);
+    expect(store.config.initialSyncPending, isFalse);
+  });
+
   testWidgets(
     'onboarding shows download, retries and saves pending before restart',
     (tester) async {

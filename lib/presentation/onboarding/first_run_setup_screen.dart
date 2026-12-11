@@ -10,6 +10,7 @@ import '../../application/sync/sync_endpoint_config.dart';
 import '../../application/sync/sync_endpoint_store.dart';
 import '../../core/di/injection.dart';
 import '../app/app_restart_scope.dart';
+import '../pages/backup/file_backup_actions.dart';
 
 class FirstRunSetupScreen extends StatefulWidget {
   const FirstRunSetupScreen({super.key});
@@ -24,6 +25,7 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
   bool _downloading = false;
   AppMode _mode = AppMode.standalone;
   bool _isSaving = false;
+  bool _driveEnabled = false;
   bool _connectionFailed = false;
   bool _cashEnabled = AppConfig.initial.cashEnabled;
   bool _bankEnabled = AppConfig.initial.bankEnabled;
@@ -179,21 +181,29 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
                 ),
               ],
               const SizedBox(height: 20),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.cloud_upload_outlined),
-                title: const Text('Respaldo en Google Drive'),
-                subtitle: Text(
-                  _mode == AppMode.standalone
-                      ? 'Requerido para buscar o crear el respaldo inicial.'
-                      : 'Desactivado en modo servidor.',
-                ),
-                trailing: Chip(
-                  label: Text(
-                    _mode == AppMode.standalone ? 'Requerido' : 'Desactivado',
+              if (_mode == AppMode.standalone) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _driveEnabled,
+                  onChanged: _isSaving
+                      ? null
+                      : (value) => setState(() => _driveEnabled = value),
+                  title: const Text('Usar Google Drive (opcional)'),
+                  subtitle: const Text(
+                    'Puedes iniciar sin cuenta y guardar respaldos desde archivo.',
                   ),
+                  secondary: const Icon(Icons.cloud_upload_outlined),
                 ),
-              ),
+                const SizedBox(height: 12),
+                FileBackupActions(
+                  enabled: !_isSaving,
+                  initialConfig: AppConfig.initial.copyWith(
+                    cashEnabled: _cashEnabled,
+                    bankEnabled: _bankEnabled,
+                  ),
+                  onBusyChanged: (busy) => setState(() => _isSaving = busy),
+                ),
+              ],
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: _isSaving ? null : _guardarConfiguracion,
@@ -204,7 +214,7 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
                       )
                     : const Icon(Icons.check),
                 label: Text(
-                  _mode == AppMode.standalone
+                  _mode == AppMode.standalone && _driveEnabled
                       ? 'Conectar Drive y entrar'
                       : _connectionFailed
                       ? 'Reintentar'
@@ -245,9 +255,13 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
         businessName: AppConfig.defaultBusinessName,
         userId: AppConfig.defaultUserId,
         userName: AppConfig.defaultUserName,
-        authProvider: AppConfig.defaultAuthProviderForMode(_mode),
+        authProvider: _mode == AppMode.standalone && _driveEnabled
+            ? 'google'
+            : AppConfig.defaultAuthProviderForMode(_mode),
         syncProvider: AppConfig.defaultSyncProviderForMode(_mode),
-        backupProvider: AppConfig.defaultBackupProviderForMode(_mode),
+        backupProvider: _mode == AppMode.standalone && _driveEnabled
+            ? BackupProvider.googleDrive
+            : BackupProvider.none,
         cashEnabled: _cashEnabled,
         bankEnabled: _bankEnabled,
       );
@@ -275,7 +289,7 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
 
         await getIt<AppConfigStore>().saveConfig(config);
         getIt<AppConfigController>().update(config);
-      } else {
+      } else if (_driveEnabled) {
         final result = await getIt<BackupService>().setupInitialLocalDatabase(
           config: config,
           interactiveAuth: true,
@@ -287,6 +301,9 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
           ).showSnackBar(SnackBar(content: Text(_initialSetupMessage(result))));
           return;
         }
+      } else {
+        await getIt<AppConfigStore>().saveConfig(config);
+        getIt<AppConfigController>().update(config);
       }
 
       if (!mounted) return;
@@ -319,7 +336,7 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
       InitialLocalDatabaseSetupStatus.createdAndBackedUp =>
         'Base local creada y respaldada.',
       InitialLocalDatabaseSetupStatus.skippedAuthUnavailable =>
-        'Debes conectar Google Drive para usar modo local.',
+        'No se pudo conectar Drive. Puedes desactivar la opción e iniciar sin cuenta.',
       InitialLocalDatabaseSetupStatus.skippedGoogleAccountMismatch =>
         'El respaldo remoto pertenece a otra cuenta Google.',
     };

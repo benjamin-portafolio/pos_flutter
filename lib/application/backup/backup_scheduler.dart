@@ -15,6 +15,7 @@ class BackupScheduler {
 
   Timer? _timer;
   bool _isRunning = false;
+  Completer<void>? _activeRun;
 
   void start() {
     if (_timer != null) return;
@@ -28,6 +29,11 @@ class BackupScheduler {
   void stop() {
     _timer?.cancel();
     _timer = null;
+  }
+
+  Future<void> stopAndDrain() async {
+    stop();
+    await _activeRun?.future;
   }
 
   Future<BackupRunResult?> runDueBackup({DateTime? now}) async {
@@ -51,6 +57,7 @@ class BackupScheduler {
     }
 
     _isRunning = true;
+    _activeRun = Completer<void>();
     try {
       return await _backupService.backupIfChanged(
         interactiveAuth: false,
@@ -58,6 +65,8 @@ class BackupScheduler {
       );
     } finally {
       _isRunning = false;
+      _activeRun?.complete();
+      _activeRun = null;
     }
   }
 }

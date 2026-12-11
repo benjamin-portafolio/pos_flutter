@@ -18,7 +18,11 @@ void main() {
   late BackupService service;
 
   setUp(() {
-    final config = AppConfig.initial.copyWith(setupCompleted: true);
+    final config = AppConfig.initial.copyWith(
+      setupCompleted: true,
+      authProvider: 'google',
+      backupProvider: BackupProvider.googleDrive,
+    );
     controller = AppConfigController(config);
     configStore = _FakeAppConfigStore(config);
     backupStore = _FakeBackupStore();
@@ -140,7 +144,8 @@ void main() {
       final result = await service.restoreIfLocalDatabaseEmpty();
 
       expect(result.status, BackupRestoreStatus.skippedLocalDataExists);
-      expect(backupStore.openSessionCount, 0);
+      expect(backupStore.openSessionCount, 1);
+      expect(configStore.config.googleUserId, 'google-1');
       expect(restoreService.restoreCount, 0);
     },
   );
@@ -162,7 +167,11 @@ void main() {
       backupStore.session.latestManifest = manifest;
 
       final result = await service.setupInitialLocalDatabase(
-        config: AppConfig.initial.copyWith(setupCompleted: true),
+        config: AppConfig.initial.copyWith(
+          setupCompleted: true,
+          authProvider: 'google',
+          backupProvider: BackupProvider.googleDrive,
+        ),
       );
 
       expect(result.status, InitialLocalDatabaseSetupStatus.restoredFromBackup);
@@ -184,7 +193,11 @@ void main() {
       final now = DateTime.utc(2026, 7, 9, 4);
 
       final result = await service.setupInitialLocalDatabase(
-        config: AppConfig.initial.copyWith(setupCompleted: true),
+        config: AppConfig.initial.copyWith(
+          setupCompleted: true,
+          authProvider: 'google',
+          backupProvider: BackupProvider.googleDrive,
+        ),
         now: now,
       );
 
@@ -200,6 +213,38 @@ void main() {
       expect(configStore.config.lastBackupLocalSequence, 2);
     },
   );
+
+  test(
+    'conectar Drive desde local autoriza sin reemplazar datos existentes',
+    () async {
+      controller.update(
+        controller.config.copyWith(
+          authProvider: 'local',
+          backupProvider: BackupProvider.none,
+        ),
+      );
+      expect(
+        (await service.backupNow()).status,
+        BackupRunStatus.skippedDisabled,
+      );
+      expect(backupStore.openSessionCount, 0);
+      final result = await service.restoreIfLocalDatabaseEmpty();
+      expect(result.status, BackupRestoreStatus.skippedLocalDataExists);
+      expect(controller.config.usesGoogleDriveBackup, isTrue);
+      expect(controller.config.googleUserId, 'google-1');
+      expect(restoreService.restoreCount, 0);
+    },
+  );
+
+  test('cancelar autorización conserva standalone sin Google', () async {
+    final local = AppConfig.initial.copyWith(setupCompleted: true);
+    controller.update(local);
+    backupStore.available = false;
+    final result = await service.restoreIfLocalDatabaseEmpty();
+    expect(result.status, BackupRestoreStatus.skippedAuthUnavailable);
+    expect(controller.config, same(local));
+    expect(restoreService.restoreCount, 0);
+  });
 
   test('backupNow queda desactivado en serverSync', () async {
     final config = controller.config.copyWith(mode: AppMode.serverSync);
@@ -230,11 +275,12 @@ class _FakeAppConfigStore implements AppConfigStore {
 class _FakeBackupStore implements BackupStore {
   final session = _FakeBackupStoreSession();
   var openSessionCount = 0;
+  bool available = true;
 
   @override
   Future<BackupStoreSession?> openSession({required bool interactive}) async {
     openSessionCount++;
-    return session;
+    return available ? session : null;
   }
 }
 

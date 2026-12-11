@@ -41,6 +41,13 @@ void main() {
         );
     await directory.delete(recursive: true);
   });
+  test('standalone sin Drive no resuelve servicios externos', () async {
+    final config = AppConfig.fromJson(
+      AppConfig.initial.copyWith(setupCompleted: true).toJson(),
+    );
+    await startConfiguredRuntimeServices(config);
+    await stopConfiguredRuntimeServices(config);
+  });
   for (final mode in AppMode.values) {
     test(
       'P23/P24: runtime inicia servicios solo del modo ${mode.name}',
@@ -56,6 +63,9 @@ void main() {
         final config = AppConfig.initial.copyWith(
           mode: mode,
           setupCompleted: true,
+          backupProvider: mode == AppMode.standalone
+              ? BackupProvider.googleDrive
+              : BackupProvider.none,
         );
         await startConfiguredRuntimeServices(config);
         expect(syncResolved, mode == AppMode.serverSync);
@@ -156,6 +166,8 @@ class _RecordingBackupScheduler implements BackupScheduler {
   void start() => starts++;
   @override
   void stop() => stops++;
+  @override
+  Future<void> stopAndDrain() async => stop();
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw StateError('Unexpected backup call: $invocation');

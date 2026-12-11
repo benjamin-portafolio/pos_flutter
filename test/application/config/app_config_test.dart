@@ -38,16 +38,18 @@ void main() {
     expect(decoded.businessName, 'Mi tienda');
   });
 
-  test('initial standalone usa Google Drive como respaldo conceptual', () {
+  test('initial standalone inicia sin cuenta ni respaldo remoto', () {
     expect(AppConfig.initial.mode, AppMode.standalone);
-    expect(AppConfig.initial.authProvider, 'google');
+    expect(AppConfig.initial.authProvider, 'local');
     expect(AppConfig.initial.syncProvider, 'none');
-    expect(AppConfig.initial.backupProvider, BackupProvider.googleDrive);
-    expect(AppConfig.initial.usesGoogleDriveBackup, isTrue);
+    expect(AppConfig.initial.backupProvider, BackupProvider.none);
+    expect(AppConfig.initial.usesGoogleDriveBackup, isFalse);
   });
 
   test('cambiar a serverSync desactiva respaldo Google y limpia cuenta', () {
     final config = AppConfig.initial.copyWith(
+      authProvider: 'google',
+      backupProvider: BackupProvider.googleDrive,
       setupCompleted: true,
       googleUserId: 'google-user',
       googleUserEmail: 'user@example.com',
@@ -68,6 +70,8 @@ void main() {
 
   test('serializa y lee metadatos de respaldo', () {
     final config = AppConfig.initial.copyWith(
+      authProvider: 'google',
+      backupProvider: BackupProvider.googleDrive,
       setupCompleted: true,
       googleUserId: 'google-user',
       googleUserEmail: 'user@example.com',
@@ -79,6 +83,7 @@ void main() {
     final decoded = AppConfig.fromJson(config.toJson());
 
     expect(decoded.backupProvider, BackupProvider.googleDrive);
+    expect(decoded.authProvider, 'google');
     expect(decoded.googleUserId, 'google-user');
     expect(decoded.googleUserEmail, 'user@example.com');
     expect(decoded.backupHour, 22);
@@ -86,7 +91,7 @@ void main() {
     expect(decoded.lastBackupLocalSequence, 8);
   });
 
-  test('normaliza config viejo local a proveedores del modo standalone', () {
+  test('conserva config local sin Drive al reiniciar', () {
     final decoded = AppConfig.fromJson(const {
       'mode': 'standalone',
       'setup_completed': true,
@@ -95,9 +100,9 @@ void main() {
       'backup_provider': 'none',
     });
 
-    expect(decoded.authProvider, 'google');
+    expect(decoded.authProvider, 'local');
     expect(decoded.syncProvider, 'none');
-    expect(decoded.backupProvider, BackupProvider.googleDrive);
+    expect(decoded.backupProvider, BackupProvider.none);
   });
 
   test('la captura de caja esta habilitada por defecto', () {

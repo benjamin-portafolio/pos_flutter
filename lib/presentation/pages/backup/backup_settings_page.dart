@@ -6,6 +6,7 @@ import '../../../application/config/app_config_controller.dart';
 import '../../../application/config/app_config_store.dart';
 import '../../../core/di/injection.dart';
 import '../../app/app_restart_scope.dart';
+import 'file_backup_actions.dart';
 
 class BackupSettingsPage extends StatelessWidget {
   const BackupSettingsPage({super.key});
@@ -33,6 +34,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   late final DatabaseStateReader _databaseStateReader;
 
   bool _isConnecting = false;
+  bool _fileBusy = false;
   bool _isBackingUp = false;
   bool _isSavingHour = false;
   DatabaseState? _databaseState;
@@ -51,66 +53,100 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   Widget build(BuildContext context) {
     final config = _appConfigController.config;
     final enabled = config.usesGoogleDriveBackup;
+    final busy = _isConnecting || _isBackingUp || _isSavingHour || _fileBusy;
+    if (!config.isStandalone) {
+      return const Center(
+        child: Text('Los respaldos desde archivo requieren modo local.'),
+      );
+    }
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Google Drive', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(enabled ? Icons.cloud_done : Icons.cloud_off),
-            title: Text(enabled ? 'Respaldo activo' : 'Respaldo desactivado'),
-            subtitle: Text(
-              enabled
-                  ? (config.googleUserEmail ?? 'Cuenta Google pendiente')
-                  : 'Modo servidor',
+    return PopScope(
+      canPop: !busy,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'Respaldo desde archivo',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            trailing: Chip(label: Text(config.backupProvider.label)),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            initialValue: config.backupHour,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              labelText: 'Hora de respaldo',
-              prefixIcon: Icon(Icons.schedule),
+            const SizedBox(height: 8),
+            const Text(
+              'Guarda una copia fuera del dispositivo para poder recuperarla si se pierde.',
             ),
-            items: List.generate(
-              24,
-              (hour) => DropdownMenuItem(
-                value: hour,
-                child: Text('${hour.toString().padLeft(2, '0')}:00'),
+            const SizedBox(height: 12),
+            FileBackupActions(
+              enabled: !busy,
+              onBusyChanged: (value) => setState(() => _fileBusy = value),
+            ),
+            const Divider(height: 40),
+            Text(
+              'Google Drive (opcional)',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Respaldo automático en Drive'),
+              value: enabled,
+              onChanged: busy
+                  ? null
+                  : (value) => value ? _connectAndRestore() : _disableDrive(),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(enabled ? Icons.cloud_done : Icons.cloud_off),
+              title: Text(enabled ? 'Drive activo' : 'Drive desactivado'),
+              subtitle: Text(
+                enabled
+                    ? (config.googleUserEmail ?? 'Cuenta Google pendiente')
+                    : 'Puedes usar respaldos desde archivo sin cuenta.',
               ),
+              trailing: Chip(label: Text(config.backupProvider.label)),
             ),
-            onChanged: enabled && !_isSavingHour ? _saveBackupHour : null,
-          ),
-          const SizedBox(height: 16),
-          _BackupStatus(config: config, state: _databaseState),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: enabled && !_isConnecting ? _connectAndRestore : null,
-            icon: _isConnecting
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.account_circle),
-            label: const Text('Conectar Google Drive'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: enabled && !_isBackingUp ? _backupNow : null,
-            icon: _isBackingUp
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.cloud_upload),
-            label: const Text('Respaldar ahora'),
-          ),
-        ],
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: config.backupHour,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                labelText: 'Hora de respaldo',
+                prefixIcon: Icon(Icons.schedule),
+              ),
+              items: List.generate(
+                24,
+                (hour) => DropdownMenuItem(
+                  value: hour,
+                  child: Text('${hour.toString().padLeft(2, '0')}:00'),
+                ),
+              ),
+              onChanged: enabled && !busy ? _saveBackupHour : null,
+            ),
+            const SizedBox(height: 16),
+            _BackupStatus(config: config, state: _databaseState),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: !busy ? _connectAndRestore : null,
+              icon: _isConnecting
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.account_circle),
+              label: const Text('Conectar Google Drive'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: enabled && !busy ? _backupNow : null,
+              icon: _isBackingUp
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.cloud_upload),
+              label: const Text('Respaldar ahora'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -146,14 +182,40 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     }
   }
 
+  Future<void> _disableDrive() async {
+    setState(() => _isConnecting = true);
+    final previous = _appConfigController.config;
+    try {
+      await stopConfiguredRuntimeServices(previous);
+      final config = previous.copyWith(
+        authProvider: 'local',
+        backupProvider: BackupProvider.none,
+      );
+      await _appConfigStore.saveConfig(config);
+      _appConfigController.update(config);
+      if (mounted) await AppRestartScope.restart(context);
+    } catch (_) {
+      await startConfiguredRuntimeServices(_appConfigController.config);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo desactivar Drive.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isConnecting = false);
+    }
+  }
+
   Future<void> _connectAndRestore() async {
     setState(() => _isConnecting = true);
 
     try {
+      await stopConfiguredRuntimeServices(_appConfigController.config);
       final result = await _backupService.restoreIfLocalDatabaseEmpty(
         interactiveAuth: true,
       );
-      if (result.requiresRestart) {
+      if (result.requiresRestart ||
+          _appConfigController.config.usesGoogleDriveBackup) {
         if (!mounted) return;
         await AppRestartScope.restart(context);
         return;
@@ -173,7 +235,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() => _isConnecting = false);
+        await startConfiguredRuntimeServices(_appConfigController.config);
+        if (mounted) setState(() => _isConnecting = false);
       }
     }
   }
@@ -250,7 +313,7 @@ class _BackupStatus extends StatelessWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.history),
-          title: const Text('Ultimo respaldo'),
+          title: const Text('Último respaldo en Drive'),
           subtitle: Text(lastBackupText),
         ),
         ListTile(

@@ -132,6 +132,9 @@ import '../../application/sync/payloads/venta_confirmada_payload.dart';
 import '../../data/local/drift/drift_confirmed_sale_store.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../application/backup/file_backup_service.dart';
+import '../../application/backup/backup_file_access.dart';
+import '../../application/backup/backup_file_codec.dart';
 import '../../application/backup/backup_scheduler.dart';
 import '../../application/backup/backup_service.dart';
 import '../../application/backup/backup_store.dart';
@@ -921,6 +924,17 @@ void registerApplicationDependencies(
       stateReader: getIt<DatabaseStateReader>(),
       snapshotService: getIt<DatabaseSnapshotService>(),
       restoreService: getIt<DatabaseRestoreService>(),
+    ),
+  );
+  getIt.registerLazySingleton<FileBackupService>(
+    () => FileBackupService(
+      deviceId: deviceId,
+      configController: getIt<AppConfigController>(),
+      configStore: getIt<AppConfigStore>(),
+      snapshotService: getIt<DatabaseSnapshotService>(),
+      restoreService: getIt<DatabaseRestoreService>(),
+      codec: getIt<BackupFileCodec>(),
+      files: getIt<BackupFileAccess>(),
     ),
   );
   getIt.registerLazySingleton<BackupScheduler>(

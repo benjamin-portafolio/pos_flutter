@@ -95,6 +95,10 @@ import '../../data/local/config/app_config_file_store.dart';
 import '../../data/local/export/drift_articulo_catalog_export_service.dart';
 import '../../data/local/import/articulo_import_csv.dart';
 import '../../data/google_drive/google_drive_auth_service.dart';
+import '../../application/backup/backup_file_access.dart';
+import '../../application/backup/backup_file_codec.dart';
+import '../../data/local/backup/system_backup_file_access.dart';
+import '../../data/local/backup/zip_backup_file_codec.dart';
 import '../../data/google_drive/google_drive_backup_store.dart';
 import '../../data/local/backup/database_restore_service.dart';
 import '../../data/local/backup/database_snapshot_service.dart';
@@ -233,6 +237,8 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
   getIt.registerLazySingleton<DeviceWifiConnectivity>(
     () => ConnectivityPlusWifiConnectivity(),
   );
+  getIt.registerLazySingleton<BackupFileAccess>(() => SystemBackupFileAccess());
+  getIt.registerLazySingleton<BackupFileCodec>(() => ZipBackupFileCodec());
   getIt.registerLazySingleton<GoogleDriveAuthService>(
     () => GoogleDriveAuthService(),
   );

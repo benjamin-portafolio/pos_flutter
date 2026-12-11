@@ -188,16 +188,9 @@ class BackupService {
     bool interactiveAuth = true,
   }) async {
     final config = _appConfigController.config;
-    if (!config.usesGoogleDriveBackup) {
+    if (!config.isStandalone) {
       return const BackupRestoreResult(
         status: BackupRestoreStatus.skippedDisabled,
-      );
-    }
-
-    final state = await _stateReader.readState();
-    if (state.hasLocalData) {
-      return const BackupRestoreResult(
-        status: BackupRestoreStatus.skippedLocalDataExists,
       );
     }
 
@@ -211,6 +204,14 @@ class BackupService {
     }
 
     await _saveGoogleAccount(config, session.account);
+
+    final state = await _stateReader.readState();
+    if (state.hasLocalData) {
+      return BackupRestoreResult(
+        status: BackupRestoreStatus.skippedLocalDataExists,
+        account: session.account,
+      );
+    }
 
     final manifest = await session.readLatestManifest();
     if (manifest == null) {

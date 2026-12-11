@@ -59,7 +59,7 @@ Future<void> stopConfiguredRuntimeServices(AppConfig config) async {
     await getIt<SyncAvailabilityMonitor>().stop();
   } else if (config.usesGoogleDriveBackup &&
       getIt.isRegistered<BackupScheduler>()) {
-    getIt<BackupScheduler>().stop();
+    await getIt<BackupScheduler>().stopAndDrain();
     await cancelAndroidBackupBackgroundWork();
   }
 }

@@ -186,7 +186,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.cloud_upload_outlined),
-            title: const Text('Respaldo en Google Drive'),
+            title: const Text('Respaldos'),
             subtitle: Text(
               _mode == AppMode.standalone
                   ? _backupSubtitle(_appConfigController.config)
@@ -381,7 +381,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
 
   String _backupSubtitle(AppConfig config) {
     if (config.backupProvider != BackupProvider.googleDrive) {
-      return 'Desactivado.';
+      return 'Guardar y restaurar desde archivo. Drive opcional.';
     }
     if (config.googleUserEmail == null) {
       return 'Activo al conectar una cuenta Google.';

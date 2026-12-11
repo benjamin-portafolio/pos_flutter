@@ -160,8 +160,7 @@ void main() {
     gateway.pendingWrite = Completer<void>();
     gateway.pendingClose = Completer<void>();
     final original = getIt<TicketPrintService>();
-    // The preexisting reader enables Google Drive in standalone. Keep that
-    // scheduler out of this fixture when restart loads the saved config.
+    // Este ensayo del drenado de impresión no inicia servicios de runtime.
     await AppConfigFileStore().saveConfig(
       config.copyWith(setupCompleted: false),
     );

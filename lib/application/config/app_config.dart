@@ -84,9 +84,9 @@ class AppConfig {
     businessName: defaultBusinessName,
     userId: defaultUserId,
     userName: defaultUserName,
-    authProvider: 'google',
+    authProvider: 'local',
     syncProvider: 'none',
-    backupProvider: BackupProvider.googleDrive,
+    backupProvider: BackupProvider.none,
     backupHour: defaultBackupHour,
     cashEnabled: true,
     bankEnabled: true,
@@ -140,7 +140,7 @@ class AppConfig {
 
   static String defaultAuthProviderForMode(AppMode mode) {
     return switch (mode) {
-      AppMode.standalone => 'google',
+      AppMode.standalone => 'local',
       AppMode.serverSync => 'backend_jwt',
     };
   }
@@ -154,7 +154,7 @@ class AppConfig {
 
   static BackupProvider defaultBackupProviderForMode(AppMode mode) {
     return switch (mode) {
-      AppMode.standalone => BackupProvider.googleDrive,
+      AppMode.standalone => BackupProvider.none,
       AppMode.serverSync => BackupProvider.none,
     };
   }
@@ -273,11 +273,10 @@ class AppConfig {
     final storedBackupProvider = BackupProvider.fromStorage(
       json['backup_provider'],
     );
-    final backupProvider =
-        storedBackupProvider == BackupProvider.none &&
-            mode == AppMode.standalone
-        ? BackupProvider.googleDrive
-        : AppConfig.defaultBackupProviderForMode(mode);
+    // Respeta la elección persistida, incluidas instalaciones existentes con Drive.
+    final backupProvider = mode == AppMode.standalone
+        ? storedBackupProvider
+        : BackupProvider.none;
     final backupHour =
         _readInt(json['backup_hour']) ?? AppConfig.defaultBackupHour;
     final storedAuthProvider = json['auth_provider'] as String?;
@@ -299,9 +298,8 @@ class AppConfig {
       businessNameCustomized: json['business_name_customized'] == true,
       userId: json['user_id'] as String? ?? AppConfig.defaultUserId,
       userName: json['user_name'] as String? ?? AppConfig.defaultUserName,
-      authProvider: storedAuthProvider == null || storedAuthProvider == 'local'
-          ? AppConfig.defaultAuthProviderForMode(mode)
-          : storedAuthProvider,
+      authProvider:
+          storedAuthProvider ?? AppConfig.defaultAuthProviderForMode(mode),
       syncProvider:
           json['sync_provider'] as String? ??
           AppConfig.defaultSyncProviderForMode(mode),

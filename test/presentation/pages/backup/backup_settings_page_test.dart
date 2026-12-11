@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/backup/backup_service.dart';
+import 'package:pos_flutter/application/backup/backup_scheduler.dart';
 import 'package:pos_flutter/application/config/app_config.dart';
 import 'package:pos_flutter/application/config/app_config_controller.dart';
 import 'package:pos_flutter/application/config/app_config_store.dart';
@@ -27,6 +28,48 @@ void main() {
     await getIt.reset();
   });
 
+  testWidgets(
+    'desactivar Drive detiene respaldos y persiste opción sin cuenta',
+    (tester) async {
+      config = config.copyWith(
+        authProvider: 'google',
+        backupProvider: BackupProvider.googleDrive,
+        googleUserId: 'existing',
+      );
+      getIt<AppConfigController>().update(config);
+      final scheduler = _Scheduler();
+      getIt.registerSingleton<BackupScheduler>(scheduler);
+      var restarts = 0;
+      await tester.pumpWidget(
+        AppRestartScope(
+          initialConfig: config,
+          restartDependencies: (_) async {
+            restarts++;
+            return DependencyBootstrap(
+              appConfig: await getIt<AppConfigStore>().readConfig(),
+            );
+          },
+          builder: (_) =>
+              const MaterialApp(home: Scaffold(body: BackupSettingsScreen())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Respaldo automático en Drive'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Respaldo automático en Drive'));
+      await tester.pumpAndSettle();
+      final stored = await getIt<AppConfigStore>().readConfig();
+      expect(stored.backupProvider, BackupProvider.none);
+      expect(stored.authProvider, 'local');
+      expect(stored.googleUserId, isNull);
+      expect(restarts, 1);
+      expect(scheduler.stops, 1);
+    },
+  );
+
   testWidgets('reinicia dependencias despues de restaurar respaldo de Drive', (
     tester,
   ) async {
@@ -45,7 +88,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Conectar Google Drive'));
+    await tester.scrollUntilVisible(
+      find.text('Conectar Google Drive'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Conectar Google Drive'));
     await tester.pumpAndSettle();
 
@@ -113,4 +160,15 @@ class _FakeBackupService implements BackupService {
   }) {
     throw UnimplementedError();
   }
+}
+
+class _Scheduler implements BackupScheduler {
+  int stops = 0;
+  @override
+  Future<void> stopAndDrain() async {
+    stops++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
