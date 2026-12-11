@@ -375,7 +375,7 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
                   _target = null;
                   _checkedDestination = null;
                 }),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: RecoveryDestinationPolicy.allowLocalHttp
                       ? 'URL del destino (HTTPS o HTTP local)'
                       : 'URL HTTPS del destino',

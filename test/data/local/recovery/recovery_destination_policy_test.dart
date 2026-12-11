@@ -1,9 +1,32 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/recovery/recovery_destination_policy.dart';
 import 'package:pos_flutter/data/local/recovery/http_baseline_bootstrap_transport.dart';
 import 'package:pos_flutter/data/local/recovery/http_recovery_destination_inspector.dart';
 
 void main() {
+  setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  for (final platform in TargetPlatform.values) {
+    test('HTTP local por defecto solo en Windows: ${platform.name}', () {
+      debugDefaultTargetPlatformOverride = platform;
+      final acceptsHttp =
+          platform == TargetPlatform.windows ||
+          const bool.fromEnvironment('POS_ALLOW_LOCAL_HTTP');
+      expect(RecoveryDestinationPolicy.allowLocalHttp, acceptsHttp);
+      const url = 'http://192.168.0.202:3000';
+      if (acceptsHttp) {
+        expect(RecoveryDestinationPolicy.parse(url).toString(), url);
+      } else {
+        expect(
+          () => RecoveryDestinationPolicy.parse(url),
+          throwsFormatException,
+        );
+      }
+    });
+  }
+
   for (final host in [
     '192.168.0.202',
     '10.1.2.3',
@@ -11,7 +34,7 @@ void main() {
     '172.31.255.254',
   ]) {
     test(
-      'HTTP local $host requiere habilitación explícita en ambos flujos',
+      'HTTP local $host respeta la política de plataforma en ambos flujos',
       () {
         final url = 'http://$host:3000';
         Uri inspect() => HttpRecoveryDestinationInspector.parseDestination(url);

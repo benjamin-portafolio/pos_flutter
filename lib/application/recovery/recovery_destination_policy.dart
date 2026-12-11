@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
+
 /// Política compartida por comprobación, transferencia y vinculación.
 class RecoveryDestinationPolicy {
-  static const allowLocalHttp = bool.fromEnvironment('POS_ALLOW_LOCAL_HTTP');
+  static bool get allowLocalHttp =>
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ||
+      const bool.fromEnvironment('POS_ALLOW_LOCAL_HTTP');
 
   static Uri parse(String input) {
     final uri = Uri.tryParse(input.trim());
@@ -11,7 +15,7 @@ class RecoveryDestinationPolicy {
         uri.hasFragment ||
         (uri.path.isNotEmpty && uri.path != '/') ||
         !_allowsTransport(uri)) {
-      throw const FormatException(
+      throw FormatException(
         allowLocalHttp
             ? 'Usa una URL HTTPS o HTTP con IP privada local, sin credenciales ni ruta.'
             : 'Usa una URL HTTPS completa, sin credenciales ni ruta.',

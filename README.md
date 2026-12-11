@@ -8,8 +8,9 @@ con confirmación. [Verificación y pruebas físicas pendientes](docs/testing/in
 
 ## Recuperación por HTTP en red local
 
-HTTPS es el valor predeterminado. Para una instalación que permita recuperar y
-vincular por HTTP en una red local de confianza, compilar con:
+En Windows, recuperar y vincular por HTTP en una red local de confianza está
+habilitado por defecto, sin parámetros adicionales de compilación. HTTPS sigue
+disponible. En las demás plataformas, habilitar HTTP local al compilar con:
 
 ```sh
 flutter build apk --release --dart-define=POS_ALLOW_LOCAL_HTTP=true
