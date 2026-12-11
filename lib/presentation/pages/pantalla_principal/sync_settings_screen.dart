@@ -55,6 +55,8 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
   bool _isSyncing = false;
   bool _checkingEndpoint = false;
   bool _downloading = false;
+  bool _preferCurrentSnapshot = true;
+  String? _downloadProgress;
   bool _isTestingConnection = false;
   bool _isSavingServer = false;
   bool _isSavingWifiDetection = false;
@@ -311,11 +313,23 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                 onFieldSubmitted: (_) => _guardarServidor(),
               ),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Descargar base inicial del servidor'),
+              subtitle: const Text(
+                'En una instalación vacía, carga los datos actuales y después solo los cambios nuevos. Requiere un servidor compatible con el alta habilitada.',
+              ),
+              value: _preferCurrentSnapshot,
+              onChanged: _checkingEndpoint
+                  ? null
+                  : (value) => setState(() => _preferCurrentSnapshot = value),
+            ),
             const SizedBox(height: 12),
             if (_checkingEndpoint)
               Text(
                 _downloading
-                    ? 'Descargando y verificando la base inicial…'
+                    ? (_downloadProgress ??
+                          'Descargando y verificando la base inicial…')
                     : 'Comprobando el servidor…',
               ),
             Text('URL actual: ${_endpointConfig.baseUrl}'),
@@ -629,6 +643,16 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
           await getIt<EmptyDeviceEnrollment>().checkAndInstall(
             nextBaseUrl,
             mode: _mode,
+            preferCurrentSnapshot: _preferCurrentSnapshot,
+            onProgress: (received, total) {
+              if (mounted) {
+                setState(
+                  () => _downloadProgress = received == total
+                      ? 'Verificando e instalando la base inicial…'
+                      : 'Descargando base inicial: ${(received / 1048576).toStringAsFixed(1)} de ${(total / 1048576).toStringAsFixed(1)} MB',
+                );
+              }
+            },
             onDownloading: () {
               if (mounted) setState(() => _downloading = true);
             },
@@ -655,6 +679,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
         setState(() {
           _checkingEndpoint = false;
           _downloading = false;
+          _downloadProgress = null;
         });
       }
     }

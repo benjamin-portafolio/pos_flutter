@@ -23,6 +23,8 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _serverController;
   bool _downloading = false;
+  bool _preferCurrentSnapshot = true;
+  String? _downloadProgress;
   AppMode _mode = AppMode.standalone;
   bool _isSaving = false;
   bool _driveEnabled = false;
@@ -58,7 +60,8 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
                 const SizedBox(height: 24),
                 Text(
                   _downloading
-                      ? 'Descargando y verificando la base inicial…'
+                      ? (_downloadProgress ??
+                            'Descargando y verificando la base inicial…')
                       : 'Preparando tus datos…',
                 ),
               ],
@@ -179,6 +182,18 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
                   keyboardType: TextInputType.url,
                   validator: _validarServidor,
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Descargar base inicial del servidor'),
+                  subtitle: const Text(
+                    'En una instalación vacía, carga los datos actuales y después solo los cambios nuevos. Requiere un servidor compatible con el alta habilitada.',
+                  ),
+                  value: _preferCurrentSnapshot,
+                  onChanged: _isSaving
+                      ? null
+                      : (value) =>
+                            setState(() => _preferCurrentSnapshot = value),
+                ),
               ],
               const SizedBox(height: 20),
               if (_mode == AppMode.standalone) ...[
@@ -276,6 +291,16 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
               nextBaseUrl,
               mode: _mode,
               setupConfig: config,
+              preferCurrentSnapshot: _preferCurrentSnapshot,
+              onProgress: (received, total) {
+                if (mounted) {
+                  setState(
+                    () => _downloadProgress = received == total
+                        ? 'Verificando e instalando la base inicial…'
+                        : 'Descargando base inicial: ${(received / 1048576).toStringAsFixed(1)} de ${(total / 1048576).toStringAsFixed(1)} MB',
+                  );
+                }
+              },
               onDownloading: () {
                 if (mounted) setState(() => _downloading = true);
               },
@@ -324,6 +349,7 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
         setState(() {
           _isSaving = false;
           _downloading = false;
+          _downloadProgress = null;
         });
       }
     }

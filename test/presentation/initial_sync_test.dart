@@ -103,6 +103,19 @@ void main() {
         findsOneWidget,
       );
       expect(enrollment.setupConfig!.initialSyncPending, isTrue);
+      expect(enrollment.preferCurrentSnapshot, isTrue);
+      enrollment.progress?.call(1048576, 2097152);
+      await tester.pump();
+      expect(
+        find.text('Descargando base inicial: 1.0 de 2.0 MB'),
+        findsOneWidget,
+      );
+      enrollment.progress?.call(2097152, 2097152);
+      await tester.pump();
+      expect(
+        find.text('Verificando e instalando la base inicial…'),
+        findsOneWidget,
+      );
       enrollment.pending.completeError(StateError('Sin conexión'));
       await tester.pumpAndSettle();
       expect(store.config.setupCompleted, isFalse);
@@ -110,12 +123,20 @@ void main() {
       await tester.pumpAndSettle();
       enrollment.pending = Completer<bool>();
       await tester.scrollUntilVisible(
+        find.text('Descargar base inicial del servidor'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Descargar base inicial del servidor'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
         find.text('Reintentar'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(find.text('Reintentar'));
       await tester.pump();
+      expect(enrollment.preferCurrentSnapshot, isFalse);
       enrollment.pending.complete(false);
       await tester.pumpAndSettle();
       expect(find.text('Configuración guardada'), findsOneWidget);
@@ -210,14 +231,20 @@ class _EndpointStore implements SyncEndpointStore {
 class _Enrollment implements EmptyDeviceEnrollment {
   var pending = Completer<bool>();
   AppConfig? setupConfig;
+  bool? preferCurrentSnapshot;
+  void Function(int, int)? progress;
   @override
   Future<bool> checkAndInstall(
     String endpoint, {
     required AppMode mode,
     AppConfig? setupConfig,
+    bool preferCurrentSnapshot = false,
+    void Function(int receivedBytes, int totalBytes)? onProgress,
     required void Function() onDownloading,
   }) {
     this.setupConfig = setupConfig;
+    this.preferCurrentSnapshot = preferCurrentSnapshot;
+    progress = onProgress;
     onDownloading();
     return pending.future;
   }

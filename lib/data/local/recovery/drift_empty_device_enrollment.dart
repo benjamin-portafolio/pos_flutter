@@ -31,6 +31,8 @@ class DriftEmptyDeviceEnrollment implements EmptyDeviceEnrollment {
     String endpoint, {
     required AppMode mode,
     AppConfig? setupConfig,
+    bool preferCurrentSnapshot = false,
+    void Function(int receivedBytes, int totalBytes)? onProgress,
     required void Function() onDownloading,
   }) async {
     if (mode != AppMode.serverSync) {
@@ -99,7 +101,26 @@ class DriftEmptyDeviceEnrollment implements EmptyDeviceEnrollment {
                     'baseline_bootstrap_required',
                   ) ==
                   true);
-      if (!requiresBootstrap) return false;
+      // A server without an initial business dataset keeps the ordinary first pull.
+      if (health['server_mode'] == 'empty' && !requiresBootstrap) return false;
+      var currentSnapshot = false;
+      if (preferCurrentSnapshot) {
+        // Existing clients keep their ordinary sync; bootstrap never replaces their data.
+        try {
+          await binder.assertEmpty();
+        } on StateError {
+          if (requiresBootstrap) rethrow;
+          return false;
+        }
+        if (health['current_snapshot_available'] != true) {
+          throw StateError(
+            'Actualiza el servidor para descargar su base actual. '
+            'También puedes desactivar la descarga inicial para usar la sincronización habitual.',
+          );
+        }
+        currentSnapshot = true;
+      }
+      if (!requiresBootstrap && !currentSnapshot) return false;
 
       final safeUri = HttpRecoveryDestinationInspector.parseDestination('$uri');
       final server = health['server_instance_id'];
@@ -117,7 +138,13 @@ class DriftEmptyDeviceEnrollment implements EmptyDeviceEnrollment {
       try {
         await drained.timeout(const Duration(seconds: 20));
         await binder.assertEmpty();
-        final grant = await connections.bootstrap(safeUri, server, generation);
+        onDownloading();
+        final grant = await connections.bootstrap(
+          safeUri,
+          server,
+          generation,
+          currentSnapshot: currentSnapshot,
+        );
         if (grant['status'] == 'disabled') {
           throw StateError(
             'El alta de dispositivos está deshabilitada en el servidor.',
@@ -136,7 +163,6 @@ class DriftEmptyDeviceEnrollment implements EmptyDeviceEnrollment {
           generationId: generation,
           enrollmentToken: token,
         );
-        onDownloading();
         try {
           final staged = await BaselineBootstrapService().installEmpty(
             mode: mode,
@@ -146,6 +172,7 @@ class DriftEmptyDeviceEnrollment implements EmptyDeviceEnrollment {
             transport: transport,
             installer: SqliteBaselineBootstrapInstaller(
               Directory('${binder.directory.path}/empty-bootstrap'),
+              onProgress: onProgress,
             ),
           );
           await binder.installEmpty(

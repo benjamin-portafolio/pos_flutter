@@ -32,7 +32,8 @@ class HttpConnectionAttempts {
     Map<String, Object?> health,
   ) async {
     final binding = installation['binding'] as Map;
-    final cursor = '${health['baseline_high_watermark']}';
+    final cursor =
+        '${binding['baseline_high_watermark'] ?? health['baseline_high_watermark']}';
     if (!RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(cursor)) {
       throw const FormatException('El servidor no informó un baseline válido.');
     }
@@ -187,14 +188,25 @@ class HttpConnectionAttempts {
   Future<Map<String, Object?>> bootstrap(
     Uri destination,
     String server,
-    String generation,
-  ) async {
+    String generation, {
+    bool currentSnapshot = false,
+  }) async {
     final uri = HttpRecoveryDestinationInspector.parseDestination(
       '$destination',
     );
-    final attempt = await _attempt(['bootstrap', '$uri', server, generation]);
+    final attempt = await _attempt([
+      currentSnapshot ? 'current-bootstrap' : 'bootstrap',
+      '$uri',
+      server,
+      generation,
+    ]);
     return _request(
-      uri.resolve('/sync/bootstrap/request'),
+      uri.resolve(
+        currentSnapshot ? '/sync/bootstrap/current' : '/sync/bootstrap/request',
+      ),
+      responseTimeout: currentSnapshot
+          ? const Duration(minutes: 3)
+          : const Duration(seconds: 15),
       headers: _headers(server, generation, attempt),
       body: const {},
     );
@@ -315,6 +327,7 @@ class HttpConnectionAttempts {
     Uri uri, {
     Map<String, String> headers = const {},
     Map<String, Object?>? body,
+    Duration responseTimeout = const Duration(seconds: 15),
   }) async {
     final client = _clientFactory();
     try {
@@ -325,9 +338,7 @@ class HttpConnectionAttempts {
         request.headers['Content-Type'] = 'application/json';
         request.body = jsonEncode(body);
       }
-      final response = await client
-          .send(request)
-          .timeout(const Duration(seconds: 15));
+      final response = await client.send(request).timeout(responseTimeout);
       if (response.statusCode != 200) {
         final message = switch (response.statusCode) {
           401 || 403 => 'El servidor rechazó la autorización de este intento.',

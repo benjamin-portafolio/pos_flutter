@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:pos_flutter/application/recovery/empty_device_enrollment.dart';
 import 'package:pos_flutter/presentation/pages/pantalla_principal/server_connection_indicator.dart';
 import 'package:pos_flutter/presentation/pages/pantalla_principal/sync_status_screen.dart';
 import 'package:pos_flutter/application/sync/sync_status_controller.dart';
@@ -35,7 +37,6 @@ import 'package:pos_flutter/presentation/pages/gestion_inventario/inventory_mana
 import 'package:pos_flutter/presentation/pages/pantalla_principal/menu_lateral.dart';
 import 'package:pos_flutter/presentation/pages/pantalla_principal/sync_settings_page.dart';
 import 'package:pos_flutter/presentation/pages/pantalla_principal/sync_settings_screen.dart';
-import 'dart:async';
 import 'package:pos_flutter/application/weighing/scale_gateway.dart';
 import 'package:pos_flutter/application/weighing/scale_settings_controller.dart';
 import 'package:pos_flutter/application/weighing/scale_session_service.dart';
@@ -418,6 +419,59 @@ void main() {
     );
   });
 
+  testWidgets(
+    'Sync settings applies the selected snapshot option and shows byte progress',
+    (tester) async {
+      final enrollment = _PendingEnrollment();
+      getIt.registerSingleton<EmptyDeviceEnrollment>(enrollment);
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: SyncSettingsScreen())),
+      );
+      final option = find.text('Descargar base inicial del servidor');
+      await tester.scrollUntilVisible(
+        option,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Aplicar'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Aplicar'));
+      await tester.pump();
+      expect(enrollment.preferCurrentSnapshot, isFalse);
+      enrollment.progress!(1048576, 2097152);
+      await tester.pump();
+      expect(
+        find.text('Descargando base inicial: 1.0 de 2.0 MB'),
+        findsOneWidget,
+      );
+      enrollment.pending.completeError(StateError('Intento interrumpido'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        option,
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      enrollment.pending = Completer<bool>();
+      await tester.scrollUntilVisible(
+        find.text('Aplicar'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Aplicar'));
+      await tester.pump();
+      expect(enrollment.preferCurrentSnapshot, isTrue);
+      enrollment.pending.completeError(StateError('Final del ensayo'));
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('Sync settings persists wifi detection preference', (
     tester,
   ) async {
@@ -697,4 +751,24 @@ class _EmptySyncStatusStore implements SyncStatusStore {
   @override
   Stream<SyncLocalStatus> watch() =>
       Stream.value(const SyncLocalStatus(pending: 0, problems: []));
+}
+
+class _PendingEnrollment implements EmptyDeviceEnrollment {
+  var pending = Completer<bool>();
+  bool? preferCurrentSnapshot;
+  void Function(int, int)? progress;
+  @override
+  Future<bool> checkAndInstall(
+    String endpoint, {
+    required AppMode mode,
+    AppConfig? setupConfig,
+    bool preferCurrentSnapshot = false,
+    void Function(int, int)? onProgress,
+    required void Function() onDownloading,
+  }) {
+    this.preferCurrentSnapshot = preferCurrentSnapshot;
+    progress = onProgress;
+    onDownloading();
+    return pending.future;
+  }
 }

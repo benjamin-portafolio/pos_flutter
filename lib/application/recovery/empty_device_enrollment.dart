@@ -6,6 +6,8 @@ abstract interface class EmptyDeviceEnrollment {
     String endpoint, {
     required AppMode mode,
     AppConfig? setupConfig,
+    bool preferCurrentSnapshot = false,
+    void Function(int receivedBytes, int totalBytes)? onProgress,
     required void Function() onDownloading,
   });
 }

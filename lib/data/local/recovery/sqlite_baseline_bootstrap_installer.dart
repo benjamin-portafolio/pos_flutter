@@ -16,9 +16,10 @@ import 'bootstrap_download_cache.dart';
 import '../drift/drift_customer_credit_store.dart';
 
 /// Materializa únicamente las familias acreditadas por el validador remoto S4.
-/// Base nueva v10 y privada; un fallo nunca reemplaza una base ya instalada.
+/// Base nueva compatible y privada; un fallo nunca reemplaza una base ya instalada.
 class SqliteBaselineBootstrapInstaller implements BaselineBootstrapInstaller {
-  SqliteBaselineBootstrapInstaller(this.privateDirectory);
+  SqliteBaselineBootstrapInstaller(this.privateDirectory, {this.onProgress});
+  final void Function(int receivedBytes, int totalBytes)? onProgress;
   final Directory privateDirectory;
   @override
   Future<String> install(
@@ -97,6 +98,12 @@ class SqliteBaselineBootstrapInstaller implements BaselineBootstrapInstaller {
         convert: _convert,
         lookup: lookup,
       );
+      final totalBytes = chunks.fold<int>(
+        0,
+        (total, raw) => total + ((raw as Map)['bytes'] as int),
+      );
+      var receivedBytes = 0;
+      onProgress?.call(0, totalBytes);
       await db.transaction(() async {
         await db.customStatement('PRAGMA defer_foreign_keys=ON');
         // Es una base nueva, sembrada por AppDatabase. Las unidades se contrastan.
@@ -111,6 +118,8 @@ class SqliteBaselineBootstrapInstaller implements BaselineBootstrapInstaller {
             throw const FormatException('Lote bootstrap inválido.');
           }
           final bytes = await cache.chunk(c, download);
+          receivedBytes += bytes.length;
+          onProgress?.call(receivedBytes, totalBytes);
           if (bytes.length != c['bytes'] ||
               sha256.convert(bytes).toString() != c['sha256']) {
             throw const FormatException('Integridad bootstrap inválida.');

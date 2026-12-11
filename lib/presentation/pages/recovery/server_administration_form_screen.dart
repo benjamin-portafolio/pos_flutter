@@ -358,8 +358,7 @@ class _ServerAdministrationFormScreenState
                           snapshot['active_recovery_id'] != null ||
                           snapshot['server_mode'] == 'recovering' ||
                           (snapshot['automatic_enrollment'] != true &&
-                              (snapshot['server_mode'] != 'active' ||
-                                  snapshot['dataset_id'] == null))
+                              snapshot['server_mode'] != 'active')
                       ? null
                       : (value) => _execute(
                           value ? 'enrollment-enable' : 'enrollment-disable',
@@ -369,10 +368,9 @@ class _ServerAdministrationFormScreenState
                   const Text(
                     'Actualiza el servidor para administrar el alta de dispositivos.',
                   ),
-                if (snapshot['server_mode'] != 'active' ||
-                    snapshot['dataset_id'] == null)
+                if (snapshot['server_mode'] != 'active')
                   const Text(
-                    'Primero debe completarse y publicarse la recuperación del servidor.',
+                    'El servidor debe estar activo antes de habilitar el alta.',
                   ),
                 const SizedBox(height: 16),
                 const Text(
