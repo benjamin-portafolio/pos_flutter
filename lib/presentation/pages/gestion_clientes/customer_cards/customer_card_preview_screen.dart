@@ -51,13 +51,19 @@ class _CustomerCardPreviewScreenState extends State<CustomerCardPreviewScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Vista previa de tarjetas')),
+    appBar: AppBar(
+      title: Text(
+        widget.document.codes == 1
+            ? 'Vista previa de tarjeta'
+            : 'Vista previa de tarjetas',
+      ),
+    ),
     body: Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            '${widget.label}\n${widget.document.codes} tarjetas · ${widget.document.pages} hojas · ${widget.document.paper == PdfPageFormat.a4 ? 'A4' : 'Carta'} · Imprimir a tamaño real / 100 %.',
+            '${widget.label}\n${widget.document.codes} ${widget.document.codes == 1 ? 'tarjeta' : 'tarjetas'} · ${widget.document.pages} ${widget.document.pages == 1 ? 'hoja' : 'hojas'} · ${widget.document.paper == PdfPageFormat.a4 ? 'A4' : 'Carta'} · Imprimir a tamaño real / 100 %.',
           ),
         ),
         Expanded(

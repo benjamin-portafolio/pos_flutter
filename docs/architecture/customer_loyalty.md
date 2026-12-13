@@ -86,3 +86,32 @@ si el receptor todavía exige el formato anterior.
 Actualizar servidor y lectores antes de repartir tarjetas cortas. La edición del
 programa mantiene customer_cards_v1. Un código más corto reduce el símbolo y la
 entrada HID; la mejora física y la demora posterior requieren medición en equipo.
+
+Consulta y reimpresión por cliente (2026-12-13): la ficha destaca los puntos
+disponibles, separa pendientes de liquidación/en revisión, indica lo que falta
+para la meta y permite desplegar movimientos. `CustomerAssignedCardsPanel`
+observa las tarjetas del cliente por `CustomerCardRepository.watchAssignedCards`.
+Sin asociación muestra «Sin tarjeta asociada». Con varias tarjetas permite
+elegir una y seleccionar papel Carta/A4.
+
+`CustomerCardReprintService` consulta asociación y estado antes y después de
+renderizar, rechaza tarjetas inactivas, sin evidencia o con emisión/asignación
+en conflicto/rechazada y exporta una sola tarjeta con el código y diseño
+históricos. Reutiliza `CustomerCardPreviewScreen` para guardar, compartir e
+imprimir los mismos bytes. Esta exportación individual no sustituye el PDF
+original del lote ni escribe documentos, códigos, asociaciones, puntos o eventos.
+Opera con SQLite local en ambos modos; no cambia esquema ni servidor.
+
+Contrato y verificación: `08 - Roadmap/Tarjetas de clientes y puntos/Consulta y
+reimpresion por cliente.md` del vault. Regresiones específicas:
+`test/application/customer_cards/customer_card_reprint_test.dart` y
+`test/presentation/pages/gestion_clientes/customer_card_reprint_ui_test.dart`.
+
+Validación 2026-12-13: `dart analyze` sin incidencias; 59 pruebas focalizadas
+aprobadas (reimpresión, clientes, canjes y Caja). `flutter test` completo:
+4124 aprobadas, 44 omitidas y un fallo en
+`physical_barcode_assignment_test.dart`, caso «segundo plano conserva asignación
+y exige reanudar antes de agregar», línea 756: espera una partida y obtiene dos.
+El mismo caso falla aislado tanto con este cambio como en un worktree de la base
+`81e13ad`, con las mismas dependencias efectivas. La suite global no está verde;
+el fallo del lector ya existe en la base y no se modifica en este alcance.

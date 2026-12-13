@@ -37,8 +37,8 @@ Fecha: 2026-11-27.
   credenciales del servidor anterior ni se reemplaza la base al cambiar la URL.
 - Standalone rechaza la actualización del intento antes de acceder a archivos o red.
   Cambiar de dirección respeta la política existente HTTPS/HTTP local; usar HTTP
-  privado está habilitado por defecto en Windows. En las demás plataformas
-  requiere una compilación con `POS_ALLOW_LOCAL_HTTP=true`.
+  privado está habilitado por defecto en todas las plataformas, sin parámetros
+  adicionales de compilación.
 
 ## Verificación automatizada
 

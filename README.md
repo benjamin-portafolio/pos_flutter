@@ -19,15 +19,11 @@ con confirmación. [Verificación y pruebas físicas pendientes](docs/testing/in
 
 ## Recuperación por HTTP en red local
 
-En Windows, recuperar y vincular por HTTP en una red local de confianza está
-habilitado por defecto, sin parámetros adicionales de compilación. HTTPS sigue
-disponible. En las demás plataformas, habilitar HTTP local al compilar con:
+En todas las plataformas, recuperar y vincular por HTTP en una red local de
+confianza está habilitado por defecto, sin parámetros adicionales de compilación.
+HTTPS sigue disponible.
 
-```sh
-flutter build apk --release --dart-define=POS_ALLOW_LOCAL_HTTP=true
-```
-
-Esta opción admite IP privadas IPv4 literales (10/8, 172.16/12 y 192.168/16),
+La política admite IP privadas IPv4 literales (10/8, 172.16/12 y 192.168/16),
 por ejemplo `http://192.168.0.202:3000`. No admite HTTP hacia dominios ni IP
 públicas. La pantalla informa que la conexión no está cifrada. Se aplica la
 misma política a comprobación, transferencia y bootstrap/vinculación. No cambia

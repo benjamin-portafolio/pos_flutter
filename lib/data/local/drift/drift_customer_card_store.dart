@@ -10,11 +10,66 @@ import '../../../domain/customer_cards/loyalty_program.dart';
 import '../../../domain/customer_cards/customer_card.dart';
 import '../../../domain/customer_cards/customer_card_batch.dart';
 import '../../../domain/customer_cards/customer_card_snapshot.dart';
+import '../../../domain/customer_cards/assigned_customer_card.dart';
 import 'app_database.dart';
 
 class DriftCustomerCardStore implements CustomerCardStore {
   DriftCustomerCardStore(this.db);
   final AppDatabase db;
+  @override
+  Stream<List<AssignedCustomerCard>> watchAssignedCards(String clienteId) => db
+      .customSelect(
+        '''SELECT c.id, c.code, c.position, c.batch_id, b.snapshot_json,
+                  a.cliente_id, c.active AS card_active,
+                  b.active AS batch_active, a.active AS assignment_active,
+                  c.created_event_id AS issued_event_id,
+                  a.created_event_id AS assignment_event_id,
+                  issuance.delivery_status AS issuance_status,
+                  assignment.delivery_status AS assignment_status
+           FROM customer_card_assignments a
+           JOIN customer_cards c ON c.id = a.card_id
+           JOIN customer_card_batches b ON b.id = c.batch_id
+           LEFT JOIN events issuance ON issuance.event_id = c.created_event_id
+           LEFT JOIN events assignment ON assignment.event_id = a.created_event_id
+           WHERE a.cliente_id = ?
+           ORDER BY b.occurred_at_ms DESC, c.position, c.id''',
+        variables: [Variable(clienteId)],
+        readsFrom: {
+          db.customerCardAssignments,
+          db.customerCards,
+          db.customerCardBatches,
+          db.events,
+        },
+      )
+      .watch()
+      .map(
+        (rows) => List.unmodifiable(
+          rows.map(
+            (r) => AssignedCustomerCard(
+              clienteId: r.read<String>('cliente_id'),
+              batchId: r.read<String>('batch_id'),
+              card: CustomerCard(
+                id: r.read<String>('id'),
+                code: r.read<String>('code'),
+                position: r.read<int>('position'),
+              ),
+              snapshot: CustomerCardSnapshot.fromJson(
+                Map<String, Object?>.from(
+                  jsonDecode(r.read<String>('snapshot_json')) as Map,
+                ),
+              ),
+              active:
+                  r.read<bool>('card_active') &&
+                  r.read<bool>('batch_active') &&
+                  r.read<bool>('assignment_active'),
+              issuedEventId: r.readNullable<String>('issued_event_id'),
+              assignmentEventId: r.readNullable<String>('assignment_event_id'),
+              issuanceStatus: r.readNullable<String>('issuance_status'),
+              assignmentStatus: r.readNullable<String>('assignment_status'),
+            ),
+          ),
+        ),
+      );
   @override
   Future<T> atomic<T>(Future<T> Function() action) => db.transaction(action);
   @override

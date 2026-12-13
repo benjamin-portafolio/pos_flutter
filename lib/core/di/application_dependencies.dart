@@ -1,4 +1,7 @@
 import '../../application/sync/payloads/loyalty_points_redeemed_payload.dart';
+import '../../application/customer_cards/customer_card_reprint_service.dart';
+import '../../application/customer_cards/customer_card_renderer.dart';
+import '../../domain/repositories/customer_card_repository.dart';
 import '../../application/commands/customer_cards/customer_loyalty_command_service.dart';
 import '../../application/sync/handlers/customer_loyalty_event_handler.dart';
 import '../../application/sync/projections/customer_loyalty_store.dart';
@@ -317,6 +320,12 @@ void registerApplicationDependencies(
   );
   getIt.registerLazySingleton<CustomerCardEventHandler>(
     () => CustomerCardEventHandler(getIt<CustomerCardStore>()),
+  );
+  getIt.registerLazySingleton<CustomerCardReprintService>(
+    () => CustomerCardReprintService(
+      repository: getIt<CustomerCardRepository>(),
+      renderer: getIt<CustomerCardRenderer>(),
+    ),
   );
   getIt.registerLazySingleton<CustomerCardCommandService>(
     () => CustomerCardCommandService(

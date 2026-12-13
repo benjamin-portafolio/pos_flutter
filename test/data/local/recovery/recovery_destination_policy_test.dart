@@ -9,21 +9,20 @@ void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
   for (final platform in TargetPlatform.values) {
-    test('HTTP local por defecto solo en Windows: ${platform.name}', () {
+    test('HTTP local sin parámetros en ${platform.name}', () {
       debugDefaultTargetPlatformOverride = platform;
-      final acceptsHttp =
-          platform == TargetPlatform.windows ||
-          const bool.fromEnvironment('POS_ALLOW_LOCAL_HTTP');
-      expect(RecoveryDestinationPolicy.allowLocalHttp, acceptsHttp);
-      const url = 'http://192.168.0.202:3000';
-      if (acceptsHttp) {
-        expect(RecoveryDestinationPolicy.parse(url).toString(), url);
-      } else {
-        expect(
-          () => RecoveryDestinationPolicy.parse(url),
-          throwsFormatException,
-        );
-      }
+      const url = 'http://10.142.252.232:3000';
+      expect(
+        HttpRecoveryDestinationInspector.parseDestination(url).toString(),
+        url,
+      );
+      final transport = HttpBaselineBootstrapTransport(
+        baseUri: Uri.parse(url),
+        serverInstanceId: 'server',
+        generationId: 'generation',
+        enrollmentToken: 'token',
+      );
+      transport.close();
     });
   }
 
@@ -33,27 +32,19 @@ void main() {
     '172.16.0.1',
     '172.31.255.254',
   ]) {
-    test(
-      'HTTP local $host respeta la política de plataforma en ambos flujos',
-      () {
-        final url = 'http://$host:3000';
-        Uri inspect() => HttpRecoveryDestinationInspector.parseDestination(url);
-        HttpBaselineBootstrapTransport bootstrap() =>
-            HttpBaselineBootstrapTransport(
-              baseUri: Uri.parse(url),
-              serverInstanceId: 'server',
-              generationId: 'generation',
-              enrollmentToken: 'token',
-            );
-        if (RecoveryDestinationPolicy.allowLocalHttp) {
-          expect(inspect().toString(), url);
-          bootstrap().close();
-        } else {
-          expect(inspect, throwsFormatException);
-          expect(bootstrap, throwsFormatException);
-        }
-      },
-    );
+    test('HTTP privado $host permitido en ambos flujos', () {
+      final url = 'http://$host:3000';
+      Uri inspect() => HttpRecoveryDestinationInspector.parseDestination(url);
+      HttpBaselineBootstrapTransport bootstrap() =>
+          HttpBaselineBootstrapTransport(
+            baseUri: Uri.parse(url),
+            serverInstanceId: 'server',
+            generationId: 'generation',
+            enrollmentToken: 'token',
+          );
+      expect(inspect().toString(), url);
+      bootstrap().close();
+    });
   }
   for (final url in [
     'http://8.8.8.8',
