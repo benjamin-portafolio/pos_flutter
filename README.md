@@ -2,6 +2,17 @@
 
 A new Flutter project.
 
+## Arranque y recuperación de SQLite
+
+Desde 0.1.0+7, el arranque normal incluye recuperación de journals pendientes
+de SQLite: valida una copia y conserva los archivos previos antes de recuperar
+el original. Se incluye en todos los APK compilados desde esta revisión o sus
+sucesoras, sin flags especiales. No desinstalar ni borrar datos para actualizar.
+
+Al compilar en otra computadora, usar esta revisión del código y la misma clave
+de firma de la instalación existente. Conservar esa clave fuera del repositorio.
+[Corrección, pruebas y verificación en Android](docs/testing/startup_hot_journal_recovery.md).
+
 En Gestión del inventario → Artículos, el lector sobre `+` permite escanear y
 editar una coincidencia o asignar/reemplazar el código de una variante existente
 con confirmación. [Verificación y pruebas físicas pendientes](docs/testing/inventory_barcode_verification.md).

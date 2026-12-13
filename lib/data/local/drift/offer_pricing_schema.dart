@@ -532,7 +532,7 @@ void _addSupplierOrderSchema(Database db) {
   }
 }
 
-/// Abre primero en solo lectura: desconocidos conservan incluso WAL/SHM.
+/// Inspecciona una copia recuperable antes de abrir el original.
 Future<void> prepareAppDatabase(
   File file, {
   void Function(Database)? afterAlterForTesting,
@@ -545,11 +545,13 @@ Future<void> prepareAppDatabase(
   bool current;
   bool legacy;
   try {
-    for (final suffix in ['', '-wal', '-shm']) {
+    for (final suffix in ['', '-wal', '-shm', '-journal']) {
       final source = File('${file.path}$suffix');
       if (await source.exists()) await source.copy('${probe.path}$suffix');
     }
-    final inspection = sqlite3.open(probe.path, mode: OpenMode.readOnly);
+    // Un hot journal requiere rollback incluso para consultar user_version.
+    // Solo la copia se abre con escritura hasta acreditar esquema e integridad.
+    final inspection = sqlite3.open(probe.path);
     try {
       current =
           hasRecognizedOfferSchema(inspection) ||
@@ -564,25 +566,35 @@ Future<void> prepareAppDatabase(
           inspection.select('PRAGMA user_version').single['user_version'] ==
               8 &&
           _same(_fingerprint(inspection), recognizedSchemaV8);
+      if (current || legacy) _validate(inspection);
     } finally {
       inspection.close();
     }
   } finally {
     await probeDir.delete(recursive: true);
   }
-  if (current) {
-    final probe = sqlite3.open(file.path, mode: OpenMode.readOnly);
-    final version = probe.select('PRAGMA user_version').single['user_version'];
-    probe.close();
-    if (version == 19) return;
-  }
   if (!legacy && !current) {
     throw StateError(
       'Esquema SQLite no reconocido. Archivo conservado; se requiere una ruta de migración acreditada.',
     );
   }
+  if (await File('${file.path}-journal').exists()) {
+    // Conservar evidencia durable antes de que SQLite recupere el original.
+    // No borrar el journal: SQLite decide qué transacción debe revertirse.
+    final preserved = await file.parent.createTemp('pos-before-rollback-');
+    for (final suffix in ['', '-wal', '-shm', '-journal']) {
+      final source = File('${file.path}$suffix');
+      if (await source.exists()) {
+        await source.copy('${preserved.path}/database$suffix');
+      }
+    }
+  }
   final db = sqlite3.open(file.path);
   try {
+    if (current &&
+        db.select('PRAGMA user_version').single['user_version'] == 19) {
+      return;
+    }
     // La reconstrucción de customer_cards conserva sus FK entrantes.
     db.execute('PRAGMA foreign_keys = OFF');
     db.execute('BEGIN IMMEDIATE');
