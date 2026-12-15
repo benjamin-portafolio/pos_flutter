@@ -1,3 +1,4 @@
+import 'recovery_operation_monitor.dart';
 import 'dart:convert';
 import 'dart:io';
 import '../config/app_config.dart';
@@ -10,7 +11,11 @@ import 'recovery_transport.dart';
 /// Durable S2/S4 orchestration. Resumes by asking the server, never by guessing
 /// whether a request that lost its response committed.
 class RecoveryTransferService {
-  RecoveryTransferService(this.store);
+  RecoveryTransferService(
+    this.store, {
+    this.pollInterval = const Duration(seconds: 2),
+  });
+  final Duration pollInterval;
   final RecoveryAttemptStore store;
   bool _busy = false;
   Future<void> archive(
@@ -207,7 +212,61 @@ class RecoveryTransferService {
         return response;
       }
 
-      var current = await progress();
+      Future<Map<String, Object?>> operation(
+        String kind, {
+        Future<Map<String, Object?>> Function()? submit,
+      }) async {
+        journal['pending_operation'] = {
+          'kind': kind,
+          'status': 'running',
+          'started_at':
+              (journal['pending_operation'] as Map?)?['started_at'] ??
+              DateTime.now().toUtc().toIso8601String(),
+          'disconnected': false,
+        };
+        Future<void> notify() async {
+          await store.write(journal);
+          onProgress?.call(Map.unmodifiable(journal));
+        }
+
+        await notify();
+        try {
+          final result = await RecoveryOperationMonitor(interval: pollInterval)
+              .wait(
+                kind: kind,
+                cancellation: cancellation,
+                progress: progress,
+                submit: submit,
+                onConnection: (disconnected) async {
+                  (journal['pending_operation'] as Map)['disconnected'] =
+                      disconnected;
+                  await notify();
+                },
+              );
+          journal.remove('pending_operation');
+          await save(result);
+          return result;
+        } on RecoveryOperationUnconfirmed {
+          (journal['pending_operation'] as Map)['status'] = 'unconfirmed';
+          await notify();
+          rethrow;
+        } on RecoveryCancelled {
+          rethrow; // Persist intent so reopening can query the same operation.
+        } catch (_) {
+          journal.remove('pending_operation');
+          await notify();
+          rethrow;
+        }
+      }
+
+      final pending = journal['pending_operation'] as Map?;
+      var current = pending?['status'] == 'running'
+          ? await operation(pending!['kind'] as String)
+          : await progress();
+      final remoteOperation = current['operation'] as Map?;
+      if (remoteOperation?['status'] == 'running') {
+        current = await operation(remoteOperation!['kind'] as String);
+      }
       if (current['state'] == 'completed' || current['state'] == 'aborted') {
         return journal;
       }
@@ -270,29 +329,30 @@ class RecoveryTransferService {
         }
         current = await progress();
       }
-      if ([
-        'receiving',
-        'validating',
-        'ready_to_commit',
-      ].contains(current['state'])) {
+      if (['receiving', 'validating'].contains(current['state']) ||
+          (current['state'] == 'ready_to_commit' &&
+              current['validation_digest'] == null)) {
         cancellation.check();
-        current = await transport.request(
-          'POST',
-          '/recovery/sessions/$id/validate',
-          bytes: utf8.encode(
-            recoveryCanonical({
-              'protocol_version': 1,
-              'manifest_digest': journal['manifest_digest'],
-              'expected_revision': current['revision'],
-            }),
+        current = await operation(
+          'validate',
+          submit: () => transport.request(
+            'POST',
+            '/recovery/sessions/$id/validate',
+            bytes: utf8.encode(
+              recoveryCanonical({
+                'protocol_version': 1,
+                'manifest_digest': journal['manifest_digest'],
+                'expected_revision': current['revision'],
+              }),
+            ),
           ),
         );
-        await save(current);
       }
       if (publish && current['state'] == 'ready_to_commit') {
         cancellation.check();
-        await save(
-          await transport.request(
+        await operation(
+          'finalize',
+          submit: () => transport.request(
             'POST',
             '/recovery/sessions/$id/finalize',
             bytes: utf8.encode(

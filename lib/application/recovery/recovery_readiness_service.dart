@@ -50,7 +50,9 @@ class RecoveryReadinessService {
       throw StateError('Standalone solo permite diagnóstico local.');
     }
     final verify = verifyRelocation;
-    if (verify == null) throw StateError('Cambio de dirección sin configurar.');
+    if (verify == null) {
+      throw StateError('Cambio de dirección sin configurar.');
+    }
     final destination = RecoveryDestinationPolicy.parse(input);
     await (await _service()).relocate(destination, verify);
   }
@@ -263,7 +265,8 @@ class RecoveryReadinessService {
     final service = await _service(), journal = await service.store.read();
     if (journal == null) throw StateError('No hay intento guardado.');
     var active = journal;
-    if (journal['connection_request_id'] != null) {
+    if (journal['connection_request_id'] != null &&
+        (journal['pending_operation'] as Map?)?['status'] != 'running') {
       final package = Map<String, Object?>.from(
         journal['prepared_source'] as Map,
       );

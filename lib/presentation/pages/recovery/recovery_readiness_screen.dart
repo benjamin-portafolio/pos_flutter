@@ -1,3 +1,5 @@
+import '../../../application/recovery/recovery_operation_monitor.dart';
+import 'recovery_progress_view.dart';
 import 'dart:typed_data';
 import 'package:share_plus/share_plus.dart';
 import 'dart:convert';
@@ -63,12 +65,35 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
           _package = package;
           _history = history;
         });
+        if (widget.mode == AppMode.serverSync &&
+            (attempt?['pending_operation'] as Map?)?['status'] == 'running') {
+          await _transfer();
+        }
       }
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'No se pudo leer el intento conservado.');
       }
     }
+  }
+
+  String _statusLabel(Map attempt) {
+    final pending = attempt['pending_operation'] as Map?;
+    if (pending?['status'] == 'running') {
+      return pending?['kind'] == 'finalize'
+          ? 'Publicación en curso'
+          : 'Validación en curso';
+    }
+    return const {
+          'prepared': 'Paquete preparado',
+          'receiving': 'Recibiendo datos',
+          'validating': 'Validando datos',
+          'ready_to_commit': 'Listo para publicar',
+          'failed_validation': 'Validación rechazada',
+          'completed': 'Recuperación publicada',
+          'aborted': 'Intento abortado',
+        }[attempt['state']] ??
+        'Consultando el estado';
   }
 
   String? _error;
@@ -95,8 +120,11 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
       if (mounted) setState(() => _error = error.message);
     } on StateError catch (error) {
       if (mounted) setState(() => _error = error.message.toString());
+    } on RecoveryOperationUnconfirmed {
+      if (mounted) setState(() => _confirmPublication = false);
+      // The progress card explains an uncertain result without a false error.
     } on RecoveryCancelled {
-      // Salir cancela trabajo local pendiente; no hay sesión remota que abortar.
+      // Leaving stops local polling; the remote operation may continue.
     } catch (_) {
       if (mounted) {
         setState(
@@ -450,7 +478,13 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
                   ],
                 ),
               Text('Generación del intento: ${_attempt!['generation_id']}'),
-              Text('Estado: ${_attempt!['state']}'),
+              Text('Estado: ${_statusLabel(_attempt!)}'),
+              if (_attempt!['pending_operation'] case final Map pending)
+                RecoveryProgressView(
+                  pending: pending,
+                  operation:
+                      (_attempt!['progress'] as Map?)?['operation'] as Map?,
+                ),
               Text(
                 'Lotes confirmados: ${_attempt!['received_chunks'] ?? 0} / ${_attempt!['total_chunks'] ?? '?'}',
               ),
@@ -508,7 +542,9 @@ class _RecoveryReadinessScreenState extends State<RecoveryReadinessScreen> {
                   ],
                 ),
               ],
-              if (_attempt!['state'] == 'ready_to_commit') ...[
+              if (_attempt!['state'] == 'ready_to_commit' &&
+                  (_attempt!['pending_operation'] as Map?)?['status'] !=
+                      'running') ...[
                 CheckboxListTile(
                   value: _confirmPublication,
                   onChanged: _busy
