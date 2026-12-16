@@ -5,6 +5,7 @@ class PrinterSettings {
   PrinterSettings({
     required Iterable<PrinterProfile> printers,
     String? defaultAddress,
+    this.autoPrintSaleTicket = false,
   }) : printers = List.unmodifiable(printers),
        defaultAddress = _normalizeDefault(printers, defaultAddress) {
     final addresses = this.printers.map((p) => p.destinationKey).toSet();
@@ -16,6 +17,9 @@ class PrinterSettings {
   }
 
   final List<PrinterProfile> printers;
+
+  /// Prints a newly confirmed sale once using the default destination.
+  final bool autoPrintSaleTicket;
 
   /// Destination key; legacy Bluetooth keys remain normalized MAC addresses.
   final String? defaultAddress;

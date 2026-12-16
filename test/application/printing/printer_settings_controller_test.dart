@@ -28,6 +28,30 @@ void main() {
   tearDown(() async => controller.dispose());
 
   test(
+    'printer edits retain automatic printing and failed toggles retain state',
+    () async {
+      expect(controller.settings.autoPrintSaleTicket, isFalse);
+      await controller.setAutoPrintSaleTicket(true);
+      await controller.upsert(a);
+      await controller.upsert(b);
+      await controller.setDefault(a.address);
+      await controller.remove(b.address);
+      expect(controller.settings.autoPrintSaleTicket, isTrue);
+      expect(store.settings.autoPrintSaleTicket, isTrue);
+      store.failWrite = true;
+      await expectLater(
+        controller.setAutoPrintSaleTicket(false),
+        throwsA(isA<PrinterSettingsException>()),
+      );
+      expect(controller.settings.autoPrintSaleTicket, isTrue);
+      store.failWrite = false;
+      await controller.setAutoPrintSaleTicket(false);
+      expect(controller.settings.autoPrintSaleTicket, isFalse);
+      expect(controller.settings.defaultAddress, a.address);
+    },
+  );
+
+  test(
     'serial mutations use latest committed state and identity is address',
     () async {
       await Future.wait([controller.upsert(a), controller.upsert(b)]);

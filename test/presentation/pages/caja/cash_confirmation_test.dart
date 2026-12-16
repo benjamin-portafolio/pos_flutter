@@ -1,4 +1,14 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:pos_flutter/application/printing/printer_exception.dart';
+import 'package:pos_flutter/application/printing/printer_gateway.dart';
+import 'package:pos_flutter/application/printing/printer_settings.dart';
+import 'package:pos_flutter/application/printing/printer_settings_controller.dart';
+import 'package:pos_flutter/application/printing/ticket_print_service.dart';
+import '../../../support/fake_printer_gateway.dart';
+import '../../../support/fake_printer_settings_store.dart';
+import '../../../support/fake_ticket_encoder.dart';
+import '../../../support/thermal_ticket_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/commands/ventas/confirmar_venta_command.dart';
@@ -51,6 +61,109 @@ class _Clients implements ClienteRepository {
 void main() {
   setUp(() => getIt.registerSingleton<ConfirmedSaleRepository>(_Repository()));
   tearDown(() => getIt.unregister<ConfirmedSaleRepository>());
+  for (final method in ['cash', 'transfer', 'credit']) {
+    for (final failedPrint in [false, true]) {
+      testWidgets(
+        '$method automatic printing follows commit; failure $failedPrint keeps sale confirmed',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+          final profile = thermalProfile();
+          final store = FakePrinterSettingsStore()
+            ..settings = PrinterSettings(
+              printers: [profile],
+              defaultAddress: profile.address,
+              autoPrintSaleTicket: true,
+            );
+          final settings = PrinterSettingsController(store);
+          final gateway = FakePrinterGateway();
+          if (failedPrint) gateway.writeFailure = PrinterFailure.writeFailed;
+          final encoder = FakeTicketEncoder();
+          final printer = TicketPrintService(gateway, encoder: encoder);
+          getIt.registerSingleton<PrinterSettingsController>(settings);
+          getIt.registerSingleton<PrinterGateway>(gateway);
+          getIt.registerSingleton<TicketPrintService>(printer);
+          final service = _Service();
+          bool? result;
+          try {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Builder(
+                  builder: (context) => Scaffold(
+                    body: TextButton(
+                      onPressed: () async {
+                        result = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => PaymentMethodScreen(
+                              totalMinor: 10000,
+                              saleId: 'sale',
+                              expectedDraftEventId: 'draft',
+                              commandService: service,
+                              initialClienteId: method == 'credit'
+                                  ? 'ana'
+                                  : null,
+                              clienteRepository: _Clients(),
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text('Caja de prueba'),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.tap(find.text('Caja de prueba'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(Key('payment_tab_$method')));
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.text(switch (method) {
+                'cash' => 'Recibido por efectivo',
+                'transfer' => 'Confirmar transferencia',
+                _ => 'Confirmar crédito',
+              }),
+            );
+            await tester.pumpAndSettle();
+            if (method == 'credit') {
+              await tester.tap(
+                find.descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.text('Confirmar crédito'),
+                ),
+              );
+              await tester.pumpAndSettle();
+            }
+            expect(gateway.calls, isEmpty);
+            expect(find.byType(SaleReceiptScreen), findsNothing);
+            service.commit.complete('confirmed');
+            await pumpReceiptImage(tester);
+            expect(find.byType(SaleReceiptScreen), findsOneWidget);
+            expect(encoder.documents, hasLength(1));
+            expect(find.text('Enviar ticket'), findsNothing);
+            if (failedPrint) {
+              expect(
+                find.textContaining('Puede haberse impreso una parte'),
+                findsOneWidget,
+              );
+            }
+            await tester.tap(find.text('Nueva venta'));
+            await tester.pumpAndSettle();
+            expect(service.commands, hasLength(1));
+            expect(result, isTrue);
+            expect(find.byType(PaymentMethodScreen), findsNothing);
+          } finally {
+            await tester.pumpWidget(const SizedBox());
+            await printer.dispose();
+            await settings.dispose();
+            getIt.unregister<PrinterSettingsController>();
+            getIt.unregister<PrinterGateway>();
+            getIt.unregister<TicketPrintService>();
+            debugDefaultTargetPlatformOverride = null;
+          }
+        },
+      );
+    }
+  }
   for (final scenario in [
     for (final input in ['', '100', '200'])
       for (final print in [false, true]) (input, print),

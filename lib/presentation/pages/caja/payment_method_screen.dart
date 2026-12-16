@@ -1,4 +1,5 @@
 import 'sale_loyalty_notice.dart';
+import '../../../application/printing/printer_settings_controller.dart';
 import '../../../domain/ventas/sale_draft.dart';
 import '../gestion_clientes/customer_cards/customer_loyalty_panel.dart';
 import 'package:flutter/material.dart';
@@ -178,13 +179,29 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
       if (!mounted) return;
       await SaleLoyaltyNotice.show(context, saleId, _cliente?.id);
       if (!mounted) return;
-      if (_tab == _PaymentTab.cash && !openReceipt) {
+      var autoPrint = false;
+      if (getIt.isRegistered<PrinterSettingsController>()) {
+        final settings = getIt<PrinterSettingsController>();
+        try {
+          if (!settings.loaded) await settings.load();
+          autoPrint =
+              settings.loadError == null &&
+              settings.settings.autoPrintSaleTicket;
+        } catch (_) {
+          // Printing preferences cannot invalidate an already confirmed sale.
+        }
+      }
+      if (!mounted) return;
+      if (_tab == _PaymentTab.cash && !openReceipt && !autoPrint) {
         Navigator.pop(context, true);
         return;
       }
       await Navigator.push<void>(
         context,
-        MaterialPageRoute(builder: (_) => SaleReceiptScreen(saleId: saleId)),
+        MaterialPageRoute(
+          builder: (_) =>
+              SaleReceiptScreen(saleId: saleId, autoPrint: autoPrint),
+        ),
       );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {

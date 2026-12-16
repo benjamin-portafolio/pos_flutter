@@ -105,6 +105,34 @@ void main() {
   }
 
   testPrinterWidgets(
+    'automatic printing toggle persists and failed saves keep its value',
+    (tester) async {
+      await open(tester);
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse,
+      );
+      await tap(tester, find.text('Imprimir ticket automáticamente'));
+      expect(store.settings.autoPrintSaleTicket, isTrue);
+      expect(
+        find.textContaining('Elige una impresora predeterminada'),
+        findsOneWidget,
+      );
+      expect(gateway.calls, isEmpty);
+      store.failWrite = true;
+      await tap(tester, find.text('Imprimir ticket automáticamente'));
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isTrue,
+      );
+      expect(find.textContaining('último estado confirmado'), findsOneWidget);
+      store.failWrite = false;
+      await tap(tester, find.text('Imprimir ticket automáticamente'));
+      expect(store.settings.autoPrintSaleTicket, isFalse);
+    },
+  );
+
+  testPrinterWidgets(
     'opening configuration never requests Bluetooth and add shows names/addresses',
     (tester) async {
       await open(tester);
@@ -352,6 +380,11 @@ void main() {
       await tester.tap(action(a.address, 'Imprimir prueba'));
       await tester.pump();
       expect(find.textContaining('Enviando prueba a'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        action(b.address, 'Imprimir prueba'),
+        150,
+      );
+      await tester.pump();
       expect(
         tester
             .widget<OutlinedButton>(

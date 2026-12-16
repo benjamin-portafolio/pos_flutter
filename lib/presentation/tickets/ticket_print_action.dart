@@ -15,16 +15,18 @@ import '../pages/impresoras/printer_failure_message.dart';
 import '../pages/impresoras/printer_settings_screen.dart';
 import 'ticket_printer_dialog.dart';
 
-/// Shared manual action. Opening, resuming and rebuilding never start a send.
+/// Manual printing plus one optional attempt for a newly confirmed sale.
 class TicketPrintAction extends StatefulWidget {
   const TicketPrintAction({
     required this.document,
     this.controller,
     this.gateway,
     this.service,
+    this.autoPrint = false,
     super.key,
   });
   final TicketDocument? document;
+  final bool autoPrint;
   final PrinterSettingsController? controller;
   final PrinterGateway? gateway;
   final TicketPrintService? service;
@@ -42,6 +44,7 @@ class _TicketPrintActionState extends State<TicketPrintAction>
   StreamSubscription<bool>? _busyChanges;
   var _intent = 0;
   bool _pending = false;
+  bool _automaticAttempted = false;
   String? _message;
 
   T? _registered<T extends Object>() =>
@@ -59,8 +62,27 @@ class _TicketPrintActionState extends State<TicketPrintAction>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scheduleAutomaticPrint();
     _busyChanges = _service?.busyChanges.listen((_) {
       if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant TicketPrintAction oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleAutomaticPrint();
+  }
+
+  void _scheduleAutomaticPrint() {
+    if (!widget.autoPrint || widget.document == null || _automaticAttempted) {
+      return;
+    }
+    _automaticAttempted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        _print(automatic: true);
+      }
     });
   }
 
@@ -90,7 +112,7 @@ class _TicketPrintActionState extends State<TicketPrintAction>
     ),
   );
 
-  Future<void> _print() async {
+  Future<void> _print({bool automatic = false}) async {
     if (_pending || widget.document == null || !_supported) return;
     final intent = ++_intent;
     setState(() {
@@ -113,8 +135,23 @@ class _TicketPrintActionState extends State<TicketPrintAction>
       }
       if (!controller.loaded) await controller.load();
       if (!mounted || !_active(intent)) return;
+      if (automatic && !controller.settings.autoPrintSaleTicket) return;
+      if (automatic && controller.loadError != null) {
+        setState(
+          () => _message =
+              'Revisa la configuración de impresoras antes de enviar.',
+        );
+        return;
+      }
       if (controller.loadError != null ||
           controller.settings.printers.isEmpty) {
+        if (automatic) {
+          setState(
+            () => _message =
+                'No hay impresoras guardadas. Puedes configurar una e imprimir manualmente.',
+          );
+          return;
+        }
         final open = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -140,14 +177,26 @@ class _TicketPrintActionState extends State<TicketPrintAction>
         await _configure();
         return;
       }
-      final snapshot = await showDialog<(TicketDocument, PrinterProfile)>(
-        context: context,
-        builder: (_) => TicketPrinterDialog(
-          controller: controller,
-          currentDocument: () =>
-              mounted && intent == _intent ? widget.document : null,
-        ),
-      );
+      final defaultPrinter = controller.settings.printers
+          .where((p) => p.destinationKey == controller.settings.defaultAddress)
+          .firstOrNull;
+      if (automatic && defaultPrinter == null) {
+        setState(
+          () => _message =
+              'Elige una impresora predeterminada en Configuración → Impresoras. Puedes imprimir manualmente.',
+        );
+        return;
+      }
+      final snapshot = automatic
+          ? (widget.document!, defaultPrinter!)
+          : await showDialog<(TicketDocument, PrinterProfile)>(
+              context: context,
+              builder: (_) => TicketPrinterDialog(
+                controller: controller,
+                currentDocument: () =>
+                    mounted && intent == _intent ? widget.document : null,
+              ),
+            );
       if (!mounted || !_active(intent) || snapshot == null) return;
       final (document, profile) = snapshot;
       final destination =
@@ -171,6 +220,10 @@ class _TicketPrintActionState extends State<TicketPrintAction>
                   : 'Ticket enviado a la impresora: $destination. El envío no confirma la impresión física; revisa el papel.')
             : '${printerFailureMessage(result.failure!)}${result.mayHavePrinted ? ' El envío se interrumpió. Puede haberse impreso una parte; revisa el ticket antes de reimprimir.' : ''}',
       );
+    } on PrinterException catch (error) {
+      if (_active(intent)) {
+        setState(() => _message = printerFailureMessage(error.failure));
+      }
     } catch (_) {
       if (_active(intent)) {
         setState(
@@ -196,7 +249,7 @@ class _TicketPrintActionState extends State<TicketPrintAction>
                 _pending ||
                 (_service?.isBusy ?? false)
             ? null
-            : _print,
+            : () => _print(),
       ),
       if (!_supported)
         const Text(

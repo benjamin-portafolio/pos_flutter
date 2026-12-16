@@ -74,6 +74,9 @@ class PrinterSettingsFileStore implements PrinterSettingsStore {
           );
         }),
         defaultAddress: json['defaultAddress'] as String?,
+        autoPrintSaleTicket: json.containsKey('autoPrintSaleTicket')
+            ? json['autoPrintSaleTicket'] as bool
+            : false,
       );
     } on PrinterSettingsException {
       rethrow;
@@ -136,6 +139,7 @@ class PrinterSettingsFileStore implements PrinterSettingsStore {
             },
         ],
         'defaultAddress': settings.defaultAddress,
+        'autoPrintSaleTicket': settings.autoPrintSaleTicket,
       };
       await temporary.writeAsString(
         '${const JsonEncoder.withIndent('  ').convert(json)}\n',

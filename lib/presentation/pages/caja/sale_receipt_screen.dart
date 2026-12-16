@@ -28,12 +28,16 @@ class SaleReceiptScreen extends StatefulWidget {
     this.printerGateway,
     this.printService,
     this.returnButtonLabel = 'Nueva venta',
+    this.autoPrint = false,
     super.key,
   });
 
   final PrinterSettingsController? printerSettings;
   final PrinterGateway? printerGateway;
   final TicketPrintService? printService;
+
+  /// Only enabled by checkout; consulting sale history never starts a print.
+  final bool autoPrint;
   final String saleId;
   final String returnButtonLabel;
   final ConfirmedSaleRepository? repository;
@@ -46,6 +50,8 @@ class SaleReceiptScreen extends StatefulWidget {
 class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
   late final _sales = (widget.repository ?? getIt<ConfirmedSaleRepository>())
       .watchSales();
+  // Keep the one-attempt guard when receipt loading changes the widget tree.
+  final _printActionKey = GlobalKey();
   SaleReceiptDisplay? _receipt;
   Future<Uint8List>? _image;
   bool _sharing = false;
@@ -132,7 +138,9 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
       ],
       _ReceiptOptions(
         printAction: TicketPrintAction(
+          key: _printActionKey,
           document: document,
+          autoPrint: widget.autoPrint,
           controller: widget.printerSettings,
           gateway: widget.printerGateway,
           service: widget.printService,

@@ -30,10 +30,11 @@ import '../../support/sale_draft_fixtures.dart';
 import '../../support/thermal_ticket_fixtures.dart';
 
 class _Sales implements ConfirmedSaleRepository {
-  _Sales(this.sale);
+  _Sales(this.sale, {this.stream});
   final ConfirmedSale sale;
+  final Stream<List<ConfirmedSale>>? stream;
   @override
-  Stream<List<ConfirmedSale>> watchSales() => Stream.value([sale]);
+  Stream<List<ConfirmedSale>> watchSales() => stream ?? Stream.value([sale]);
 }
 
 Finder _print() =>
@@ -87,7 +88,7 @@ void main() {
     });
   }
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {bool autoPrint = false}) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -95,6 +96,7 @@ void main() {
             valueListenable: visible,
             builder: (_, document, _) => TicketPrintAction(
               document: document,
+              autoPrint: autoPrint,
               controller: settings,
               gateway: gateway,
               service: service,
@@ -117,6 +119,111 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
+
+  testPrinting(
+    'automatic printing sends once after document arrives, never on rebuild or resume',
+    (tester) async {
+      await settings.setAutoPrintSaleTicket(true);
+      visible.value = null;
+      await open(tester, autoPrint: true);
+      expect(gateway.calls, isEmpty);
+      visible.value = thermalDocument();
+      await tester.pumpAndSettle();
+      expect(encoder.documents, hasLength(1));
+      expect(encoder.profiles.single, same(a));
+      expect(find.text('Enviar ticket'), findsNothing);
+      visible.value = thermalDocument();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(encoder.documents, hasLength(1));
+      await send(tester);
+      await tester.pumpAndSettle();
+      expect(encoder.documents, hasLength(2));
+    },
+  );
+
+  testPrinting('disabled automatic preference allows manual printing', (
+    tester,
+  ) async {
+    await open(tester, autoPrint: true);
+    expect(gateway.calls, isEmpty);
+    await send(tester);
+    await tester.pumpAndSettle();
+    expect(encoder.documents, hasLength(1));
+  });
+
+  testPrinting('history stays manual even with automatic preference enabled', (
+    tester,
+  ) async {
+    await settings.setAutoPrintSaleTicket(true);
+    await open(tester);
+    expect(gateway.calls, isEmpty);
+    expect(encoder.documents, isEmpty);
+  });
+
+  testPrinting(
+    'automatic printing without default reports configuration and never picks another printer',
+    (tester) async {
+      await settings.setAutoPrintSaleTicket(true);
+      await settings.setDefault(null);
+      await open(tester, autoPrint: true);
+      expect(gateway.calls, isEmpty);
+      expect(
+        find.textContaining('Elige una impresora predeterminada'),
+        findsOneWidget,
+      );
+      expect(find.byType(AlertDialog), findsNothing);
+      await select(tester);
+      await tester.tap(find.text(a.alias));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enviar ticket'));
+      await tester.pumpAndSettle();
+      expect(encoder.documents, hasLength(1));
+    },
+  );
+
+  testPrinting('automatic printing failures do not retry on rebuild', (
+    tester,
+  ) async {
+    await settings.setAutoPrintSaleTicket(true);
+    gateway.writeFailure = PrinterFailure.writeFailed;
+    await open(tester, autoPrint: true);
+    expect(
+      find.textContaining('Puede haberse impreso una parte'),
+      findsOneWidget,
+    );
+    expect(encoder.documents, hasLength(1));
+    visible.value = thermalDocument();
+    await tester.pumpAndSettle();
+    expect(encoder.documents, hasLength(1));
+  });
+
+  testPrinting('closing during automatic permission prevents late sends', (
+    tester,
+  ) async {
+    await settings.setAutoPrintSaleTicket(true);
+    gateway.permission = PrinterPermission.denied;
+    gateway.pendingPermission = Completer<PrinterPermission>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TicketPrintAction(
+          document: thermalDocument(),
+          controller: settings,
+          gateway: gateway,
+          service: service,
+          autoPrint: true,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(gateway.calls, contains('requestPermission'));
+    await tester.pumpWidget(const SizedBox());
+    gateway.pendingPermission!.complete(PrinterPermission.granted);
+    await tester.pumpAndSettle();
+    expect(gateway.writes, isEmpty);
+    expect(gateway.calls.any((c) => c.startsWith('connect:')), isFalse);
+  });
 
   testPrinting(
     'default/paper shown; cancel does nothing; other destination is for one send',
@@ -387,6 +494,50 @@ void main() {
     expect(tester.widget<IconButton>(_print()).onPressed, isNull);
     expect(gateway.calls, isEmpty);
   });
+
+  testPrinting(
+    'receipt query error and recovery never repeat automatic printing',
+    (tester) async {
+      await settings.setAutoPrintSaleTicket(true);
+      final stream = StreamController<List<ConfirmedSale>>();
+      final sale = ConfirmedSale(
+        id: 'sale',
+        createdAt: DateTime(2026),
+        totalMinor: sampleSale().totalMinor,
+        receivedMinor: sampleSale().totalMinor,
+        changeMinor: 0,
+        currency: 'MXN',
+        deliveryStatus: 'not_required',
+        reason: null,
+        items: sampleSale().items,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SaleReceiptScreen(
+            saleId: sale.id,
+            repository: _Sales(sale, stream: stream.stream),
+            printerSettings: settings,
+            printerGateway: gateway,
+            printService: service,
+            autoPrint: true,
+          ),
+        ),
+      );
+      stream.add([sale]);
+      await pumpReceiptImage(tester);
+      expect(encoder.documents, hasLength(1));
+      stream.addError(StateError('Temporary read failure'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No se pudo cargar el recibo de la venta.'),
+        findsOneWidget,
+      );
+      stream.add([sale]);
+      await pumpReceiptImage(tester);
+      expect(encoder.documents, hasLength(1));
+      await stream.close();
+    },
+  );
 
   for (final method in ['cash', 'transfer', 'credit']) {
     testPrinting(

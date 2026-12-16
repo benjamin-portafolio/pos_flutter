@@ -41,6 +41,47 @@ void main() {
   });
 
   test(
+    'automatic printing survives reopening and legacy files default to off',
+    () async {
+      for (final version in [1, 2]) {
+        await file.writeAsString(
+          jsonEncode({
+            'version': version,
+            'printers': [],
+            'defaultAddress': null,
+          }),
+        );
+        expect((await store.readSettings()).autoPrintSaleTicket, isFalse);
+      }
+      await store.saveSettings(
+        PrinterSettings(
+          printers: [a],
+          defaultAddress: a.address,
+          autoPrintSaleTicket: true,
+        ),
+      );
+      final reloaded = await PrinterSettingsFileStore(
+        directoryProvider: () async => directory,
+      ).readSettings();
+      expect(reloaded.autoPrintSaleTicket, isTrue);
+      expect(reloaded.defaultAddress, a.address);
+      await store.saveSettings(PrinterSettings(printers: [a]));
+      expect((await store.readSettings()).autoPrintSaleTicket, isFalse);
+    },
+  );
+
+  test('invalid automatic printing value preserves original file', () async {
+    const contents =
+        '{"version":2,"printers":[],"defaultAddress":null,"autoPrintSaleTicket":"true"}';
+    await file.writeAsString(contents);
+    await expectLater(
+      store.readSettings(),
+      throwsA(failure(PrinterSettingsFailure.corrupt)),
+    );
+    expect(await file.readAsString(), contents);
+  });
+
+  test(
     'multiple independent profiles, duplicate-address edit, default and reload',
     () async {
       final controller = PrinterSettingsController(store);
@@ -68,7 +109,12 @@ void main() {
       final json = jsonDecode(await file.readAsString()) as Map;
       expect(
         json.keys,
-        unorderedEquals(['version', 'printers', 'defaultAddress']),
+        unorderedEquals([
+          'version',
+          'printers',
+          'defaultAddress',
+          'autoPrintSaleTicket',
+        ]),
       );
       await controller.remove(b.address);
       expect((await store.readSettings()).defaultAddress, isNull);

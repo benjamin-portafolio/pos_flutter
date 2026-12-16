@@ -254,6 +254,22 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
           const Text(
             'Impresoras de esta instalación. Configuración local disponible en ambos modos.',
           ),
+          SwitchListTile(
+            title: const Text('Imprimir ticket automáticamente'),
+            subtitle: const Text(
+              'Al finalizar una venta, usar la impresora predeterminada. '
+              'Puedes imprimir manualmente desde el recibo.',
+            ),
+            value: settings.autoPrintSaleTicket,
+            onChanged: canEdit
+                ? (enabled) =>
+                      _save(() => controller.setAutoPrintSaleTicket(enabled))
+                : null,
+          ),
+          if (settings.autoPrintSaleTicket && settings.defaultAddress == null)
+            const Text(
+              'Elige una impresora predeterminada para la impresión automática.',
+            ),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: canEdit ? _add : null,

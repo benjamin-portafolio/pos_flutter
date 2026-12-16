@@ -54,6 +54,7 @@ class PrinterSettingsController {
           profile,
       ],
       defaultAddress: _settings.defaultAddress,
+      autoPrintSaleTicket: _settings.autoPrintSaleTicket,
     ),
   );
 
@@ -72,6 +73,7 @@ class PrinterSettingsController {
         name;
     return PrinterSettings(
       printers: _settings.printers.where((p) => p.destinationKey != normalized),
+      autoPrintSaleTicket: _settings.autoPrintSaleTicket,
       defaultAddress: _settings.defaultAddress == normalized
           ? null
           : _settings.defaultAddress,
@@ -79,8 +81,19 @@ class PrinterSettingsController {
   });
 
   Future<void> setDefault(String? address) => _save(
-    () =>
-        PrinterSettings(printers: _settings.printers, defaultAddress: address),
+    () => PrinterSettings(
+      printers: _settings.printers,
+      defaultAddress: address,
+      autoPrintSaleTicket: _settings.autoPrintSaleTicket,
+    ),
+  );
+
+  Future<void> setAutoPrintSaleTicket(bool enabled) => _save(
+    () => PrinterSettings(
+      printers: _settings.printers,
+      defaultAddress: _settings.defaultAddress,
+      autoPrintSaleTicket: enabled,
+    ),
   );
 
   Future<void> _save(PrinterSettings Function() next) => _serialize(() async {
