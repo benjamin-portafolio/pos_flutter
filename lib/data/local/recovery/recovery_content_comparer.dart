@@ -1,4 +1,5 @@
 import '../drift/customer_card_schema.dart';
+import '../drift/loyalty_schema.dart';
 import '../drift/supplier_order_schema.dart';
 import 'dart:io';
 import 'package:sqlite3/sqlite3.dart';
@@ -21,6 +22,7 @@ class RecoveryContentComparer {
         ...recoveryRevisionTables,
         ...supplierOrderTableNames,
         ...customerCardTableNames,
+        ...loyaltyTableNames,
         'recovery_local_state',
         'sqlite_sequence',
       ]) {
