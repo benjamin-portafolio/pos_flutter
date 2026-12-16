@@ -9,8 +9,9 @@ class ProductoDao extends DatabaseAccessor<AppDatabase>
 
   /// Igualdad textual sobre el código ya normalizado, sin cargar el catálogo.
   Future<List<ProductoCodigoBarrasRow>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  ) async {
+    String codigo, {
+    bool incluirInactivas = false,
+  }) async {
     final query =
         select(productVariants).join([
           innerJoin(products, products.id.equalsExp(productVariants.productId)),
@@ -20,8 +21,10 @@ class ProductoDao extends DatabaseAccessor<AppDatabase>
           ),
         ])..where(
           productVariants.barcode.equals(codigo) &
-              productVariants.active.equals(true) &
-              products.active.equals(true),
+              (incluirInactivas
+                  ? const Constant(true)
+                  : productVariants.active.equals(true) &
+                        products.active.equals(true)),
         );
     query.orderBy([
       OrderingTerm(expression: products.name.lower()),

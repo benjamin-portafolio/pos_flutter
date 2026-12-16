@@ -10,6 +10,7 @@ import 'tables/supplier_order_layouts.dart';
 import 'tables/supplier_order_layout_items.dart';
 import 'supplier_order_layout_schema.dart';
 import 'barcode_schema.dart';
+import 'barcode_reassignment_schema.dart';
 import 'supplier_order_schema.dart';
 import 'tables/supplier_orders.dart';
 import 'tables/supplier_order_items.dart';
@@ -83,7 +84,6 @@ import '../../../application/sync/projections/quotation_projection_store.dart';
 import '../../../application/sync/projections/quotation_projection.dart';
 import '../../../application/sync/projections/quotation_item_projection.dart';
 import '../../../application/sync/payloads/quotation_selection_snapshot.dart';
-
 
 part 'app_database.g.dart';
 part 'daos/sale_adjustment_dao.dart';
@@ -191,13 +191,19 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       for (final sql in [...barcodeTables, ...barcodeTriggers]) {
+        await customStatement(sql);
+      }
+      for (final name in ['barcode_claim_insert', 'barcode_claim_update']) {
+        await customStatement('DROP TRIGGER $name');
+      }
+      for (final sql in barcodeReassignmentTriggers) {
         await customStatement(sql);
       }
       for (final sql in supplierOrderTriggers) {

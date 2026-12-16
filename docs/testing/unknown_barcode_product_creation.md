@@ -46,3 +46,17 @@ con cámara o lector HID. Se conservan los pendientes físicos documentados.
 Los logs de esta sesión se conservan fuera del repositorio en
 `%TEMP%/pos-barcode-creation-20261021` (`barcode-verified.log`,
 `barcode-analyze-final.log` y `barcode-full-suite.log`).
+
+
+## Códigos de variantes inactivas (2026-12-16)
+
+Caja e Inventario muestran los propietarios anteriores y permiten seleccionar una
+variante existente o dar de alta un producto. No reactivan el origen. La confirmación
+es explícita; cancelar conserva catálogo y venta. El guardado y el agregado a la
+venta siguen siendo operaciones separadas. La regla incluye códigos generados.
+Si hay un propietario activo, se conserva el recorrido normal de venta/edición.
+
+Requiere SQLite v20 y, en server_sync, servidor actualizado con
+`AllowInactiveBarcodeReassignment1797379200000` y capacidad `barcode_reassignment_v1`.
+Historial, compatibilidad, verificación y estado de instalación:
+[inactive_barcode_reassignment.md](inactive_barcode_reassignment.md).

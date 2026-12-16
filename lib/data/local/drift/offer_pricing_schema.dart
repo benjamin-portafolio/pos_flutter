@@ -6,6 +6,7 @@ import 'recognized_supplier_order_layout_sql.dart';
 import 'recognized_compact_barcode_sql.dart';
 import 'recognized_barcode_date_tables.dart';
 import 'barcode_schema.dart';
+import 'barcode_reassignment_schema.dart';
 import 'recognized_schema_v13.dart';
 import 'supplier_order_schema.dart';
 import 'recognized_schema_v10.dart';
@@ -463,6 +464,7 @@ bool hasRecognizedCustomerCardSchema(Database db) {
     17,
     18,
     19,
+    20,
   ].contains(db.select('PRAGMA user_version').single['user_version'])) {
     return false;
   }
@@ -470,12 +472,28 @@ bool hasRecognizedCustomerCardSchema(Database db) {
   try {
     for (final ddl in [...recognizedCustomerCardSql, ...customerCardExtraSql]) {
       additions.execute(
-        db.select('PRAGMA user_version').single['user_version'] == 19
+        db.select('PRAGMA user_version').single['user_version'] >= 19
             ? ddl.replaceFirst('length(code) = 26', 'length(code) IN (14,26)')
             : ddl,
       );
     }
     final extra = _fingerprint(additions), actual = _fingerprint(db);
+    if (db.select('PRAGMA user_version').single['user_version'] == 20) {
+      for (var i = 0; i < barcodeReassignmentTriggers.length; i++) {
+        final name = barcodeReassignmentTriggerNames[i];
+        final expected = sha256
+            .convert(utf8.encode(_normalize(barcodeReassignmentTriggers[i])))
+            .toString();
+        if (actual[name] != expected) return false;
+        final original = barcodeTriggers.firstWhere(
+          (s) => s.startsWith('CREATE TRIGGER $name '),
+        );
+        actual[name] = sha256
+            .convert(utf8.encode(_normalize(original)))
+            .toString();
+      }
+    }
+
     if (!extra.entries.every((e) => actual[e.key] == e.value)) return false;
     actual.removeWhere((key, _) => extra.containsKey(key));
     if (db.select('PRAGMA user_version').single['user_version'] >= 18) {
@@ -592,7 +610,7 @@ Future<void> prepareAppDatabase(
   final db = sqlite3.open(file.path);
   try {
     if (current &&
-        db.select('PRAGMA user_version').single['user_version'] == 19) {
+        db.select('PRAGMA user_version').single['user_version'] == 20) {
       return;
     }
     // La reconstrucción de customer_cards conserva sus FK entrantes.
@@ -613,10 +631,7 @@ Future<void> prepareAppDatabase(
       }
       _validate(db);
       final version = db.select('PRAGMA user_version').single['user_version'];
-      if (version == 19) {
-        db.execute('COMMIT');
-        return;
-      }
+
       if (version < 11) {
         if (version == 8) _addOfferSchema(db);
         if (version != 10) {
@@ -646,9 +661,15 @@ Future<void> prepareAppDatabase(
           db.execute(ddl);
         }
       }
-      addShortCustomerCardSchema(db);
+      if (version < 19) addShortCustomerCardSchema(db);
+      for (final name in ['barcode_claim_insert', 'barcode_claim_update']) {
+        db.execute('DROP TRIGGER $name');
+      }
+      for (final ddl in barcodeReassignmentTriggers) {
+        db.execute(ddl);
+      }
       afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 19');
+      db.execute('PRAGMA user_version = 20');
       _validate(db);
       if (!hasRecognizedCustomerCardSchema(db)) {
         throw StateError('Esquema migrado inesperado.');

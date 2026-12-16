@@ -93,7 +93,7 @@ void main() {
           .single,
       1,
     );
-    expect(db.schemaVersion, 19);
+    expect(db.schemaVersion, 20);
     expect(await db.select(db.eventRefs).get(), isEmpty);
     expect(await db.eventDao.obtenerEventosPendientes(), isEmpty);
     final events = await db.select(db.events).get();
@@ -234,7 +234,7 @@ void main() {
               db: h.db,
               stateReader: DriftDatabaseStateReader(db: h.db),
             ).createSnapshot();
-            expect(snapshot!.schemaVersion, 19);
+            expect(snapshot!.schemaVersion, 20);
             expect(snapshot!.eventCount, populated ? 4 : 1);
             expect(snapshot!.lastLocalSequence, snapshot!.eventCount);
             expect(

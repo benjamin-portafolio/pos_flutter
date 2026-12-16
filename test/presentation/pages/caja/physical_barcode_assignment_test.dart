@@ -172,6 +172,95 @@ void main() {
     await settle(tester);
   }
 
+  for (final create in [false, true]) {
+    assignmentTest(
+      'HID reasigna código inactivo conservando historial, alta=$create',
+      (tester) async {
+        final id = f.variant('Café', 'Grande');
+        await tester.runAsync(() async {
+          await (f.h.db.update(f.h.db.productVariants)
+                ..where((v) => v.id.equals(id)))
+              .write(const ProductVariantsCompanion(active: Value(false)));
+        });
+        if (create) {
+          getIt.registerSingleton<CategoriaRepository>(
+            CategoriaRepositoryImpl(categoriaDao: f.h.db.categoriaDao),
+          );
+          getIt.registerSingleton<UnidadInventarioRepository>(
+            UnidadInventarioRepositoryImpl(unitDao: f.h.db.unitDao),
+          );
+          getIt.registerSingleton<ProveedorRepository>(
+            ProveedorRepositoryImpl(f.h.db.proveedorDao),
+          );
+          getIt.registerSingleton<RecursoInventarioRepository>(
+            RecursoInventarioRepositoryImpl(inventoryDao: f.h.db.inventoryDao),
+          );
+          getIt.registerSingleton<AppConfigController>(f.h.tracking.config);
+        }
+        await open(tester);
+        await send(tester, '002');
+        await settle(tester);
+        expect(
+          find.textContaining(
+            'Producto: Café. Variante: Grande (variante inactiva)',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Dar de alta un producto'), findsOneWidget);
+        expect(find.text('Asignar a una variante existente'), findsOneWidget);
+        if (create) {
+          await tester.tap(find.text('Dar de alta un producto'));
+          await settle(tester);
+          await tester.enterText(
+            find.byKey(const Key('article_name_field')),
+            'Reasignado nuevo',
+          );
+          await tester.tap(find.byKey(const Key('article_variant_card_0')));
+          await settle(tester);
+          await tester.enterText(
+            find.byKey(const Key('variant_sale_price_field')),
+            '20',
+          );
+          await tester.tap(find.byKey(const Key('save_variant_button')));
+          await settle(tester);
+          await tester.tap(find.byKey(const Key('save_article_button')));
+          await settle(tester);
+        } else {
+          await select(tester, f.variant('Agua', null));
+          await confirm(tester);
+        }
+        await tester.runAsync(() async {
+          expect(
+            (await f.h.db.select(f.h.db.productVariants).get())
+                .singleWhere((v) => v.id == id)
+                .active,
+            isFalse,
+          );
+          final active = (await f.products.buscarVariantesPorCodigoBarras(
+            '002',
+          )).single;
+          expect(active.varianteId, isNot(id));
+          expect(active.nombreProducto, create ? 'Reasignado nuevo' : 'Agua');
+          final claims = await f.h.db
+              .customSelect(
+                "SELECT variant_id FROM barcode_local_claims WHERE barcode='002'",
+              )
+              .get();
+          expect(claims.map((r) => r.read<String>('variant_id')).toSet(), {
+            id,
+            active.varianteId,
+          });
+          expect(
+            (await drafts.watchCurrentDraft().first)!.items.map(
+              (i) => i.variantId,
+            ),
+            contains(active.varianteId),
+          );
+        });
+      },
+    );
+  }
+
   for (final scenario in [
     (false, false, false),
     (true, false, false),
@@ -555,9 +644,9 @@ void main() {
       await settle(tester);
       await select(tester, f.variant('Agua', null));
       await send(tester, '003', offstage: true);
-      expect(f.lookups, ['00042']);
+      expect(f.lookups, ['00042', '00042']);
       await confirm(tester);
-      expect(f.lookups, ['00042', '00042', '001']);
+      expect(f.lookups, ['00042', '00042', '00042', '001']);
       expect(input(tester).focusNode!.hasFocus, isTrue);
       final sale = (await tester.runAsync(
         () => drafts.watchCurrentDraft().first,

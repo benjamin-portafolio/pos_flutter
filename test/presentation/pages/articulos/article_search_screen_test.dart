@@ -483,8 +483,9 @@ class _Products implements ProductoRepository {
 
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  ) async => const [];
+    String codigo, {
+    bool incluirInactivas = false,
+  }) async => const [];
 
   _Products(this.stream);
   final Stream<List<ArticuloListado>> Function() stream;

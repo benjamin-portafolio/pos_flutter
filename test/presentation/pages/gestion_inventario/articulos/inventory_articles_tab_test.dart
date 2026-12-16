@@ -644,8 +644,9 @@ Future<void> _openAndSelectCategory(
 class _FakeProductoRepository extends FakeProductoRepository {
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  ) async => const [];
+    String codigo, {
+    bool incluirInactivas = false,
+  }) async => const [];
 
   @override
   Future<ArticuloDetalle?> obtenerDetalle(String productoId) async => null;
@@ -700,8 +701,9 @@ class _FakeProductoRepository extends FakeProductoRepository {
 class _SequencedProductoRepository extends FakeProductoRepository {
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  ) async => const [];
+    String codigo, {
+    bool incluirInactivas = false,
+  }) async => const [];
 
   @override
   Future<ArticuloDetalle?> obtenerDetalle(String productoId) async => null;

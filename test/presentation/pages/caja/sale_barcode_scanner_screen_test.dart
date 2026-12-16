@@ -375,13 +375,51 @@ void main() {
   });
 
   scannerTest(
+    'variante inactiva informa propietario sin alta ni reactivación',
+    (tester) async {
+      await tester.runAsync(() async {
+        await (fixture.db.update(
+          fixture.db.productVariants,
+        )..where((v) => v.id.equals('A'))).write(
+          const ProductVariantsCompanion(
+            active: Value(false),
+            name: Value('Mayoreo'),
+            nameKey: Value('mayoreo'),
+          ),
+        );
+      });
+      await open(tester);
+      await emit(tester, ['001']);
+      expect(
+        find.textContaining('Variante: Mayoreo (variante inactiva)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Producto:'), findsOneWidget);
+      expect(find.text('Asignar a una variante existente'), findsOneWidget);
+      expect(find.text('Dar de alta un producto'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await settle(tester);
+      expect(fixture.commands.attempts, isEmpty);
+      await expectNoWrites(tester);
+      await tester.runAsync(() async {
+        expect(
+          (await fixture.db.select(fixture.db.productVariants).get())
+              .singleWhere((v) => v.id == 'A')
+              .active,
+          isFalse,
+        );
+      });
+    },
+  );
+
+  scannerTest(
     'desconocido, incompatible, varios códigos e inactivos no escriben',
     (tester) async {
       await open(tester);
       await emit(tester, ['999']);
       await emit(tester, ['999']);
       expect(find.text('Código no encontrado'), findsOneWidget);
-      expect(fixture.products.lookups, ['999']);
+      expect(fixture.products.lookups, ['999', '999']);
       expect(find.text('Dar de alta un producto'), findsOneWidget);
       await tester.tap(find.text('Cancelar'));
       await settle(tester);
@@ -403,7 +441,8 @@ void main() {
         ),
       );
       await emit(tester, ['001']);
-      expect(find.text('Código no encontrado'), findsOneWidget);
+      expect(find.textContaining('producto inactivo'), findsOneWidget);
+      expect(find.text('Dar de alta un producto'), findsOneWidget);
       await tester.tap(find.text('Cancelar'));
       await settle(tester);
       expect(fixture.commands.attempts, isEmpty);
@@ -1439,12 +1478,16 @@ class _Products extends ProductoRepositoryImpl {
 
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String code,
-  ) async {
+    String code, {
+    bool incluirInactivas = false,
+  }) async {
     lookups.add(code);
     await lookupGate?.future;
     if (failure case final error?) throw error;
-    return super.buscarVariantesPorCodigoBarras(code);
+    return super.buscarVariantesPorCodigoBarras(
+      code,
+      incluirInactivas: incluirInactivas,
+    );
   }
 }
 

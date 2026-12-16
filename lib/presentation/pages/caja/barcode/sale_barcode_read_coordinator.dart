@@ -66,9 +66,30 @@ class SaleBarcodeReadCoordinator {
               : SaleBarcodeReadOutcome.customerNotSelected,
         );
       }
-      final candidates = await _products.buscarVariantesPorCodigoBarras(code);
+      final matches = await _products.buscarVariantesPorCodigoBarras(
+        code,
+        incluirInactivas: true,
+      );
+      final candidates = matches.where((match) => match.disponible).toList();
       await waitUntilReady?.call();
       if (!canContinue()) return result(SaleBarcodeReadOutcome.interrupted);
+      if (candidates.isEmpty &&
+          matches.isNotEmpty &&
+          assignUnknownCode == null) {
+        final owners = matches
+            .map((match) {
+              final variant = match.nombreVariante ?? 'Sin nombre';
+              final state = match.varianteActiva
+                  ? 'producto inactivo'
+                  : 'variante inactiva';
+              return 'Producto: ${match.nombreProducto}. Variante: $variant ($state).';
+            })
+            .join('\n');
+        throw StateError(
+          'El código $code pertenece a:\n$owners\n'
+          'No se puede dar de alta como nuevo. No se ha reactivado ni agregado a la venta.',
+        );
+      }
       if (candidates.isEmpty && assignUnknownCode == null) {
         return result(SaleBarcodeReadOutcome.notFound);
       }

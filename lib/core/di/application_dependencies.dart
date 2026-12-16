@@ -989,7 +989,14 @@ void registerApplicationDependencies(
     () => SystemBarcodePrintOutput(),
   );
   getIt.registerLazySingleton<BarcodeProvenanceStore>(
-    () => DriftBarcodeProvenanceStore(getIt<AppDatabase>()),
+    () => DriftBarcodeProvenanceStore(
+      getIt<AppDatabase>(),
+      requireReassignment: () =>
+          getIt<SupplierReplenishmentAvailability>().requireCompatible(
+            capability: 'barcode_reassignment_v1',
+            operation: 'reasignar códigos de variantes inactivas',
+          ),
+    ),
   );
   getIt.registerLazySingleton<BarcodeGenerationService>(
     () => BarcodeGenerationService(

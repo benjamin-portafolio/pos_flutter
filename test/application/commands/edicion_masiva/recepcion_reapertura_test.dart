@@ -195,7 +195,7 @@ void main() {
             db = AppDatabase();
             expect(await fotoRecepcion(db), before);
             expect(await appDatabaseShouldPreserveRestoredDatabase(), isTrue);
-            expect(db.schemaVersion, 19);
+            expect(db.schemaVersion, 20);
           } finally {
             await snapshot.file.parent.delete(recursive: true);
           }

@@ -140,6 +140,20 @@ void main() {
         null,
       ]);
       expect(candidates.map((c) => c.productoId), ['A', 'A', 'B']);
+      final all = await repository.buscarVariantesPorCodigoBarras(
+        ' ０００００１ ',
+        incluirInactivas: true,
+      );
+      expect(all, hasLength(5));
+      final inactive = all.singleWhere((v) => v.varianteId == 'inactive');
+      expect(inactive.productoActivo, isTrue);
+      expect(inactive.varianteActiva, isFalse);
+      expect(inactive.disponible, isFalse);
+      final hidden = all.singleWhere((v) => v.varianteId == 'inactive-product');
+      expect(hidden.productoActivo, isFalse);
+      expect(hidden.varianteActiva, isTrue);
+      expect(hidden.disponible, isFalse);
+
       await db.productoDao.actualizarProducto(
         'A',
         const ProductsCompanion(active: Value(false)),

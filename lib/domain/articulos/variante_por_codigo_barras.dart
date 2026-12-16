@@ -1,7 +1,7 @@
 import '../inventario/unidad_inventario.dart';
 import 'sale_configuration.dart';
 
-/// Candidato activo de una consulta exacta; un código puede tener varios.
+/// Coincidencia de una consulta exacta; un código puede tener varias.
 class VariantePorCodigoBarras {
   const VariantePorCodigoBarras({
     required this.productoId,
@@ -12,7 +12,13 @@ class VariantePorCodigoBarras {
     required this.precioVentaMenor,
     required this.saleConfiguration,
     required this.unidadVenta,
+    this.productoActivo = true,
+    this.varianteActiva = true,
   });
+
+  final bool productoActivo;
+  final bool varianteActiva;
+  bool get disponible => productoActivo && varianteActiva;
 
   final String productoId;
   final String varianteId;

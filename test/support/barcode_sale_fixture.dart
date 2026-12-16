@@ -161,11 +161,15 @@ class _Products extends ProductoRepositoryImpl {
 
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String code,
-  ) async {
+    String code, {
+    bool incluirInactivas = false,
+  }) async {
     fixture.lookups.add(code);
     await fixture.beforeLookup?.call(code);
-    return super.buscarVariantesPorCodigoBarras(code);
+    return super.buscarVariantesPorCodigoBarras(
+      code,
+      incluirInactivas: incluirInactivas,
+    );
   }
 }
 

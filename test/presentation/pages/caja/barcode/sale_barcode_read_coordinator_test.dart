@@ -225,17 +225,121 @@ void main() {
     },
   );
 
-  test('consulta omite producto o variante inactivos', () async {
-    await (fixture.db.update(fixture.db.products)
-          ..where((row) => row.id.equals('product-A')))
-        .write(const ProductsCompanion(active: Value(false)));
-    await (fixture.db.update(fixture.db.productVariants)
-          ..where((row) => row.id.equals('B')))
-        .write(const ProductVariantsCompanion(active: Value(false)));
-    expect((await read('001')).outcome, SaleBarcodeReadOutcome.notFound);
-    expect((await read('002')).outcome, SaleBarcodeReadOutcome.notFound);
-    await fixture.expectNoWrites();
-  });
+  test(
+    'consulta informa producto o variante inactivos sin ofrecer alta',
+    () async {
+      await (fixture.db.update(fixture.db.products)
+            ..where((row) => row.id.equals('product-A')))
+          .write(const ProductsCompanion(active: Value(false)));
+      await (fixture.db.update(fixture.db.productVariants)
+            ..where((row) => row.id.equals('B')))
+          .write(const ProductVariantsCompanion(active: Value(false)));
+      for (final code in ['001', '002']) {
+        await expectLater(
+          read(code),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'propietario inactivo',
+              allOf(
+                contains('Producto: ${code == '001' ? 'A' : 'B'}'),
+                contains(
+                  code == '001' ? 'producto inactivo' : 'variante inactiva',
+                ),
+                contains('No se ha reactivado'),
+              ),
+            ),
+          ),
+        );
+      }
+      expect(
+        (await fixture.db.select(fixture.db.products).get())
+            .singleWhere((p) => p.id == 'product-A')
+            .active,
+        isFalse,
+      );
+      expect(
+        (await fixture.db.select(fixture.db.productVariants).get())
+            .singleWhere((v) => v.id == 'B')
+            .active,
+        isFalse,
+      );
+      await fixture.expectNoWrites();
+    },
+  );
+
+  test(
+    'inactivo abre opciones de reasignación y cancelar no escribe',
+    () async {
+      await (fixture.db.update(fixture.db.productVariants)
+            ..where((v) => v.id.equals('A')))
+          .write(const ProductVariantsCompanion(active: Value(false)));
+      var calls = 0;
+      final result = await read(
+        '001',
+        assign: (code) async {
+          calls++;
+          expect(code, '001');
+          return null;
+        },
+      );
+      expect(calls, 1);
+      expect(result.outcome, SaleBarcodeReadOutcome.selectionCancelled);
+      await fixture.expectNoWrites();
+    },
+  );
+
+  test(
+    'coincidencia activa conserva venta aunque haya otra inactiva',
+    () async {
+      await (fixture.db.update(fixture.db.productVariants)
+            ..where((v) => v.id.equals('C')))
+          .write(const ProductVariantsCompanion(active: Value(false)));
+      final result = await read('003');
+      expect(result.outcome, SaleBarcodeReadOutcome.added);
+      expect(result.candidate!.varianteId, 'D');
+    },
+  );
+
+  for (final mode in AppMode.values) {
+    test(
+      'varios propietarios inactivos se informan sin cambiar la venta en ${mode.name}',
+      () async {
+        fixture.config.update(AppConfig.initial.copyWith(mode: mode));
+        await read('001');
+        final before = await fixture.draft;
+        final eventsBefore = await fixture.db.select(fixture.db.events).get();
+        await (fixture.db.update(fixture.db.productVariants)
+              ..where((v) => v.id.isIn(['C', 'D'])))
+            .write(const ProductVariantsCompanion(active: Value(false)));
+        await expectLater(
+          read('003'),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'propietarios',
+              allOf(
+                contains('Producto: C.'),
+                contains('Producto: D.'),
+                contains('variante inactiva'),
+              ),
+            ),
+          ),
+        );
+        final after = (await fixture.draft)!;
+        expect(after.id, before!.id);
+        expect(after.lastEventId, before.lastEventId);
+        expect(after.version, before.version);
+        expect(after.totalMinor, before.totalMinor);
+        expect(
+          after.items.map((i) => i.variantId),
+          before.items.map((i) => i.variantId),
+        );
+        expect(await fixture.db.select(fixture.db.events).get(), eventsBefore);
+        expect(fixture.attempts, hasLength(1));
+      },
+    );
+  }
 
   test('varias coincidencias agregan exclusivamente la seleccionada', () async {
     final result = await read(

@@ -82,13 +82,15 @@ class _InventoryBarcodeFlowScreenState
       _error = null;
     });
     try {
-      final matches = await widget.repository.buscarVariantesPorCodigoBarras(
+      final allMatches = await widget.repository.buscarVariantesPorCodigoBarras(
         _code!,
+        incluirInactivas: true,
       );
+      final matches = allMatches.where((v) => v.disponible).toList();
       if (!mounted || !_active) return;
       setState(() => _busy = false);
       if (matches.isEmpty) {
-        await _offerAssignment();
+        await _offerAssignment(allMatches);
         return;
       }
       final match = matches.length == 1
@@ -127,10 +129,13 @@ class _InventoryBarcodeFlowScreenState
     }
   }
 
-  Future<void> _offerAssignment() async {
+  Future<void> _offerAssignment(
+    List<VariantePorCodigoBarras> inactiveOwners,
+  ) async {
     final action = await showDialog<UnknownBarcodeAction>(
       context: context,
-      builder: (_) => UnknownBarcodeDialog(code: _code!),
+      builder: (_) =>
+          UnknownBarcodeDialog(code: _code!, inactiveOwners: inactiveOwners),
     );
     if (!mounted || !_active) return;
     if (action == UnknownBarcodeAction.create) {

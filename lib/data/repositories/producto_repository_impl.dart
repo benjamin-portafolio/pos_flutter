@@ -67,14 +67,20 @@ class ProductoRepositoryImpl implements ProductoRepository {
 
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  ) async {
+    String codigo, {
+    bool incluirInactivas = false,
+  }) async {
     final normalized = CodigoBarras.fromInput(codigo).value;
     if (normalized == null) return const [];
-    final rows = await _productoDao.buscarVariantesPorCodigoBarras(normalized);
+    final rows = await _productoDao.buscarVariantesPorCodigoBarras(
+      normalized,
+      incluirInactivas: incluirInactivas,
+    );
     return List.unmodifiable(
       rows.map(
         (row) => VariantePorCodigoBarras(
+          productoActivo: row.producto.active,
+          varianteActiva: row.variante.active,
           productoId: row.producto.id,
           varianteId: row.variante.id,
           nombreProducto: row.producto.name,

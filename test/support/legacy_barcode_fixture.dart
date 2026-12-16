@@ -1,5 +1,4 @@
 import 'package:pos_flutter/data/local/drift/app_database.dart';
-import 'package:pos_flutter/data/local/drift/barcode_schema.dart';
 
 /// Test-only pre-migration fixture. New commands must never use this path.
 /// Preserves deliberately duplicated historical barcodes for reader regressions.
@@ -11,6 +10,11 @@ Future<T> seedLegacyBarcodeFixture<T>(
   if ((_legacyDepth[db] ?? 0) > 0) return seed();
   _legacyDepth[db] = 1;
   await db.customSelect('SELECT 1').get();
+  final guards = await db
+      .customSelect(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name LIKE 'barcode_%'",
+      )
+      .get();
   for (final name in [
     'barcode_block_exclusive',
     'barcode_claim_insert',
@@ -31,8 +35,8 @@ Future<T> seedLegacyBarcodeFixture<T>(
     return result;
   } finally {
     _legacyDepth[db] = 0;
-    for (final ddl in barcodeTriggers) {
-      await db.customStatement(ddl);
+    for (final guard in guards) {
+      await db.customStatement(guard.read<String>('sql'));
     }
   }
 }

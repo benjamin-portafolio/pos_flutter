@@ -257,8 +257,9 @@ class _Categories implements CategoriaRepository {
 class _Products extends FakeProductoRepository {
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  ) async => const [];
+    String codigo, {
+    bool incluirInactivas = false,
+  }) async => const [];
 
   _Products(this.stream);
   final Stream<List<ArticuloListado>> stream;

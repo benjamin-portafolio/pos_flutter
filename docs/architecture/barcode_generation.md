@@ -107,7 +107,20 @@ La migración no cambia estados de entrega ni promueve historia standalone a syn
 No hay un índice único retroactivo sobre barcode. La migración conserva duplicados,
 asigna unknown y registra propietarios históricos de variantes, incluidas inactivas
 y códigos reemplazados en before/after de eventos. Pueden conservar su código al
-editar otros datos; una nueva variante no puede tomar un código ocupado o retirado.
+editar otros datos. Una nueva variante no puede tomar un código de otra variante
+activa. Desde SQLite v20 y AllowInactiveBarcodeReassignment1797379200000, un código
+que todavía figura en una variante inactiva puede reasignarse si no existe otro
+propietario activo (considerando también la actividad del producto). Se conservan
+las asociaciones históricas y los eventos; no se reactiva el origen. Una reserva
+histórica sin variante que conserve el código no se libera automáticamente.
+
+Esto incluye códigos generados: se conservan la fecha de emisión, la procedencia y
+first_variant_id como primer propietario, y se acredita el nuevo propietario en
+claims. El bloqueo transaccional PostgreSQL permite un único nuevo ganador. La
+API publica barcode_reassignment_v1 solo con la migración instalada; Flutter
+comprueba la capacidad almacenada por endpoint antes de capturar la reasignación
+en server_sync. Standalone no consulta capacidades ni red. Ver
+[pruebas de reasignación](../testing/inactive_barcode_reassignment.md).
 La primera asignación de una emisión no se libera al retirarla. Los prefijos
 internos 2900/2901 de 32 dígitos están protegidos frente a captura manual/importación,
 pero no acreditan generated. La base de edición del producto evita sobrescrituras

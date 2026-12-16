@@ -13,10 +13,12 @@ abstract interface class ProductoRepository {
 
   /// Coincidencias exactas normalizadas con CodigoBarras, conservando ceros.
   /// Vacío devuelve cero candidatos; una entrada incompatible lanza ArgumentError.
-  /// Solo incluye productos y variantes activos; no presupone unicidad.
+  /// Por defecto solo incluye productos y variantes activos; no presupone unicidad.
+  /// Incluir inactivas permite informar su propietario sin habilitar su venta.
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  );
+    String codigo, {
+    bool incluirInactivas = false,
+  });
 
   Future<ArticuloDetalle?> obtenerDetalle(String productoId);
 

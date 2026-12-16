@@ -34,9 +34,23 @@ class SaleBarcodeAssignmentFlow {
         ModalRoute.of(context)?.isCurrent == true;
 
     if (!active()) return null;
+    final matchesBefore = await repository.buscarVariantesPorCodigoBarras(
+      code,
+      incluirInactivas: true,
+    );
+    if (!context.mounted || !active()) return null;
+    if (matchesBefore.any((v) => v.disponible)) {
+      throw StateError(
+        'El código ya pertenece a una variante activa. Vuelve a leerlo.',
+      );
+    }
     final action = await showDialog<UnknownBarcodeAction>(
       context: context,
-      builder: (_) => UnknownBarcodeDialog(code: code, forSale: true),
+      builder: (_) => UnknownBarcodeDialog(
+        code: code,
+        forSale: true,
+        inactiveOwners: matchesBefore,
+      ),
     );
     if (!context.mounted || !active()) return null;
     if (action == UnknownBarcodeAction.create) {

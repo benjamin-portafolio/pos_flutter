@@ -707,8 +707,9 @@ class _FakeCategoriaRepository implements CategoriaRepository {
 class _FakeProductoRepository extends FakeProductoRepository {
   @override
   Future<List<VariantePorCodigoBarras>> buscarVariantesPorCodigoBarras(
-    String codigo,
-  ) async => const [];
+    String codigo, {
+    bool incluirInactivas = false,
+  }) async => const [];
 
   // Un controlador sin oyentes también debe poder cerrarse en tearDown.
   _FakeProductoRepository()
