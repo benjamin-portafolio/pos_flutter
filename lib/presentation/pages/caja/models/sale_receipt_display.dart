@@ -6,6 +6,8 @@ import '../../../../application/tickets/ticket_document.dart';
 class SaleReceiptDisplay {
   const SaleReceiptDisplay(this.sale, {this.businessName});
 
+  static const _footer = 'Si no recibes tu ticket, tu compra es gratis.';
+
   final ConfirmedSale sale;
   final String? businessName;
   String get paymentLabel => switch (sale.paymentMethod) {
@@ -71,6 +73,7 @@ class SaleReceiptDisplay {
     ],
     itemRows: itemRows,
     totals: totals,
+    footer: _footer,
   );
 
   String get semanticLabel => [
@@ -84,5 +87,6 @@ class SaleReceiptDisplay {
     for (final row in itemRows)
       '${row[0]}, precio ${row[1]}, cantidad ${row[2]}, importe ${row[3]}',
     for (final total in totals) '${total.$1}: ${total.$2}',
+    _footer,
   ].join('\n');
 }

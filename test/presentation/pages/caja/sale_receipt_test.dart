@@ -151,6 +151,11 @@ void main() {
     expect(receipt.semanticLabel, contains(receipt.sale.id));
     expect(receipt.semanticLabel, contains('MXN'));
     expect(receipt.semanticLabel, isNot(contains('MRP')));
+    expect(
+      receipt.ticket.footer,
+      'Si no recibes tu ticket, tu compra es gratis.',
+    );
+    expect(receipt.semanticLabel, endsWith(receipt.ticket.footer!));
   });
 
   test(
