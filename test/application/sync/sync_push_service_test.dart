@@ -419,6 +419,99 @@ void main() {
   }
 
   test(
+    'un fallo pendiente permite enviar independientes y conserva dependientes',
+    () async {
+      for (final event in [
+        _localCategoriaCreada(),
+        _localProductoCreado(),
+        _localEspacioEvent(),
+      ]) {
+        await localEventStore.appendAndApply(
+          event,
+          refs: [
+            LocalEventRef.affects(
+              refType: event.aggregateType,
+              refId: event.aggregateId,
+            ),
+            if (event.aggregateType == 'product')
+              const LocalEventRef.uses(
+                refType: 'category',
+                refId: 'category_1',
+              ),
+          ],
+        );
+      }
+      final service = SyncPushService(
+        syncPersistence: syncPersistence,
+        endpointConfig: SyncEndpointConfig(
+          initialBaseUrl: 'http://localhost:3000',
+        ),
+        conflictProjectionCleaner: SyncConflictProjectionCleaner(
+          espacioProjectionStore: espacioProjectionStore,
+          categoriaProjectionStore: categoriaProjectionStore,
+          productoProjectionStore: productoProjectionStore,
+          categoriaConflictProjectionRestorer:
+              CategoriaConflictProjectionRestorer(categoriaProjectionStore),
+          categoriaMovidaConflictProjectionRestorer:
+              CategoriaMovidaConflictProjectionRestorer(
+                categoriaProjectionStore,
+              ),
+        ),
+        client: MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect((body['events'] as List).map((e) => e['event_id']), [
+            'local_category_created',
+            'local_event_1',
+          ]);
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'event_id': 'local_category_created',
+                  'status': 'pending',
+                  'reason': 'Error interno; se conserva pendiente.',
+                },
+                {
+                  'event_id': 'local_event_1',
+                  'status': 'accepted',
+                  'server_sequence': 50,
+                  'created_at_server': '2026-12-17T13:00:00.000Z',
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      final report = await service.pushPendingEvents();
+      expect(report.synced, 1);
+      expect(report.pending, 2);
+      expect(report.conflicts, 0);
+      final category = (await syncPersistence.eventById(
+        'local_category_created',
+      ))!;
+      expect(category.deliveryStatus, 'pending');
+      expect(category.rejectionReason, contains('Error interno'));
+      expect(category.serverSequence, isNull);
+      expect(
+        (await syncPersistence.eventById(
+          'local_product_created',
+        ))!.deliveryStatus,
+        'pending',
+      );
+      expect(
+        (await syncPersistence.eventById('local_event_1'))!.deliveryStatus,
+        'delivered',
+      );
+      expect(await categoriaProjectionStore.findById('category_1'), isNotNull);
+      expect(
+        await productoProjectionStore.findProductById('product_1'),
+        isNotNull,
+      );
+    },
+  );
+
+  test(
     'duplicate con original_sync_status conflict no marca delivered',
     () async {
       await localEventStore.appendAndApply(
