@@ -31,8 +31,11 @@ void main() {
       final display = QuotationDisplay(
         sampleQuotation(),
         sampleEstimate(sampleQuotation()),
+        businessName: 'Mi negocio',
       );
       final ticket = display.ticket;
+      expect(ticket.businessName, 'Mi negocio');
+      expect(display.semanticLabel, startsWith('Mi negocio\n'));
       expect(ticket.title, 'COTIZACIÓN');
       expect(ticket.identifier, 'Cotización # quotation-1');
       expect(ticket.date, '05/10/2026 09:30');

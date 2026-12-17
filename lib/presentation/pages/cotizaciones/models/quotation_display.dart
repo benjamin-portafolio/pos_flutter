@@ -7,7 +7,8 @@ import '../../caja/models/sale_draft_display.dart';
 
 /// Combina selección durable y estimación temporal, sin persistir importes.
 class QuotationDisplay {
-  const QuotationDisplay(this.quotation, this.estimate);
+  const QuotationDisplay(this.quotation, this.estimate, {this.businessName});
+  final String? businessName;
   final Quotation quotation;
   final QuotationEstimate estimate;
 
@@ -65,6 +66,7 @@ class QuotationDisplay {
   }
 
   TicketDocument get ticket => TicketDocument(
+    businessName: businessName,
     title: 'COTIZACIÓN',
     identifier: 'Cotización # ${quotation.id}',
     date: date,
@@ -84,6 +86,7 @@ class QuotationDisplay {
   );
 
   String get semanticLabel => [
+    ?businessName,
     'COTIZACIÓN ${quotation.id}',
     'Fecha de creación: $date',
     currentPrices,

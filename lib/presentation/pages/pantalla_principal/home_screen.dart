@@ -1,3 +1,5 @@
+import '../../../application/config/app_config.dart';
+import '../../../application/config/app_config_controller.dart';
 import 'server_connection_indicator.dart';
 import 'dart:async';
 import '../../../application/reports/reports_access_service.dart';
@@ -159,11 +161,15 @@ class _HomeScreenState extends State<HomeScreen> {
     child: Scaffold(
       key: _scaffold,
       appBar: AppBar(
-        title: Text(switch (_currentIndex) {
-          3 => 'Artículos',
-          4 => 'Gestión de clientes',
-          _ => 'PASTOR',
-        }),
+        title: StreamBuilder<AppConfig>(
+          initialData: getIt<AppConfigController>().config,
+          stream: getIt<AppConfigController>().changes,
+          builder: (context, snapshot) => Text(switch (_currentIndex) {
+            3 => 'Artículos',
+            4 => 'Gestión de clientes',
+            _ => snapshot.data!.businessName,
+          }),
+        ),
         leading: IconButton(
           tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
           icon: const Icon(Icons.menu),

@@ -2,6 +2,7 @@
 class TicketDocument {
   TicketDocument({
     required this.title,
+    this.businessName,
     required this.identifier,
     required this.date,
     this.dateLabel = 'Fecha',
@@ -17,6 +18,9 @@ class TicketDocument {
        summary = summary == null ? null : List.unmodifiable(summary);
 
   final String title, identifier, date, dateLabel, currency;
+
+  /// Nombre comercial vigente al preparar el documento para compartir/imprimir.
+  final String? businessName;
   final List<String> details;
   final List<String>? summary;
   final List<List<String>> itemRows;

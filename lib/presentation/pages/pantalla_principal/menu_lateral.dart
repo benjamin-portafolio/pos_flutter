@@ -37,39 +37,51 @@ class MenuLateral extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: [
           // Encabezado
-          Container(
-            color: Colors.blue,
-            padding: EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          StreamBuilder<AppConfig>(
+            initialData: getIt<AppConfigController>().config,
+            stream: getIt<AppConfigController>().changes,
+            builder: (context, snapshot) {
+              final name = snapshot.data!.businessName;
+              return Container(
+                color: Colors.blue,
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      backgroundColor: Colors.white,
-                      child: Text("P", style: TextStyle(color: Colors.black)),
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text("PASTOR", style: TextStyle(color: Colors.white)),
-                          Text(
-                            "+524341548804",
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: Colors.white,
+                          child: Text(
+                            name.trim().isEmpty
+                                ? ''
+                                : name.trim().characters.first.toUpperCase(),
+                            style: TextStyle(color: Colors.black),
                           ),
-                        ],
-                      ),
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name, style: TextStyle(color: Colors.white)),
+                              Text(
+                                "+524341548804",
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.edit, color: Colors.white),
+                      ],
                     ),
-                    Icon(Icons.edit, color: Colors.white),
                   ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
           ServerConnectionIndicator(
             openRoute: (builder) => _openMenuRoute<void>(

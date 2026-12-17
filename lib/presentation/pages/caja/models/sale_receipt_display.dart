@@ -2,11 +2,12 @@ import '../../../../domain/ventas/confirmed_sale.dart';
 import 'sale_draft_display.dart';
 import '../../../../application/tickets/ticket_document.dart';
 
-/// Datos de presentación tomados exclusivamente del cobro conservado.
+/// Cobro conservado con el nombre comercial vigente al preparar el recibo.
 class SaleReceiptDisplay {
-  const SaleReceiptDisplay(this.sale);
+  const SaleReceiptDisplay(this.sale, {this.businessName});
 
   final ConfirmedSale sale;
+  final String? businessName;
   String get paymentLabel => switch (sale.paymentMethod) {
     'cash' => 'Efectivo',
     'transfer' => 'Transferencia',
@@ -53,6 +54,7 @@ class SaleReceiptDisplay {
   ];
 
   TicketDocument get ticket => TicketDocument(
+    businessName: businessName,
     title: 'RECIBO DE VENTA',
     identifier: 'Recibo # ${sale.id}',
     date: date,
@@ -72,6 +74,7 @@ class SaleReceiptDisplay {
   );
 
   String get semanticLabel => [
+    ?businessName,
     'Recibo ${sale.id}',
     'Fecha: $date',
     if (sale.paymentReference != null) 'Referencia: ${sale.paymentReference}',

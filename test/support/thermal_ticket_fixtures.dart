@@ -17,7 +17,11 @@ PrinterProfile thermalProfile({
   supportsCut: cut,
 );
 
-TicketDocument thermalDocument({int lines = 3}) => TicketDocument(
+TicketDocument thermalDocument({
+  int lines = 3,
+  String? businessName,
+}) => TicketDocument(
+  businessName: businessName,
   title: 'RECIBO DE VENTA',
   identifier: 'Recibo # térmico-123',
   date: '09/10/2026 12:34',

@@ -72,6 +72,9 @@ class TicketImageGenerator {
       y += height;
     }
 
+    if (ticket.businessName case final name?) {
+      text(name, bold: true, size: 22);
+    }
     text(ticket.title, bold: true, size: 20);
     text(ticket.identifier, size: 13);
     row(

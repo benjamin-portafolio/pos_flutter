@@ -128,6 +128,9 @@ class ThermalTicketRenderer {
     final narrow = profile.paper == PrinterPaper.mm58 || content < 480;
     final itemSize = narrow ? 20.0 : 22.0;
     yield _Block.space(8);
+    if (ticket.businessName case final name?) {
+      yield text(name, bold: true, size: 30);
+    }
     yield text(ticket.title, bold: true, size: 28);
     yield text(ticket.identifier, size: 20);
     yield row(

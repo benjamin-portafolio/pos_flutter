@@ -1,3 +1,5 @@
+import '../../../application/config/app_config.dart';
+import '../../../application/config/app_config_controller.dart';
 import '../gestion_clientes/customer_cards/customer_loyalty_panel.dart';
 import '../ajustes/sale_incident_action.dart';
 import 'dart:typed_data';
@@ -52,6 +54,9 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
       .watchSales();
   // Keep the one-attempt guard when receipt loading changes the widget tree.
   final _printActionKey = GlobalKey();
+  late final String _businessName = getIt.isRegistered<AppConfigController>()
+      ? getIt<AppConfigController>().config.businessName
+      : AppConfig.defaultBusinessName;
   SaleReceiptDisplay? _receipt;
   Future<Uint8List>? _image;
   bool _sharing = false;
@@ -189,7 +194,10 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
           }
           // Los datos del cobro son inmutables; cambios en su estado de
           // entrega no necesitan volver a dibujar la imagen.
-          final receipt = _receipt ??= SaleReceiptDisplay(sale);
+          final receipt = _receipt ??= SaleReceiptDisplay(
+            sale,
+            businessName: _businessName,
+          );
           _image ??= SaleReceiptImageGenerator().generate(receipt);
           return FutureBuilder<Uint8List>(
             future: _image,

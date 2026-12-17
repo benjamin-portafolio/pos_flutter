@@ -1,3 +1,5 @@
+import '../../../application/config/app_config.dart';
+import '../../../application/config/app_config_controller.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -60,6 +62,9 @@ class _QuotationTicketScreenState extends State<QuotationTicketScreen> {
     null,
   ));
   (TicketDocument?, Uint8List?) _nextReady = (null, null);
+  late final String _businessName = getIt.isRegistered<AppConfigController>()
+      ? getIt<AppConfigController>().config.businessName
+      : AppConfig.defaultBusinessName;
   bool _readyScheduled = false;
 
   // The action lives outside the async estimate/preview subtree. Refreshing a
@@ -268,7 +273,11 @@ class _QuotationTicketScreenState extends State<QuotationTicketScreen> {
                   builder: (estimate) {
                     if (_display?.quotation != quotation ||
                         _display?.estimate != estimate) {
-                      _display = QuotationDisplay(quotation, estimate);
+                      _display = QuotationDisplay(
+                        quotation,
+                        estimate,
+                        businessName: _businessName,
+                      );
                       _image = null;
                     }
                     final display = _display!;

@@ -224,6 +224,23 @@ void main() {
     },
   );
   for (final paper in PrinterPaper.values) {
+    test('nombre comercial largo agrega encabezado en ${paper.name}', () async {
+      final profile = thermalProfile(paper: paper);
+      final plain = await const ThermalTicketRenderer()
+          .render(thermalDocument(), profile)
+          .toList();
+      final named = await const ThermalTicketRenderer()
+          .render(
+            thermalDocument(
+              businessName: 'Abarrotes María y José, productos de la región',
+            ),
+            profile,
+          )
+          .toList();
+      expect(_raster(named).length, greaterThan(_raster(plain).length));
+      expect(named.first.raster.any((pixel) => pixel != 0), isTrue);
+    });
+
     test(
       'raster ${paper.name}: direct width, Spanish, measured amounts, payments and footer',
       () async {

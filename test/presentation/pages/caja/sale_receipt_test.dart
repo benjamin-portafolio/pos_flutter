@@ -1,3 +1,7 @@
+import 'package:pos_flutter/application/config/app_config.dart';
+import 'package:pos_flutter/application/config/app_config_controller.dart';
+import 'package:pos_flutter/core/di/injection.dart';
+import 'package:pos_flutter/presentation/tickets/ticket_print_action.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -53,6 +57,34 @@ Finder _shareButton() => find.byWidgetPredicate(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('imagen e impresión usan el mismo nombre configurado', (
+    tester,
+  ) async {
+    getIt.registerSingleton<AppConfigController>(
+      AppConfigController(
+        AppConfig.initial.copyWith(businessName: 'Abarrotes La Esquina'),
+      ),
+    );
+    addTearDown(() => getIt.reset());
+    final sale = _sale();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SaleReceiptScreen(
+          saleId: sale.id,
+          repository: _Repository(Stream.value([sale])),
+        ),
+      ),
+    );
+    await pumpReceiptImage(tester);
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.semanticLabel, startsWith('Abarrotes La Esquina\n'));
+    final document = tester
+        .widget<TicketPrintAction>(find.byType(TicketPrintAction))
+        .document!;
+    expect(document.businessName, 'Abarrotes La Esquina');
+    expect(document.totals, SaleReceiptDisplay(sale).totals);
+  });
 
   test(
     'recibo de transferencia conserva referencia y excluye efectivo y cambio',
