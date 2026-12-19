@@ -103,7 +103,17 @@ class RecoveryBootstrapRowMapper {
       final line = ConfirmedSaleLine.fromJson(
         Map<String, Object?>.from(row['snapshot'] as Map),
       );
-      local.addAll(line.snapshot.toJson());
+      final encoded = line.snapshot.toJson();
+      local['manual_price_metadata_json'] =
+          line.snapshot.manualPriceMetadata == null
+          ? null
+          : jsonEncode(line.snapshot.manualPriceMetadata!.toJson());
+      local['consumption_configuration_key_present'] =
+          line.snapshot.consumptionConfigurationKeyPresent ? 1 : 0;
+      encoded.remove('manual_price_metadata');
+      // Physical column remains nullable even when the wire helper is absent.
+      encoded.putIfAbsent('consumption_configuration_key', () => null);
+      local.addAll(encoded);
     } else if (entity == 'sale_adjustments') {
       local['amount_minor'] = local.remove('total_minor');
       local['sale_payment_id'] = local.remove('payment_id');

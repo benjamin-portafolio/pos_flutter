@@ -1,3 +1,9 @@
+import 'package:pos_flutter/application/commands/ventas/cambiar_precio_linea_venta_borrador_command.dart';
+import 'package:pos_flutter/application/commands/ventas/precio_linea_venta_borrador_command_service.dart';
+import 'package:pos_flutter/application/sync/handlers/precio_linea_venta_borrador_cambiado_event_handler.dart';
+import 'package:pos_flutter/application/sync/payloads/precio_linea_venta_borrador_cambiado_payload.dart';
+import 'package:pos_flutter/application/sync/line_pricing_availability.dart';
+import '../../../support/line_pricing_harness.dart' show PricingCapabilities;
 import 'package:pos_flutter/application/commands/caja/abrir_caja_command.dart';
 import 'package:pos_flutter/application/commands/caja/cerrar_caja_command.dart';
 import 'package:pos_flutter/application/commands/caja/caja_command_service.dart';
@@ -87,6 +93,8 @@ void main() {
     appConfigController: config,
     eventProcessor: EventProcessor(
       handlers: {
+        PrecioLineaVentaBorradorCambiadoPayload.eventType:
+            PrecioLineaVentaBorradorCambiadoEventHandler(db.saleDao).apply,
         CajaAbiertaPayload.eventType: cashHandler().apply,
         CajaCerradaPayload.eventType: cashHandler().apply,
         ClienteCreadoPayload.eventType: ClienteEventHandler(
@@ -739,6 +747,99 @@ void main() {
         });
       }
     });
+  }
+  for (final status in ['conflict', 'rejected']) {
+    test(
+      'S3 push $status conserva snapshot manual v3, pago y consumo',
+      () async {
+        await seed();
+        await add();
+        final sale = (await db.saleDao.findDraft('user', 'tablet'))!;
+        final line = (await db.saleDao.items(sale.id)).single;
+        final endpoint = SyncEndpointConfig(initialBaseUrl: 'http://test');
+        final capabilities = PricingCapabilities()
+          ..values[endpoint.baseUrl] = ['offer_pricing_v2', 'line_pricing_v1'];
+        final prices = PrecioLineaVentaBorradorCommandService(
+          store: db.saleDao,
+          events: events(),
+          context: context,
+          availability: LinePricingAvailability(
+            config: config,
+            endpoint: endpoint,
+            store: capabilities,
+            editsEnabled: true,
+            allReadersAccredited: true,
+          ),
+        );
+        final operation = const Uuid().v4();
+        await prices.cambiarPrecioLinea(
+          prices.preparar(
+            CambiarPrecioLineaVentaBorradorCommand(
+              operationId: operation,
+              saleId: sale.id,
+              saleItemId: line.id,
+              expectedVersion: sale.version,
+              expectedDraftEventId: sale.lastEventId!,
+              expectedTotalMinor: sale.totalMinor,
+              expectedPriceSelection: 'inherit',
+              action: 'set_manual',
+              unitPriceMinor: 9200,
+            ),
+          ),
+        );
+        await service().confirmar(await command());
+        final confirmed = (await getStore().watchConfirmed().first).single;
+        final captured = (await db.saleDao.items(
+          sale.id,
+        )).single.snapshot.toJson();
+        final client = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map;
+          expect(
+            (body['events'] as List).any((raw) => raw['event_id'] == operation),
+            isFalse,
+          );
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'event_id': confirmed.eventId,
+                  'status': 'duplicate',
+                  'original_sync_status': status,
+                  'server_sequence': 9,
+                  'reason': 'Incidencia',
+                },
+              ],
+            }),
+            200,
+          );
+        });
+        addTearDown(client.close);
+        await push(client).pushPendingEvents();
+        expect(
+          (await getStore().watchConfirmed().first).single.deliveryStatus,
+          status,
+        );
+        expect(
+          (await db.saleDao.items(sale.id)).single.snapshot.toJson(),
+          captured,
+        );
+        expect((await db.saleDao.findById(sale.id))!.pricingContractVersion, 3);
+        expect(
+          (await db.select(db.salePayments).get()).single.amountMinor,
+          9200,
+        );
+        expect(
+          (await db.select(db.inventoryBalances).get())
+              .single
+              .quantityOnHandAtomic,
+          -1,
+        );
+        expect(
+          (await db.eventDao.obtenerEventoPorId(operation))!.deliveryStatus,
+          'not_required',
+        );
+      },
+    );
   }
   test(
     'limpieza de dependencias en conflicto no elimina cobro ni referencias',

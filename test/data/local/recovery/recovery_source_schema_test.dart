@@ -20,9 +20,9 @@ import 'package:sqlite3/sqlite3.dart' as sql;
 
 // Uses only historical DDL and ephemeral databases; never opens a user database.
 void main() {
-  test('acredita las huellas v20 para recuperación del servidor', () async {
+  test('acredita las huellas v21 para recuperación del servidor', () async {
     final directory = await Directory.systemTemp.createTemp(
-      'recovery-v20-schema-',
+      'recovery-v21-schema-',
     );
     addTearDown(() => directory.delete(recursive: true));
     final signatures = <String, String>{};
@@ -108,16 +108,16 @@ void main() {
       raw = sql.sqlite3.open(file.path);
       expect(hasCurrentAppDatabaseSchema(raw), true, reason: route);
       expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
-      signatures['${route}_to_v20'] = signature(raw);
+      signatures['${route}_to_v21'] = signature(raw);
       raw.close();
     }
     final fresh = sql.sqlite3.openInMemory();
     final db = AppDatabase.forTesting(NativeDatabase.opened(fresh));
     try {
       await db.customSelect('SELECT 1').get();
-      expect(db.schemaVersion, 20);
+      expect(db.schemaVersion, 21);
       expect(hasCurrentAppDatabaseSchema(fresh), true);
-      signatures['v20_fresh'] = signature(fresh);
+      signatures['v21_fresh'] = signature(fresh);
       // A changed physical schema must never inherit the accredited signature.
       fresh.execute('CREATE TABLE unrecognized_extension(id TEXT)');
       expect(signature(fresh), isNot(isIn(signatures.values)));
@@ -133,7 +133,7 @@ void main() {
     }
     final expected = jsonDecode(
       await File(
-        'test/fixtures/recovery_v20/source-signatures.json',
+        'test/fixtures/recovery_v21/source-signatures.json',
       ).readAsString(),
     );
     expect(signatures, expected);

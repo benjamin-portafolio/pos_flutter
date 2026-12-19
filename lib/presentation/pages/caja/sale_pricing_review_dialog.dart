@@ -38,6 +38,9 @@ class SalePricingReviewDialog extends StatelessWidget {
         Text(
           '${preview.withoutOfferLines} ${preview.withoutOfferLines == 1 ? 'línea sin oferta conserva' : 'líneas sin oferta conservan'} precio normal.',
         ),
+        Text(
+          '${preview.preservedExceptionLines} ${preview.preservedExceptionLines == 1 ? 'excepción conserva' : 'excepciones conservan'} su precio individual.',
+        ),
         const SizedBox(height: 12),
         Text(
           'Total actual: ${SaleDraftDisplay.money(preview.previousTotalMinor)}',
@@ -52,7 +55,9 @@ class SalePricingReviewDialog extends StatelessWidget {
           'Los próximos productos usarán la tarifa seleccionada.',
         ),
         if (preview.pricingMode == 'normal')
-          const Text('Se restaura el precio normal capturado en cada línea.'),
+          const Text(
+            'Las partidas heredadas vuelven al precio normal capturado.',
+          ),
       ],
     ),
     actions: [

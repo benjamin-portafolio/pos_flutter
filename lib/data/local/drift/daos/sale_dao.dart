@@ -17,6 +17,10 @@ class SaleDao extends DatabaseAccessor<AppDatabase>
       deviceId: row.deviceId,
       userId: row.userId,
       baseVersion: row.baseVersion,
+      localSequence: row.localSequence,
+      serverSequence: row.serverSequence,
+      baseServerSequence: row.baseServerSequence,
+      createdAtServer: row.createdAtServer,
       createdAtLocal: row.createdAtLocal,
       deliveryStatus: row.deliveryStatus,
       payload: Map<String, Object?>.from(jsonDecode(row.payload) as Map),
@@ -160,6 +164,15 @@ class SaleDao extends DatabaseAccessor<AppDatabase>
               effectivePriceSource: r.effectivePriceSource,
               priceSelection: r.priceSelection,
               priceConfigurationEventId: r.priceConfigurationEventId,
+              manualPriceMetadata: r.manualPriceMetadataJson == null
+                  ? null
+                  : ManualPriceMetadata.fromJson(
+                      Map<String, Object?>.from(
+                        jsonDecode(r.manualPriceMetadataJson!) as Map,
+                      ),
+                    ),
+              consumptionConfigurationKeyPresent:
+                  r.consumptionConfigurationKeyPresent,
 
               consumptionConfigurationKey: r.consumptionConfigurationKey,
               productName: r.productNameSnapshot,
@@ -220,6 +233,14 @@ class SaleDao extends DatabaseAccessor<AppDatabase>
       effectivePriceSource: Value(s.effectivePriceSource),
       priceSelection: Value(s.priceSelection),
       priceConfigurationEventId: Value(s.priceConfigurationEventId),
+      manualPriceMetadataJson: Value(
+        s.manualPriceMetadata == null
+            ? null
+            : jsonEncode(s.manualPriceMetadata!.toJson()),
+      ),
+      consumptionConfigurationKeyPresent: Value(
+        s.consumptionConfigurationKeyPresent,
+      ),
 
       consumptionConfigurationKey: Value(s.consumptionConfigurationKey),
       productNameSnapshot: s.productName,

@@ -78,6 +78,22 @@ class RecoveryRowMapper {
       }
       final line = lines.single;
       final historical = line.snapshot.toJson();
+      if (line.snapshot.priceSnapshotVersion == 3) {
+        final encoded = values['manual_price_metadata_json'];
+        final manual = encoded == null ? null : jsonDecode(encoded as String);
+        if (recoveryCanonical(manual) !=
+                recoveryCanonical(
+                  line.snapshot.manualPriceMetadata?.toJson(),
+                ) ||
+            values['consumption_configuration_key_present'] !=
+                (line.snapshot.consumptionConfigurationKeyPresent ? 1 : 0) ||
+            (!line.snapshot.consumptionConfigurationKeyPresent &&
+                values['consumption_configuration_key'] != null)) {
+          throw StateError('Evidencia histórica v3 distinta: ${values['id']}');
+        }
+      } else if (values['manual_price_metadata_json'] != null) {
+        throw StateError('Evidencia manual fuera de v3.');
+      }
       for (final field in historical.entries) {
         if (values.containsKey(field.key) && values[field.key] != field.value) {
           throw StateError(

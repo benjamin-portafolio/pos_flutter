@@ -32,14 +32,15 @@ class VentaConfirmadaPayload {
        }) {
     if ((pricingContractVersion == null) != (pricingMode == null) ||
         (pricingContractVersion != null &&
-            (pricingContractVersion != 2 ||
+            (![2, 3].contains(pricingContractVersion) ||
                 !['normal', 'offer'].contains(pricingMode)))) {
       throw const FormatException('Contrato de precio inválido.');
     }
     for (final line in lines) {
       final s = line.snapshot;
-      if (s.priceSnapshotVersion == 2) {
-        if (pricingContractVersion != 2 ||
+      if (s.priceSnapshotVersion != null) {
+        if (pricingContractVersion == null ||
+            pricingContractVersion! < s.priceSnapshotVersion! ||
             !dependencyEventIds.contains(s.priceConfigurationEventId)) {
           throw const FormatException(
             'Falta contrato o dependencia de precio.',
@@ -47,7 +48,8 @@ class VentaConfirmadaPayload {
         }
         final offer =
             pricingMode == 'offer' && s.offerPriceMinorSnapshot != null;
-        if (s.effectivePriceSource != (offer ? 'offer' : 'normal')) {
+        if (s.priceSelection == 'inherit' &&
+            s.effectivePriceSource != (offer ? 'offer' : 'normal')) {
           throw const FormatException('Origen incoherente con tarifa global.');
         }
       }
@@ -167,7 +169,7 @@ class VentaConfirmadaPayload {
   factory VentaConfirmadaPayload.fromJson(Map<String, Object?> j) {
     if ((j.containsKey('pricing_contract_version') ||
             j.containsKey('pricing_mode')) &&
-        (j['pricing_contract_version'] != 2 ||
+        (![2, 3].contains(j['pricing_contract_version']) ||
             !['normal', 'offer'].contains(j['pricing_mode']))) {
       throw const FormatException('Contrato de precio incompleto.');
     }

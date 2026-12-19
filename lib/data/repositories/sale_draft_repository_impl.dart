@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import '../../domain/ventas/manual_price_metadata.dart';
 
 import '../../domain/repositories/sale_draft_repository.dart';
 import '../../domain/ventas/sale_draft.dart';
@@ -71,6 +74,7 @@ class SaleDraftRepositoryImpl implements SaleDraftRepository {
       id: sale.id,
       lastEventId: sale.lastEventId,
       version: sale.version,
+      pricingContractVersion: sale.pricingContractVersion,
       pricingMode: sale.pricingMode ?? 'normal',
       clienteId: sale.clienteId,
       totalMinor: sale.totalMinor,
@@ -81,6 +85,19 @@ class SaleDraftRepositoryImpl implements SaleDraftRepository {
               id: item.id,
               variantId: item.variantId,
               priceSnapshotVersion: item.priceSnapshotVersion,
+              manualPriceMetadata: item.manualPriceMetadataJson == null
+                  ? null
+                  : ManualPriceMetadata.fromJson(
+                      Map<String, Object?>.from(
+                        jsonDecode(item.manualPriceMetadataJson!) as Map,
+                      ),
+                    ),
+              consumptionConfigurationKeyPresent:
+                  item.consumptionConfigurationKeyPresent,
+              version: item.version,
+              createdEventId: item.createdEventId,
+              lastEventId: item.lastEventId,
+              sortOrder: item.sortOrder,
               normalPriceMinorSnapshot: item.normalPriceMinorSnapshot,
               offerPriceMinorSnapshot: item.offerPriceMinorSnapshot,
               effectivePriceSource: item.effectivePriceSource,

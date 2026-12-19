@@ -31,6 +31,8 @@ import 'tables/bulk_edit_operations.dart';
 import 'tables/suppliers.dart';
 import 'tables/variant_suppliers.dart';
 import 'offer_pricing_schema.dart';
+import 'line_pricing_schema.dart';
+import '../../../application/sync/payloads/manual_price_metadata.dart';
 import '../backup/safe_database_replacement.dart';
 import '../../../domain/inventario/inventory_consumption_configuration.dart';
 import 'tables/credit_sales.dart';
@@ -191,7 +193,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -222,7 +224,7 @@ class AppDatabase extends _$AppDatabase {
       for (final sql in recoveryRevisionTriggers) {
         await customStatement(sql);
       }
-      for (final sql in offerPricingTriggers) {
+      for (final sql in linePricingTriggers) {
         await customStatement(sql);
       }
     },

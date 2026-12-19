@@ -175,7 +175,7 @@ class VentaCommandService {
         method: command.paymentMethod,
         amountMinor: sale.totalMinor,
       ),
-      pricingContractVersion: 2,
+      pricingContractVersion: sale.pricingContractVersion ?? 2,
       pricingMode: sale.pricingMode ?? 'normal',
       paymentId: credit ? null : _uuid.v4(),
       paymentMethod: command.paymentMethod,

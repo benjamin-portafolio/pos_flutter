@@ -1,3 +1,4 @@
+import 'manual_price_metadata.dart';
 import '../../../domain/ventas/effective_sale_price.dart';
 import '../../../domain/ventas/measured_sale_calculator.dart';
 import 'inventory_movement_payload.dart';
@@ -6,6 +7,8 @@ import 'inventory_movement_payload.dart';
 class SaleItemSnapshot {
   SaleItemSnapshot({
     this.priceSnapshotVersion,
+    this.manualPriceMetadata,
+    this.consumptionConfigurationKeyPresent = true,
     this.normalPriceMinorSnapshot,
     this.offerPriceMinorSnapshot,
     this.effectivePriceSource,
@@ -28,15 +31,26 @@ class SaleItemSnapshot {
        variantName = variantName?.trim().isEmpty == true
            ? null
            : variantName?.trim() {
+    if (!consumptionConfigurationKeyPresent &&
+        consumptionConfigurationKey != null) {
+      throw const FormatException('Helper ausente con contenido.');
+    }
     if (variantId.trim().isEmpty || this.productName.isEmpty) {
       throw const FormatException(
         'El artículo y su variante son obligatorios.',
       );
     }
     if (priceSnapshotVersion != null) {
-      if (priceSnapshotVersion != 2 ||
-          priceSelection != 'inherit' ||
-          !['normal', 'offer'].contains(effectivePriceSource)) {
+      if (![2, 3].contains(priceSnapshotVersion) ||
+          !(priceSnapshotVersion == 2
+                  ? ['inherit']
+                  : ['inherit', 'normal', 'offer', 'manual'])
+              .contains(priceSelection) ||
+          !(priceSelection == 'manual' ? ['manual'] : ['normal', 'offer'])
+              .contains(effectivePriceSource) ||
+          (priceSelection == 'manual') != (manualPriceMetadata != null) ||
+          (priceSelection == 'normal' && effectivePriceSource != 'normal') ||
+          (priceSelection == 'offer' && effectivePriceSource != 'offer')) {
         throw const FormatException('Snapshot v2 incompleto.');
       }
       _positive(normalPriceMinorSnapshot);
@@ -50,10 +64,11 @@ class SaleItemSnapshot {
         priceConfigurationEventId ?? '',
         'price_configuration_event_id',
       );
-      if (unitPriceMinor !=
-          (effectivePriceSource == 'offer'
-              ? offerPriceMinorSnapshot
-              : normalPriceMinorSnapshot)) {
+      if (priceSelection != 'manual' &&
+          unitPriceMinor !=
+              (effectivePriceSource == 'offer'
+                  ? offerPriceMinorSnapshot
+                  : normalPriceMinorSnapshot)) {
         throw const FormatException('Precio efectivo incoherente.');
       }
     } else if ([
@@ -62,6 +77,7 @@ class SaleItemSnapshot {
       effectivePriceSource,
       priceSelection,
       priceConfigurationEventId,
+      manualPriceMetadata,
     ].any((v) => v != null)) {
       throw const FormatException('Snapshot parcial sin versión.');
     }
@@ -98,6 +114,8 @@ class SaleItemSnapshot {
 
   static const maxInteger = MeasuredSaleCalculator.maxInteger;
   final int? priceSnapshotVersion;
+  final ManualPriceMetadata? manualPriceMetadata;
+  final bool consumptionConfigurationKeyPresent;
   final int? normalPriceMinorSnapshot;
   final int? offerPriceMinorSnapshot;
   final String? effectivePriceSource;
@@ -138,18 +156,20 @@ class SaleItemSnapshot {
   }
 
   SaleItemSnapshot withPricingMode(String mode) {
-    if (!['normal', 'offer'].contains(mode) || priceSnapshotVersion != 2) {
+    if (!['normal', 'offer'].contains(mode) ||
+        ![2, 3].contains(priceSnapshotVersion)) {
       throw StateError(
         'Recaptura las líneas legadas o termina con sus precios originales.',
       );
     }
+    if (priceSelection != 'inherit') return this;
     final price = EffectiveSalePrice.resolve(
       mode: mode,
       normal: normalPriceMinorSnapshot!,
       offer: offerPriceMinorSnapshot,
     );
     return SaleItemSnapshot.fromJson({
-      ...toJson(),
+      ...toCapturedJson(),
       'effective_price_source': price.source,
       'unit_price_minor': price.amount,
     });
@@ -163,6 +183,9 @@ class SaleItemSnapshot {
       effectivePriceSource == other.effectivePriceSource &&
       priceSelection == other.priceSelection &&
       priceConfigurationEventId == other.priceConfigurationEventId &&
+      consumptionConfigurationKeyPresent ==
+          other.consumptionConfigurationKeyPresent &&
+      manualPriceMetadata == other.manualPriceMetadata &&
       consumptionConfigurationKey == other.consumptionConfigurationKey &&
       productName == other.productName &&
       variantName == other.variantName &&
@@ -179,7 +202,7 @@ class SaleItemSnapshot {
       throw StateError('Las condiciones de las líneas son distintas.');
     }
     return SaleItemSnapshot.fromJson({
-      ...toJson(),
+      ...toCapturedJson(),
       'quantity': quantity == null ? null : quantity! + other.quantity!,
       'measured_quantity_atomic': measuredQuantityAtomic == null
           ? null
@@ -194,15 +217,28 @@ class SaleItemSnapshot {
       if (atomic != null) {
         throw const FormatException('Una venta por piezas no admite medidas.');
       }
-      return SaleItemSnapshot.fromJson({...toJson(), 'quantity': pieces});
+      return SaleItemSnapshot.fromJson({
+        ...toCapturedJson(),
+        'quantity': pieces,
+      });
     }
     if (pieces != null) {
       throw const FormatException('Una venta medida no admite piezas.');
     }
     return SaleItemSnapshot.fromJson({
-      ...toJson(),
+      ...toCapturedJson(),
       'measured_quantity_atomic': atomic,
     });
+  }
+
+  /// Conserva también el helper ausente de una captura v2 al promover/copiar.
+  /// toJson mantiene la tolerancia histórica de los lectores legado/v2.
+  Map<String, Object?> toCapturedJson() {
+    final json = toJson();
+    if (!consumptionConfigurationKeyPresent) {
+      json.remove('consumption_configuration_key');
+    }
+    return json;
   }
 
   Map<String, Object?> toJson() => {
@@ -214,8 +250,11 @@ class SaleItemSnapshot {
       'price_selection': priceSelection,
       'price_configuration_event_id': priceConfigurationEventId,
     },
+    if (priceSnapshotVersion == 3)
+      'manual_price_metadata': manualPriceMetadata?.toJson(),
     'variant_id': variantId,
-    'consumption_configuration_key': consumptionConfigurationKey,
+    if (priceSnapshotVersion != 3 || consumptionConfigurationKeyPresent)
+      'consumption_configuration_key': consumptionConfigurationKey,
     'product_name_snapshot': productName,
     'variant_name_snapshot': variantName,
     'sale_mode_snapshot': saleMode,
@@ -256,10 +295,48 @@ class SaleItemSnapshot {
     ];
     if (priceKeys.any(json.containsKey) &&
         (!priceKeys.every(json.containsKey) ||
-            json['price_snapshot_version'] != 2)) {
+            ![2, 3].contains(json['price_snapshot_version']))) {
       throw const FormatException('Snapshot de precio parcial.');
     }
+    final version = json['price_snapshot_version'];
+    if (version == 3) {
+      const baseKeys = {
+        'variant_id',
+        'product_name_snapshot',
+        'variant_name_snapshot',
+        'sale_mode_snapshot',
+        'quantity',
+        'measured_quantity_atomic',
+        'unit_price_minor',
+        'standard_cost_minor_snapshot',
+        'price_reference_quantity_atomic_snapshot',
+        'sale_unit_code_snapshot',
+        'sale_unit_symbol_snapshot',
+        'sale_unit_atomic_factor_snapshot',
+      };
+      final allowed = {
+        ...baseKeys,
+        ...priceKeys,
+        'manual_price_metadata',
+        'consumption_configuration_key',
+      };
+      if (!baseKeys.every(json.containsKey) ||
+          !json.containsKey('manual_price_metadata') ||
+          json.keys.any((k) => !allowed.contains(k))) {
+        throw const FormatException('Snapshot v3 incompleto o desconocido.');
+      }
+    } else if (json.containsKey('manual_price_metadata')) {
+      throw const FormatException('Evidencia manual fuera de v3.');
+    }
     return SaleItemSnapshot(
+      manualPriceMetadata: json['manual_price_metadata'] == null
+          ? null
+          : ManualPriceMetadata.fromJson(
+              Map<String, Object?>.from(json['manual_price_metadata'] as Map),
+            ),
+      consumptionConfigurationKeyPresent: json.containsKey(
+        'consumption_configuration_key',
+      ),
       priceSnapshotVersion: number('price_snapshot_version'),
       normalPriceMinorSnapshot: number('normal_price_minor_snapshot'),
       offerPriceMinorSnapshot: number('offer_price_minor_snapshot'),

@@ -1,0 +1,64 @@
+import 'package:sqlite3/sqlite3.dart';
+import 'package:pos_flutter/data/local/drift/barcode_schema.dart';
+import 'package:pos_flutter/data/local/drift/offer_pricing_schema.dart';
+
+/// Test-only reversal to construct an actual pre-v20 historical fixture, never a user DB.
+/// Schema tests then remove their own later features from this accredited v19 base.
+void removeLinePricingForHistoricalFixture(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 21) return;
+  if (db
+          .select(
+            'SELECT 1 FROM sale_items WHERE price_snapshot_version=3 LIMIT 1',
+          )
+          .isNotEmpty ||
+      db
+          .select(
+            'SELECT 1 FROM sales WHERE pricing_contract_version=3 LIMIT 1',
+          )
+          .isNotEmpty) {
+    throw StateError('No se puede fabricar historia descartando v3.');
+  }
+  db.execute('PRAGMA foreign_keys=OFF');
+  final objects = db
+      .select(
+        "SELECT sql FROM sqlite_master WHERE tbl_name='sales' AND type IN ('trigger','index') AND sql IS NOT NULL AND name NOT LIKE 'line_v3_%'",
+      )
+      .map((r) => r['sql'] as String)
+      .toList();
+  for (final t in ['sales', 'sale_items']) {
+    for (final op in ['insert', 'update']) {
+      db.execute('DROP TRIGGER line_v3_${t}_$op');
+    }
+  }
+  db.execute('ALTER TABLE sale_items DROP COLUMN manual_price_metadata_json');
+  db.execute(
+    'ALTER TABLE sale_items DROP COLUMN consumption_configuration_key_present',
+  );
+  final ddl =
+      (db
+                  .select("SELECT sql FROM sqlite_master WHERE name='sales'")
+                  .single['sql']
+              as String)
+          .replaceFirst(
+            RegExp(r'CREATE TABLE "?sales"?'),
+            'CREATE TABLE "sales_old"',
+          )
+          .replaceFirst(
+            'pricing_contract_version IN (2,3)',
+            'pricing_contract_version = 2',
+          );
+  db.execute(ddl);
+  db.execute('INSERT INTO sales_old SELECT * FROM sales');
+  db.execute('DROP TABLE sales');
+  db.execute('ALTER TABLE sales_old RENAME TO sales');
+  for (final s in [...objects, ...offerPricingTriggers]) {
+    db.execute(s);
+  }
+  for (final name in ['barcode_claim_insert', 'barcode_claim_update']) {
+    db.execute('DROP TRIGGER $name');
+    db.execute(
+      barcodeTriggers.singleWhere((s) => s.startsWith('CREATE TRIGGER $name ')),
+    );
+  }
+  db.execute('PRAGMA user_version=19');
+}

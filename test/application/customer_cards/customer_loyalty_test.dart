@@ -1,3 +1,4 @@
+import '../../support/historical_line_pricing_schema.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 import 'package:pos_flutter/data/local/drift/recognized_customer_card_sql.dart';
 import 'package:pos_flutter/data/local/drift/customer_card_schema.dart';
@@ -457,6 +458,7 @@ void main() {
       await db.close();
       // Reconstruye el CHECK histórico: la longitud corta no existía en v17.
       final raw = sql.sqlite3.open(file.path);
+      removeLinePricingForHistoricalFixture(raw);
       raw.execute('PRAGMA foreign_keys=OFF');
       raw.execute('DROP TABLE loyalty_movements');
       raw.execute('DROP TABLE customer_card_assignments');

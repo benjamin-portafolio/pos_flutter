@@ -1,3 +1,4 @@
+import '../sync/payloads/precio_linea_venta_borrador_cambiado_payload.dart';
 import '../sync/payloads/cliente_venta_borrador_seleccionado_payload.dart';
 import 'recovery_customer_card_validator.dart';
 import 'recovery_supplier_order_layout_validator.dart';
@@ -62,6 +63,7 @@ class RecoveryDiagnostic {
     ProductoEliminadoBorradorPayload.eventType,
     VentaBorradorLimpiadaPayload.eventType,
     TarifaVentaBorradorCambiadaPayload.eventType,
+    PrecioLineaVentaBorradorCambiadoPayload.eventType,
     CotizacionGuardadaPayload.eventType,
     CotizacionRecuperadaPayload.eventType,
   };

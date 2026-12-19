@@ -1,3 +1,7 @@
+import '../../application/commands/ventas/precio_linea_venta_borrador_command_service.dart';
+import '../../application/sync/handlers/precio_linea_venta_borrador_cambiado_event_handler.dart';
+import '../../application/sync/payloads/precio_linea_venta_borrador_cambiado_payload.dart';
+import '../../application/sync/line_pricing_availability.dart';
 import '../../application/sync/payloads/loyalty_points_redeemed_payload.dart';
 import '../../application/customer_cards/customer_card_reprint_service.dart';
 import '../../application/customer_cards/customer_card_renderer.dart';
@@ -473,6 +477,26 @@ void registerApplicationDependencies(
       getIt<SaleDraftProjectionStore>(),
     ),
   );
+  getIt.registerLazySingleton<PrecioLineaVentaBorradorCambiadoEventHandler>(
+    () => PrecioLineaVentaBorradorCambiadoEventHandler(
+      getIt<SaleDraftProjectionStore>(),
+    ),
+  );
+  getIt.registerLazySingleton<LinePricingAvailability>(
+    () => LinePricingAvailability(
+      config: getIt<AppConfigController>(),
+      endpoint: getIt<SyncEndpointConfig>(),
+      store: getIt<SyncCapabilityStore>(),
+    ),
+  );
+  getIt.registerLazySingleton<PrecioLineaVentaBorradorCommandService>(
+    () => PrecioLineaVentaBorradorCommandService(
+      store: getIt<SaleDraftProjectionStore>(),
+      events: getIt<LocalEventStore>(),
+      context: getIt<LocalCommandContext>(),
+      availability: getIt<LinePricingAvailability>(),
+    ),
+  );
   getIt.registerLazySingleton<VentaBorradorCommandService>(
     () => VentaBorradorCommandService(
       store: getIt<SaleDraftProjectionStore>(),
@@ -690,6 +714,8 @@ void registerApplicationDependencies(
             getIt<VentaConfirmadaEventHandler>().apply,
         VentaBorradorLimpiadaPayload.eventType:
             getIt<VentaBorradorLimpiadaEventHandler>().apply,
+        PrecioLineaVentaBorradorCambiadoPayload.eventType:
+            getIt<PrecioLineaVentaBorradorCambiadoEventHandler>().apply,
         TarifaVentaBorradorCambiadaPayload.eventType:
             getIt<TarifaVentaBorradorCambiadaEventHandler>().apply,
         ProductoAgregadoBorradorPayload.eventType:

@@ -23,7 +23,7 @@ class ProductoActualizadoBorradorPayload {
 
   Map<String, Object?> toJson() => {
     'sale_item_id': saleItemId,
-    ...item.toJson(),
+    ...item.toCapturedJson(),
   };
 
   factory ProductoActualizadoBorradorPayload.fromJson(
@@ -34,7 +34,9 @@ class ProductoActualizadoBorradorPayload {
     }
     return ProductoActualizadoBorradorPayload(
       saleItemId: json['sale_item_id']! as String,
-      item: SaleItemSnapshot.fromJson(json),
+      item: SaleItemSnapshot.fromJson(
+        Map<String, Object?>.from(json)..remove('sale_item_id'),
+      ),
     );
   }
 }

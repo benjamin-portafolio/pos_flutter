@@ -31,6 +31,9 @@ import '../../../application/sync/sync_orchestrator.dart';
 import '../../../application/sync/sync_server_detection_config.dart';
 import '../../../core/di/injection.dart';
 import '../backup/backup_settings_page.dart';
+import 'line_pricing_settings_tile.dart';
+import '../../../application/sync/line_pricing_availability.dart';
+import '../../../application/sync/sync_health_service.dart';
 
 class SyncSettingsScreen extends StatefulWidget {
   const SyncSettingsScreen({super.key});
@@ -229,6 +232,13 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
           const SizedBox(height: 20),
           Text('Caja', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
+          LinePricingSettingsTile(
+            config: _appConfigController,
+            store: () => getIt<AppConfigStore>(),
+            endpoint: _endpointConfig,
+            availability: () => getIt<LinePricingAvailability>(),
+            health: () => getIt<SyncHealthService>(),
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.point_of_sale),

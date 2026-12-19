@@ -1,3 +1,4 @@
+import '../../support/historical_line_pricing_schema.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pos_flutter/application/sync/exceptions/sync_push_exception.dart';
@@ -226,6 +227,7 @@ void main() {
         ).publish(batch, recovery: false);
         await h.dispose();
         var raw = sql.sqlite3.open(file.path);
+        removeLinePricingForHistoricalFixture(raw);
         raw.execute('PRAGMA foreign_keys=OFF');
         final oldDdl = recognizedCustomerCardSql.singleWhere(
           (s) => s.startsWith('CREATE TABLE "customer_cards" '),
@@ -590,6 +592,7 @@ void main() {
       await h.db.customSelect('SELECT 1').get();
       await h.dispose();
       var db = sql.sqlite3.open(file.path);
+      removeLinePricingForHistoricalFixture(db);
       for (final t in [
         'loyalty_movements',
         'customer_card_assignments',

@@ -70,6 +70,8 @@ class AppConfig {
     this.businessPhone,
     this.cashEnabled = true,
     this.bankEnabled = true,
+    this.linePriceEditingEnabled = false,
+    this.linePricingReadersEndpoint,
     this.initialSyncPending = false,
   });
 
@@ -131,6 +133,14 @@ class AppConfig {
   /// declaración, no borra lo ya declarado.
   final bool bankEnabled;
 
+  /// Permite elegir normal/oferta/manual por partida en esta terminal.
+  /// Es configuración local, ajena a los eventos y al respaldo comercial.
+  final bool linePriceEditingEnabled;
+
+  /// Servidor cuyos equipos el operador confirmó como lectores actualizados.
+  /// Nunca se deduce de las capacidades del backend ni aplica a otro endpoint.
+  final String? linePricingReadersEndpoint;
+
   bool get isStandalone => mode == AppMode.standalone;
 
   bool get isServerSync => mode == AppMode.serverSync;
@@ -178,6 +188,8 @@ class AppConfig {
     Object? businessPhone = _sentinel,
     bool? cashEnabled,
     bool? bankEnabled,
+    bool? linePriceEditingEnabled,
+    Object? linePricingReadersEndpoint = _sentinel,
   }) {
     final nextMode = mode ?? this.mode;
     final modeChanged = mode != null && mode != this.mode;
@@ -241,6 +253,14 @@ class AppConfig {
       ),
       cashEnabled: cashEnabled ?? this.cashEnabled,
       bankEnabled: bankEnabled ?? this.bankEnabled,
+      linePriceEditingEnabled:
+          linePriceEditingEnabled ?? this.linePriceEditingEnabled,
+      linePricingReadersEndpoint: modeChanged
+          ? null
+          : _valueOrCurrent<String?>(
+              linePricingReadersEndpoint,
+              this.linePricingReadersEndpoint,
+            ),
     );
   }
 
@@ -265,6 +285,8 @@ class AppConfig {
       'business_phone': businessPhone,
       'cash_enabled': cashEnabled,
       'bank_enabled': bankEnabled,
+      'line_price_editing_enabled': linePriceEditingEnabled,
+      'line_pricing_readers_endpoint': linePricingReadersEndpoint,
     };
   }
 
@@ -318,6 +340,10 @@ class AppConfig {
       cashEnabled: json['cash_enabled'] != false,
       // Misma regla que `cash_enabled`: sin clave, habilitado.
       bankEnabled: json['bank_enabled'] != false,
+      linePriceEditingEnabled: json['line_price_editing_enabled'] == true,
+      linePricingReadersEndpoint: _blankToNull(
+        json['line_pricing_readers_endpoint'] as String?,
+      ),
     );
   }
 

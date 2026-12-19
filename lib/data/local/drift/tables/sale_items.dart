@@ -77,6 +77,14 @@ class SaleItems extends Table with CommonFields {
 
   /// Orden estable dentro de la venta, desde cero.
   IntColumn get sortOrder => integer()();
+
+  /// Evidencia manual v3 serializada; null en legado/v2 y selecciones no manuales.
+  TextColumn get manualPriceMetadataJson => text().nullable()();
+
+  /// Conserva presencia del helper en JSON v3: distingue ausencia de null explícito.
+  BoolColumn get consumptionConfigurationKeyPresent =>
+      boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
   @override

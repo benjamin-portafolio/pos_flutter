@@ -51,6 +51,9 @@ class ConfirmedSaleRepositoryImpl
         for (final l in p.lines)
           SaleDraftItem(
             id: l.id,
+            manualPriceMetadata: l.snapshot.manualPriceMetadata,
+            consumptionConfigurationKeyPresent:
+                l.snapshot.consumptionConfigurationKeyPresent,
             variantId: l.snapshot.variantId,
             priceSnapshotVersion: l.snapshot.priceSnapshotVersion,
             normalPriceMinorSnapshot: l.snapshot.normalPriceMinorSnapshot,

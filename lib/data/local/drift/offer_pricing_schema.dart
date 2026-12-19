@@ -1,4 +1,5 @@
 import 'short_customer_card_schema.dart';
+import 'line_pricing_schema.dart';
 import 'recognized_customer_card_sql.dart';
 import 'loyalty_schema.dart';
 import 'customer_card_schema.dart';
@@ -532,6 +533,63 @@ bool hasRecognizedCustomerCardSchema(Database db) {
   }
 }
 
+/// Full v21 fingerprint: reverse only the exact v3 delta, then verify known v20 DDL.
+bool hasRecognizedLinePricingSchema(Database db) {
+  if (db.select('PRAGMA user_version').single['user_version'] != 21) {
+    return false;
+  }
+  final actual = _fingerprint(db);
+  for (final ddl in linePricingTriggers) {
+    final name = ddl.split(' ')[2];
+    if (actual[name] !=
+        sha256.convert(utf8.encode(_normalize(ddl))).toString()) {
+      return false;
+    }
+  }
+  final copy = sqlite3.openInMemory();
+  try {
+    final rows = db.select(
+      "SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END,name",
+    );
+    for (final row in rows) {
+      if (linePricingTriggers.any((ddl) => ddl.split(' ')[2] == row['name'])) {
+        continue;
+      }
+      var ddl = row['sql'] as String;
+      if (row['name'] == 'sales') {
+        const newCheck =
+            'pricing_contract_version IS NULL OR pricing_contract_version IN (2,3)';
+        if (!ddl.contains(newCheck)) return false;
+        ddl = ddl.replaceFirst(
+          newCheck,
+          'pricing_contract_version IS NULL OR pricing_contract_version = 2',
+        );
+      }
+      if (row['name'] == 'sale_items') {
+        for (final pattern in [
+          RegExp(r',\s*"manual_price_metadata_json" TEXT NULL'),
+          RegExp(
+            r',\s*"consumption_configuration_key_present" INTEGER NOT NULL DEFAULT 1 CHECK \("consumption_configuration_key_present" IN \(0, 1\)\)',
+          ),
+        ]) {
+          if (pattern.allMatches(ddl).length != 1) return false;
+          ddl = ddl.replaceFirst(pattern, '');
+        }
+      }
+      copy.execute(ddl);
+    }
+    for (final ddl in offerPricingTriggers) {
+      copy.execute(ddl);
+    }
+    copy.execute('PRAGMA user_version=20');
+    return hasRecognizedCustomerCardSchema(copy);
+  } catch (_) {
+    return false;
+  } finally {
+    copy.close();
+  }
+}
+
 void _addSupplierOrderLayoutSchema(Database db) {
   for (final sql in recognizedSupplierOrderLayoutSql.values) {
     db.execute(sql);
@@ -572,6 +630,7 @@ Future<void> prepareAppDatabase(
     final inspection = sqlite3.open(probe.path);
     try {
       current =
+          hasRecognizedLinePricingSchema(inspection) ||
           hasRecognizedOfferSchema(inspection) ||
           hasRecognizedSupplierOrderSchema(inspection) ||
           hasRecognizedSharedCashSchema(inspection) ||
@@ -610,14 +669,20 @@ Future<void> prepareAppDatabase(
   final db = sqlite3.open(file.path);
   try {
     if (current &&
-        db.select('PRAGMA user_version').single['user_version'] == 20) {
+        db.select('PRAGMA user_version').single['user_version'] == 21) {
+      // Recheck the original too: the file may have changed after its probe copy.
+      if (!hasRecognizedLinePricingSchema(db)) {
+        throw StateError('El esquema cambió durante la apertura.');
+      }
+      _validate(db);
       return;
     }
     // La reconstrucción de customer_cards conserva sus FK entrantes.
     db.execute('PRAGMA foreign_keys = OFF');
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (!(hasRecognizedCustomerCardSchema(db) ||
+      if (!(hasRecognizedLinePricingSchema(db) ||
+          hasRecognizedCustomerCardSchema(db) ||
           hasRecognizedSupplierOrderLayoutSchema(db) ||
           hasRecognizedCompactBarcodeSchema(db) ||
           hasRecognizedBarcodeDateSchema(db) ||
@@ -668,10 +733,15 @@ Future<void> prepareAppDatabase(
       for (final ddl in barcodeReassignmentTriggers) {
         db.execute(ddl);
       }
-      afterAlterForTesting?.call(db);
       db.execute('PRAGMA user_version = 20');
-      _validate(db);
       if (!hasRecognizedCustomerCardSchema(db)) {
+        throw StateError('Base v20 intermedia desconocida.');
+      }
+      addLinePricingSchema(db);
+      afterAlterForTesting?.call(db);
+      db.execute('PRAGMA user_version = 21');
+      _validate(db);
+      if (!hasRecognizedLinePricingSchema(db)) {
         throw StateError('Esquema migrado inesperado.');
       }
       db.execute('COMMIT');

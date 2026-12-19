@@ -273,10 +273,28 @@ void main() {
       await _pump(tester, sampleSale());
       expect(find.textContaining('Test Variantes'), findsNWidgets(3));
       expect(find.text('Test Variantes · Variante 2'), findsOneWidget);
-      expect(find.text(r'2 × $42.00'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find
+              .ancestor(
+                of: find.widgetWithText(TextButton, r'$42.00'),
+                matching: find.byType(Wrap),
+              )
+              .first,
+          matching: find.text('2 × '),
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextButton, r'$42.00'), findsOneWidget);
       expect(find.text(r'$84.00'), findsOneWidget);
       expect(find.text(r'$4.00'), findsOneWidget);
-      expect(find.text(r'$21.00'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text && w.data == r'$21.00' && w.textAlign == TextAlign.end,
+        ),
+        findsOneWidget,
+      );
       expect(find.text(r'$109.00'), findsOneWidget);
       expect(find.text('3 artículos · 5 unidades'), findsOneWidget);
       expect(find.textContaining('mesa'), findsNothing);
@@ -312,7 +330,12 @@ void main() {
       for (final button in tester.widgetList<TextButton>(
         find.byType(TextButton),
       )) {
-        expect(button.onPressed, isNull);
+        final price =
+            button.key is ValueKey<String> &&
+            (button.key! as ValueKey<String>).value.startsWith(
+              'sale_line_price_',
+            );
+        expect(button.onPressed, price ? isNotNull : isNull);
       }
       expect(tester.takeException(), isNull);
     },
@@ -526,11 +549,14 @@ void main() {
       );
       await _pump(tester, sale, textScale: 2);
       await tester.scrollUntilVisible(
-        find.text('0.750 kg × \$200.00 / 1 kg'),
+        find.widgetWithText(TextButton, r'$200.00 / 1 kg'),
         200,
         scrollable: _saleScroll,
       );
-      expect(find.text('0.750 kg × \$200.00 / 1 kg'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextButton, r'$200.00 / 1 kg'),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         find.text('4 artículos · 5 unidades · 0.750 kg'),
         200,

@@ -223,8 +223,10 @@ void main() {
         await tester.tap(find.byKey(const Key('sale_barcode_go_to_caja')));
         await settle(tester);
         expect(find.byType(SaleBarcodeScannerScreen), findsNothing);
-        expect(find.text(r'3 × $1.00'), findsOneWidget);
-        expect(find.text(r'1 × $2.50'), findsOneWidget);
+        expect(find.text('3 × '), findsOneWidget);
+        expect(find.widgetWithText(TextButton, r'$1.00'), findsOneWidget);
+        expect(find.text('1 × '), findsOneWidget);
+        expect(find.widgetWithText(TextButton, r'$2.50'), findsOneWidget);
         expect(find.text(r'Cobrar: $5.50'), findsOneWidget);
         expect(find.text('2 artículos · 4 unidades'), findsOneWidget);
         final current = (await sale(tester))!;
@@ -1081,8 +1083,9 @@ void main() {
       expect(after.items.map((item) => item.quantity), [2, 2]);
       await tester.tap(find.byKey(const Key('sale_barcode_go_to_caja')));
       await settle(tester);
-      expect(find.text(r'2 × $1.00'), findsOneWidget);
-      expect(find.text(r'2 × $2.50'), findsOneWidget);
+      expect(find.text('2 × '), findsNWidgets(2));
+      expect(find.widgetWithText(TextButton, r'$1.00'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, r'$2.50'), findsOneWidget);
       await tester.runAsync(() async {
         final events = await fixture.db.select(fixture.db.events).get();
         expect(events, hasLength(4));

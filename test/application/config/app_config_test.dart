@@ -3,6 +3,47 @@ import 'package:pos_flutter/application/config/app_config.dart';
 
 void main() {
   test(
+    'precios por partida se activan explícitamente y sobreviven reinicio',
+    () {
+      expect(AppConfig.fromJson(const {}).linePriceEditingEnabled, isFalse);
+      final active = AppConfig.initial.copyWith(linePriceEditingEnabled: true);
+      expect(
+        AppConfig.fromJson(active.toJson()).linePriceEditingEnabled,
+        isTrue,
+      );
+      expect(
+        active.copyWith(cashEnabled: false).linePriceEditingEnabled,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'acreditación de lectores conserva endpoint y se retira al cambiar modo',
+    () {
+      final config = AppConfig.initial
+          .copyWith(mode: AppMode.serverSync)
+          .copyWith(
+            linePriceEditingEnabled: true,
+            linePricingReadersEndpoint: 'http://127.0.0.1:3000',
+          );
+      expect(
+        AppConfig.fromJson(config.toJson()).linePricingReadersEndpoint,
+        'http://127.0.0.1:3000',
+      );
+      expect(
+        config
+            .copyWith(linePricingReadersEndpoint: null)
+            .linePricingReadersEndpoint,
+        isNull,
+      );
+      expect(
+        config.copyWith(mode: AppMode.standalone).linePricingReadersEndpoint,
+        isNull,
+      );
+    },
+  );
+  test(
     'initial sync marker survives restart and leaves existing installs alone',
     () {
       expect(AppConfig.fromJson(const {}).initialSyncPending, isFalse);

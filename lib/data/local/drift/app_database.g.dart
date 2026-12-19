@@ -9940,7 +9940,7 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     $customConstraints:
-        'NULL CHECK (pricing_contract_version IS NULL OR pricing_contract_version = 2)',
+        'NULL CHECK (pricing_contract_version IS NULL OR pricing_contract_version IN (2,3))',
   );
   static const VerificationMeta _pricingModeMeta = const VerificationMeta(
     'pricingMode',
@@ -11105,6 +11105,32 @@ class $SaleItemsTable extends SaleItems
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _manualPriceMetadataJsonMeta =
+      const VerificationMeta('manualPriceMetadataJson');
+  @override
+  late final GeneratedColumn<String> manualPriceMetadataJson =
+      GeneratedColumn<String>(
+        'manual_price_metadata_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _consumptionConfigurationKeyPresentMeta =
+      const VerificationMeta('consumptionConfigurationKeyPresent');
+  @override
+  late final GeneratedColumn<bool> consumptionConfigurationKeyPresent =
+      GeneratedColumn<bool>(
+        'consumption_configuration_key_present',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("consumption_configuration_key_present" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11135,6 +11161,8 @@ class $SaleItemsTable extends SaleItems
     saleUnitAtomicFactorSnapshot,
     totalMinor,
     sortOrder,
+    manualPriceMetadataJson,
+    consumptionConfigurationKeyPresent,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11389,6 +11417,24 @@ class $SaleItemsTable extends SaleItems
     } else if (isInserting) {
       context.missing(_sortOrderMeta);
     }
+    if (data.containsKey('manual_price_metadata_json')) {
+      context.handle(
+        _manualPriceMetadataJsonMeta,
+        manualPriceMetadataJson.isAcceptableOrUnknown(
+          data['manual_price_metadata_json']!,
+          _manualPriceMetadataJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('consumption_configuration_key_present')) {
+      context.handle(
+        _consumptionConfigurationKeyPresentMeta,
+        consumptionConfigurationKeyPresent.isAcceptableOrUnknown(
+          data['consumption_configuration_key_present']!,
+          _consumptionConfigurationKeyPresentMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11510,6 +11556,14 @@ class $SaleItemsTable extends SaleItems
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      manualPriceMetadataJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}manual_price_metadata_json'],
+      ),
+      consumptionConfigurationKeyPresent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}consumption_configuration_key_present'],
+      )!,
     );
   }
 
@@ -11603,6 +11657,12 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
 
   /// Orden estable dentro de la venta, desde cero.
   final int sortOrder;
+
+  /// Evidencia manual v3 serializada; null en legado/v2 y selecciones no manuales.
+  final String? manualPriceMetadataJson;
+
+  /// Conserva presencia del helper en JSON v3: distingue ausencia de null explícito.
+  final bool consumptionConfigurationKeyPresent;
   const SaleItemRow({
     required this.id,
     required this.active,
@@ -11632,6 +11692,8 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
     this.saleUnitAtomicFactorSnapshot,
     required this.totalMinor,
     required this.sortOrder,
+    this.manualPriceMetadataJson,
+    required this.consumptionConfigurationKeyPresent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11716,6 +11778,14 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
     }
     map['total_minor'] = Variable<int>(totalMinor);
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || manualPriceMetadataJson != null) {
+      map['manual_price_metadata_json'] = Variable<String>(
+        manualPriceMetadataJson,
+      );
+    }
+    map['consumption_configuration_key_present'] = Variable<bool>(
+      consumptionConfigurationKeyPresent,
+    );
     return map;
   }
 
@@ -11790,6 +11860,12 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
           : Value(saleUnitAtomicFactorSnapshot),
       totalMinor: Value(totalMinor),
       sortOrder: Value(sortOrder),
+      manualPriceMetadataJson: manualPriceMetadataJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(manualPriceMetadataJson),
+      consumptionConfigurationKeyPresent: Value(
+        consumptionConfigurationKeyPresent,
+      ),
     );
   }
 
@@ -11855,6 +11931,12 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
       ),
       totalMinor: serializer.fromJson<int>(json['totalMinor']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      manualPriceMetadataJson: serializer.fromJson<String?>(
+        json['manualPriceMetadataJson'],
+      ),
+      consumptionConfigurationKeyPresent: serializer.fromJson<bool>(
+        json['consumptionConfigurationKeyPresent'],
+      ),
     );
   }
   @override
@@ -11905,6 +11987,12 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
       ),
       'totalMinor': serializer.toJson<int>(totalMinor),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'manualPriceMetadataJson': serializer.toJson<String?>(
+        manualPriceMetadataJson,
+      ),
+      'consumptionConfigurationKeyPresent': serializer.toJson<bool>(
+        consumptionConfigurationKeyPresent,
+      ),
     };
   }
 
@@ -11937,6 +12025,8 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
     Value<int?> saleUnitAtomicFactorSnapshot = const Value.absent(),
     int? totalMinor,
     int? sortOrder,
+    Value<String?> manualPriceMetadataJson = const Value.absent(),
+    bool? consumptionConfigurationKeyPresent,
   }) => SaleItemRow(
     id: id ?? this.id,
     active: active ?? this.active,
@@ -11999,6 +12089,12 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
         : this.saleUnitAtomicFactorSnapshot,
     totalMinor: totalMinor ?? this.totalMinor,
     sortOrder: sortOrder ?? this.sortOrder,
+    manualPriceMetadataJson: manualPriceMetadataJson.present
+        ? manualPriceMetadataJson.value
+        : this.manualPriceMetadataJson,
+    consumptionConfigurationKeyPresent:
+        consumptionConfigurationKeyPresent ??
+        this.consumptionConfigurationKeyPresent,
   );
   SaleItemRow copyWithCompanion(SaleItemsCompanion data) {
     return SaleItemRow(
@@ -12073,6 +12169,13 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
           ? data.totalMinor.value
           : this.totalMinor,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      manualPriceMetadataJson: data.manualPriceMetadataJson.present
+          ? data.manualPriceMetadataJson.value
+          : this.manualPriceMetadataJson,
+      consumptionConfigurationKeyPresent:
+          data.consumptionConfigurationKeyPresent.present
+          ? data.consumptionConfigurationKeyPresent.value
+          : this.consumptionConfigurationKeyPresent,
     );
   }
 
@@ -12110,7 +12213,11 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
             'saleUnitAtomicFactorSnapshot: $saleUnitAtomicFactorSnapshot, ',
           )
           ..write('totalMinor: $totalMinor, ')
-          ..write('sortOrder: $sortOrder')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('manualPriceMetadataJson: $manualPriceMetadataJson, ')
+          ..write(
+            'consumptionConfigurationKeyPresent: $consumptionConfigurationKeyPresent',
+          )
           ..write(')'))
         .toString();
   }
@@ -12145,6 +12252,8 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
     saleUnitAtomicFactorSnapshot,
     totalMinor,
     sortOrder,
+    manualPriceMetadataJson,
+    consumptionConfigurationKeyPresent,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -12180,7 +12289,10 @@ class SaleItemRow extends DataClass implements Insertable<SaleItemRow> {
           other.saleUnitAtomicFactorSnapshot ==
               this.saleUnitAtomicFactorSnapshot &&
           other.totalMinor == this.totalMinor &&
-          other.sortOrder == this.sortOrder);
+          other.sortOrder == this.sortOrder &&
+          other.manualPriceMetadataJson == this.manualPriceMetadataJson &&
+          other.consumptionConfigurationKeyPresent ==
+              this.consumptionConfigurationKeyPresent);
 }
 
 class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
@@ -12212,6 +12324,8 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
   final Value<int?> saleUnitAtomicFactorSnapshot;
   final Value<int> totalMinor;
   final Value<int> sortOrder;
+  final Value<String?> manualPriceMetadataJson;
+  final Value<bool> consumptionConfigurationKeyPresent;
   final Value<int> rowid;
   const SaleItemsCompanion({
     this.id = const Value.absent(),
@@ -12242,6 +12356,8 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
     this.saleUnitAtomicFactorSnapshot = const Value.absent(),
     this.totalMinor = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.manualPriceMetadataJson = const Value.absent(),
+    this.consumptionConfigurationKeyPresent = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SaleItemsCompanion.insert({
@@ -12273,6 +12389,8 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
     this.saleUnitAtomicFactorSnapshot = const Value.absent(),
     required int totalMinor,
     required int sortOrder,
+    this.manualPriceMetadataJson = const Value.absent(),
+    this.consumptionConfigurationKeyPresent = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        saleId = Value(saleId),
@@ -12311,6 +12429,8 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
     Expression<int>? saleUnitAtomicFactorSnapshot,
     Expression<int>? totalMinor,
     Expression<int>? sortOrder,
+    Expression<String>? manualPriceMetadataJson,
+    Expression<bool>? consumptionConfigurationKeyPresent,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -12358,6 +12478,11 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
         'sale_unit_atomic_factor_snapshot': saleUnitAtomicFactorSnapshot,
       if (totalMinor != null) 'total_minor': totalMinor,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (manualPriceMetadataJson != null)
+        'manual_price_metadata_json': manualPriceMetadataJson,
+      if (consumptionConfigurationKeyPresent != null)
+        'consumption_configuration_key_present':
+            consumptionConfigurationKeyPresent,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -12391,6 +12516,8 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
     Value<int?>? saleUnitAtomicFactorSnapshot,
     Value<int>? totalMinor,
     Value<int>? sortOrder,
+    Value<String?>? manualPriceMetadataJson,
+    Value<bool>? consumptionConfigurationKeyPresent,
     Value<int>? rowid,
   }) {
     return SaleItemsCompanion(
@@ -12432,6 +12559,11 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
           saleUnitAtomicFactorSnapshot ?? this.saleUnitAtomicFactorSnapshot,
       totalMinor: totalMinor ?? this.totalMinor,
       sortOrder: sortOrder ?? this.sortOrder,
+      manualPriceMetadataJson:
+          manualPriceMetadataJson ?? this.manualPriceMetadataJson,
+      consumptionConfigurationKeyPresent:
+          consumptionConfigurationKeyPresent ??
+          this.consumptionConfigurationKeyPresent,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -12549,6 +12681,16 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (manualPriceMetadataJson.present) {
+      map['manual_price_metadata_json'] = Variable<String>(
+        manualPriceMetadataJson.value,
+      );
+    }
+    if (consumptionConfigurationKeyPresent.present) {
+      map['consumption_configuration_key_present'] = Variable<bool>(
+        consumptionConfigurationKeyPresent.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -12590,6 +12732,10 @@ class SaleItemsCompanion extends UpdateCompanion<SaleItemRow> {
           )
           ..write('totalMinor: $totalMinor, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('manualPriceMetadataJson: $manualPriceMetadataJson, ')
+          ..write(
+            'consumptionConfigurationKeyPresent: $consumptionConfigurationKeyPresent, ',
+          )
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -45462,6 +45608,8 @@ typedef $$SaleItemsTableCreateCompanionBuilder =
       Value<int?> saleUnitAtomicFactorSnapshot,
       required int totalMinor,
       required int sortOrder,
+      Value<String?> manualPriceMetadataJson,
+      Value<bool> consumptionConfigurationKeyPresent,
       Value<int> rowid,
     });
 typedef $$SaleItemsTableUpdateCompanionBuilder =
@@ -45494,6 +45642,8 @@ typedef $$SaleItemsTableUpdateCompanionBuilder =
       Value<int?> saleUnitAtomicFactorSnapshot,
       Value<int> totalMinor,
       Value<int> sortOrder,
+      Value<String?> manualPriceMetadataJson,
+      Value<bool> consumptionConfigurationKeyPresent,
       Value<int> rowid,
     });
 
@@ -45724,6 +45874,17 @@ class $$SaleItemsTableFilterComposer
     column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get manualPriceMetadataJson => $composableBuilder(
+    column: $table.manualPriceMetadataJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get consumptionConfigurationKeyPresent =>
+      $composableBuilder(
+        column: $table.consumptionConfigurationKeyPresent,
+        builder: (column) => ColumnFilters(column),
+      );
 
   $$SalesTableFilterComposer get saleId {
     final $$SalesTableFilterComposer composer = $composerBuilder(
@@ -45962,6 +46123,17 @@ class $$SaleItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get manualPriceMetadataJson => $composableBuilder(
+    column: $table.manualPriceMetadataJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get consumptionConfigurationKeyPresent =>
+      $composableBuilder(
+        column: $table.consumptionConfigurationKeyPresent,
+        builder: (column) => ColumnOrderings(column),
+      );
+
   $$SalesTableOrderingComposer get saleId {
     final $$SalesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -46139,6 +46311,17 @@ class $$SaleItemsTableAnnotationComposer
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
+  GeneratedColumn<String> get manualPriceMetadataJson => $composableBuilder(
+    column: $table.manualPriceMetadataJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get consumptionConfigurationKeyPresent =>
+      $composableBuilder(
+        column: $table.consumptionConfigurationKeyPresent,
+        builder: (column) => column,
+      );
+
   $$SalesTableAnnotationComposer get saleId {
     final $$SalesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -46301,6 +46484,9 @@ class $$SaleItemsTableTableManager
                 Value<int?> saleUnitAtomicFactorSnapshot = const Value.absent(),
                 Value<int> totalMinor = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> manualPriceMetadataJson = const Value.absent(),
+                Value<bool> consumptionConfigurationKeyPresent =
+                    const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SaleItemsCompanion(
                 id: id,
@@ -46332,6 +46518,9 @@ class $$SaleItemsTableTableManager
                 saleUnitAtomicFactorSnapshot: saleUnitAtomicFactorSnapshot,
                 totalMinor: totalMinor,
                 sortOrder: sortOrder,
+                manualPriceMetadataJson: manualPriceMetadataJson,
+                consumptionConfigurationKeyPresent:
+                    consumptionConfigurationKeyPresent,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -46366,6 +46555,9 @@ class $$SaleItemsTableTableManager
                 Value<int?> saleUnitAtomicFactorSnapshot = const Value.absent(),
                 required int totalMinor,
                 required int sortOrder,
+                Value<String?> manualPriceMetadataJson = const Value.absent(),
+                Value<bool> consumptionConfigurationKeyPresent =
+                    const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SaleItemsCompanion.insert(
                 id: id,
@@ -46397,6 +46589,9 @@ class $$SaleItemsTableTableManager
                 saleUnitAtomicFactorSnapshot: saleUnitAtomicFactorSnapshot,
                 totalMinor: totalMinor,
                 sortOrder: sortOrder,
+                manualPriceMetadataJson: manualPriceMetadataJson,
+                consumptionConfigurationKeyPresent:
+                    consumptionConfigurationKeyPresent,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

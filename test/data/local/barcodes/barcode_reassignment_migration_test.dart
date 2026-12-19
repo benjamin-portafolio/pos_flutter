@@ -1,3 +1,4 @@
+import '../../../support/historical_line_pricing_schema.dart';
 import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +69,7 @@ void main() {
       await fresh.customSelect('SELECT 1 FROM products').get();
       await fresh.close();
       var db = sqlite3.open(file.path);
+      removeLinePricingForHistoricalFixture(db);
       db.execute('DROP TRIGGER barcode_claim_insert');
       db.execute('DROP TRIGGER barcode_claim_update');
       for (final ddl in barcodeTriggers.where(
@@ -105,7 +107,7 @@ void main() {
       await prepareAppDatabase(file);
       db = sqlite3.open(file.path);
       expect(hasCurrentAppDatabaseSchema(db), isTrue);
-      expect(db.select('PRAGMA user_version').single.values.single, 20);
+      expect(db.select('PRAGMA user_version').single.values.single, 21);
       expect(
         db.select('SELECT * FROM product_variants').map((r) => Map.of(r)),
         before,

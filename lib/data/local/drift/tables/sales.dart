@@ -11,7 +11,7 @@ import 'clientes.dart';
 class Sales extends Table with CommonFields {
   /// Versión del contrato de precio; null conserva confirmaciones históricas.
   IntColumn get pricingContractVersion => integer().nullable().customConstraint(
-    'NULL CHECK (pricing_contract_version IS NULL OR pricing_contract_version = 2)',
+    'NULL CHECK (pricing_contract_version IS NULL OR pricing_contract_version IN (2,3))',
   )();
 
   /// Elección global; null = histórico desconocido; borrador legado usa normal al leer.

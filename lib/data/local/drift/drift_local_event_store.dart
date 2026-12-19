@@ -1,3 +1,4 @@
+import '../../../application/sync/payloads/precio_linea_venta_borrador_cambiado_payload.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -73,6 +74,30 @@ class DriftLocalEventStore
       );
     }
     for (final entry in entries) {
+      if (entry.event.eventType ==
+          PrecioLineaVentaBorradorCambiadoPayload.eventType) {
+        final p = PrecioLineaVentaBorradorCambiadoPayload.fromJson(
+          entry.event.payload,
+        );
+        p.validateEvent(entry.event);
+        if (entry.refs.length != 2 ||
+            !entry.refs.any(
+              (r) =>
+                  r.refType == 'sale' &&
+                  r.refId == entry.event.aggregateId &&
+                  r.relationship == 'affects',
+            ) ||
+            !entry.refs.any(
+              (r) =>
+                  r.refType == 'sale_item' &&
+                  r.refId == p.saleItemId &&
+                  r.relationship == 'affects',
+            )) {
+          throw ArgumentError(
+            'La edición de precio requiere las refs exactas de venta y partida.',
+          );
+        }
+      }
       if (entry.refs.isEmpty) {
         throw ArgumentError.value(
           entry.refs,
@@ -87,8 +112,10 @@ class DriftLocalEventStore
         await _eventDao.insertarEvento(
           _eventCompanionFrom(localEvent).copyWith(
             applicationStatus:
-                localEvent.eventType ==
-                    TarifaVentaBorradorCambiadaPayload.eventType
+                const {
+                  TarifaVentaBorradorCambiadaPayload.eventType,
+                  PrecioLineaVentaBorradorCambiadoPayload.eventType,
+                }.contains(localEvent.eventType)
                 ? const Value('failed')
                 : Value(localEvent.applicationStatus),
           ),
@@ -101,8 +128,10 @@ class DriftLocalEventStore
           );
         }
         await _eventProcessor.apply(localEvent);
-        if (localEvent.eventType ==
-            TarifaVentaBorradorCambiadaPayload.eventType) {
+        if (const {
+          TarifaVentaBorradorCambiadaPayload.eventType,
+          PrecioLineaVentaBorradorCambiadoPayload.eventType,
+        }.contains(localEvent.eventType)) {
           await (_db.update(
             _db.events,
           )..where((t) => t.eventId.equals(localEvent.eventId))).write(
@@ -126,6 +155,7 @@ class DriftLocalEventStore
           ProductoEliminadoBorradorPayload.eventType,
           VentaBorradorLimpiadaPayload.eventType,
           TarifaVentaBorradorCambiadaPayload.eventType,
+          PrecioLineaVentaBorradorCambiadoPayload.eventType,
         }.contains(event.eventType);
     final localQuotation =
         event.aggregateType == CotizacionGuardadaPayload.aggregateType &&

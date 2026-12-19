@@ -136,6 +136,10 @@ void main() {
                 (r) => Map.fromEntries(
                   r.entries.where(
                     (e) =>
+                        !{
+                          'manual_price_metadata_json',
+                          'consumption_configuration_key_present',
+                        }.contains(e.key) &&
                         !(offerPricingColumns[table]?.containsKey(e.key) ??
                             false) &&
                         !(table == 'product_variants' &&
@@ -201,6 +205,10 @@ void main() {
                     (row) => Map.fromEntries(
                       row.entries.where(
                         (e) =>
+                            !{
+                              'manual_price_metadata_json',
+                              'consumption_configuration_key_present',
+                            }.contains(e.key) &&
                             !(offerPricingColumns[table]?.containsKey(e.key) ??
                                 false) &&
                             !(table == 'product_variants' &&
@@ -311,6 +319,10 @@ void main() {
                   (r) => Map.fromEntries(
                     r.entries.where(
                       (e) =>
+                          !{
+                            'manual_price_metadata_json',
+                            'consumption_configuration_key_present',
+                          }.contains(e.key) &&
                           !(offerPricingColumns[table]?.containsKey(e.key) ??
                               false) &&
                           !(table == 'product_variants' &&
@@ -332,7 +344,7 @@ void main() {
           raw.select('SELECT name FROM products').single['name'],
           'Confirmado en WAL',
         );
-        expect(raw.select('PRAGMA user_version').single.values.single, 20);
+        expect(raw.select('PRAGMA user_version').single.values.single, 21);
       } finally {
         raw.close();
       }
@@ -391,6 +403,10 @@ void main() {
                   (row) => Map.fromEntries(
                     row.entries.where(
                       (e) =>
+                          !{
+                            'manual_price_metadata_json',
+                            'consumption_configuration_key_present',
+                          }.contains(e.key) &&
                           !(offerPricingColumns[table]?.containsKey(e.key) ??
                               false) &&
                           !(table == 'product_variants' &&

@@ -143,7 +143,7 @@ class VentaBorradorCommandService {
         context.deviceId.trim().isEmpty ||
         !['normal', 'offer'].contains(c.pricingMode) ||
         c.expectedVersion < 0 ||
-        c.expectedVersion > SaleItemSnapshot.maxInteger ||
+        c.expectedVersion >= SaleItemSnapshot.maxInteger ||
         c.expectedTotalMinor < 0 ||
         c.expectedTotalMinor > SaleItemSnapshot.maxInteger) {
       throw const FormatException('Contexto o tarifa inválidos.');
@@ -167,7 +167,8 @@ class VentaBorradorCommandService {
     CambiarTarifaVentaBorradorCommand c,
   ) async {
     final sale = await _tarifaBase(c);
-    final lines = (await store.items(c.saleId)).where((l) => l.active).toList();
+    final lines = (await store.items(c.saleId)).where((l) => l.active).toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     final after = [
       for (final l in lines)
         (
@@ -185,6 +186,11 @@ class VentaBorradorCommandService {
       throw const FormatException('Total fuera de rango.');
     }
     return TarifaVentaBorradorCambiadaPayload(
+      payloadVersion: sale?.pricingContractVersion == 3 ? 2 : null,
+      previousPricingContractVersion: sale?.pricingContractVersion == 3
+          ? 3
+          : null,
+      pricingContractVersion: sale?.pricingContractVersion == 3 ? 3 : null,
       previousMode: sale?.pricingMode ?? 'normal',
       pricingMode: c.pricingMode,
       expectedDraftEventId: c.expectedDraftEventId,
@@ -650,7 +656,9 @@ class VentaBorradorCommandService {
   ) {
     SaleItemProjection? existing;
     for (final line in lines) {
-      if (line.active && line.snapshot.sameConditions(snapshot)) {
+      if (line.active &&
+          line.snapshot.priceSelection == 'inherit' &&
+          line.snapshot.sameConditions(snapshot)) {
         existing = line;
         break;
       }

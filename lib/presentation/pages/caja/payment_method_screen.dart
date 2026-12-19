@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../../domain/repositories/sale_draft_repository.dart';
 import 'sale_loyalty_notice.dart';
 import '../../../application/printing/printer_settings_controller.dart';
 import '../../../domain/ventas/sale_draft.dart';
@@ -29,6 +31,7 @@ class PaymentMethodScreen extends StatefulWidget {
     this.expectedDraftEventId,
     this.expectedVersion,
     this.commandService,
+    this.saleDraftRepository,
     this.clienteRepository,
     this.consumeOpeningEnter = false,
     super.key,
@@ -40,6 +43,7 @@ class PaymentMethodScreen extends StatefulWidget {
   final int? expectedVersion;
   final String? saleId, expectedDraftEventId;
   final VentaCommandService? commandService;
+  final SaleDraftRepository? saleDraftRepository;
   final ClienteRepository? clienteRepository;
 
   /// El cobro se abrió con Enter; la misma pulsación y sus repeticiones no
@@ -65,12 +69,15 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   final _cashKey = GlobalKey<CashPaymentContentState>();
   Cliente? _cliente;
   bool _processing = false;
+  bool _stale = false;
+  StreamSubscription<SaleDraft?>? _draftSubscription;
   bool _loadingCliente = false;
   bool _customerLoadFailed = false;
   var _tab = _PaymentTab.cash;
   late bool _enterArmed;
 
   bool get _canConfirmSale =>
+      !_stale &&
       !_loadingCliente &&
       !_customerLoadFailed &&
       widget.saleId != null &&
@@ -87,6 +94,29 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
         !widget.consumeOpeningEnter ||
         !HardwareKeyboard.instance.logicalKeysPressed.any(_isEnterKey);
     _focusCash();
+    final repository =
+        widget.saleDraftRepository ??
+        (getIt.isRegistered<SaleDraftRepository>()
+            ? getIt<SaleDraftRepository>()
+            : null);
+    if (widget.saleId != null && widget.expectedDraftEventId != null) {
+      _draftSubscription = repository?.watchCurrentDraft().listen(
+        (sale) {
+          if (!mounted || _processing || _stale) return;
+          if (sale?.id != widget.saleId ||
+              sale?.lastEventId != widget.expectedDraftEventId ||
+              sale?.totalMinor != widget.totalMinor ||
+              (widget.expectedVersion != null &&
+                  sale?.version != widget.expectedVersion)) {
+            setState(() => _stale = true);
+            FocusScope.of(context).unfocus();
+          }
+        },
+        onError: (Object error) {
+          if (mounted && !_processing) setState(() => _stale = true);
+        },
+      );
+    }
     if (widget.initialClienteId != null) {
       _loadInitialCliente();
     }
@@ -141,14 +171,14 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   }
 
   void _selectTab(_PaymentTab tab) {
-    if (_processing || tab == _tab) return;
+    if (_processing || _stale || tab == _tab) return;
     FocusScope.of(context).unfocus();
     setState(() => _tab = tab);
     if (tab == _PaymentTab.cash) _focusCash();
   }
 
   Future<void> _selectCliente() async {
-    if (_processing || _loadingCliente) return;
+    if (_processing || _stale || _loadingCliente) return;
     final selected = await Navigator.push<Cliente>(
       context,
       MaterialPageRoute(
@@ -289,6 +319,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
 
   @override
   void dispose() {
+    unawaited(_draftSubscription?.cancel());
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     super.dispose();
   }
@@ -314,7 +345,9 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: Text(
-                    'Total a cobrar: ${SaleDraftDisplay.money(widget.totalMinor)}',
+                    _stale
+                        ? 'Total pendiente de revisión'
+                        : 'Total a cobrar: ${SaleDraftDisplay.money(widget.totalMinor)}',
                     key: const Key('payment_total'),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
@@ -339,12 +372,12 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
             children: [
               _PaymentMethodTabs(
                 selected: _tab,
-                enabled: !_processing,
+                enabled: !_processing && !_stale,
                 onSelected: _selectTab,
               ),
               _ClientSelector(
                 cliente: _cliente,
-                enabled: !_processing && !_loadingCliente,
+                enabled: !_processing && !_stale && !_loadingCliente,
                 onSelect: _selectCliente,
                 onClear: () => setState(() {
                   _cliente = null;
@@ -362,45 +395,68 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
                   ),
                 ),
               Expanded(
-                child: IndexedStack(
-                  index: _tab.index,
-                  children: [
-                    Offstage(
-                      offstage: _tab != _PaymentTab.cash,
-                      child: CashPaymentContent(
-                        key: _cashKey,
-                        totalMinor: widget.totalMinor,
-                        processing: _processing,
-                        enabled: _canConfirmSale,
-                        enterArmed: _enterArmed,
-                        onConfirm: _confirmCash,
-                        onConfirmAndPrint: (receivedMinor) =>
-                            _confirmCash(receivedMinor, openReceipt: true),
+                child: _stale
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'La venta cambió. Revisa el total y vuelve a capturar recibido y cambio antes de cobrar.',
+                                key: Key('payment_stale'),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                                child: const Text('Volver a revisar la venta'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : IndexedStack(
+                        index: _tab.index,
+                        children: [
+                          Offstage(
+                            offstage: _tab != _PaymentTab.cash,
+                            child: CashPaymentContent(
+                              key: _cashKey,
+                              totalMinor: widget.totalMinor,
+                              processing: _processing,
+                              enabled: _canConfirmSale,
+                              enterArmed: _enterArmed,
+                              onConfirm: _confirmCash,
+                              onConfirmAndPrint: (receivedMinor) =>
+                                  _confirmCash(
+                                    receivedMinor,
+                                    openReceipt: true,
+                                  ),
+                            ),
+                          ),
+                          Offstage(
+                            offstage: _tab != _PaymentTab.transfer,
+                            child: TransferPaymentContent(
+                              processing: _processing,
+                              enabled: _canConfirmSale,
+                              onConfirm: _confirmTransfer,
+                            ),
+                          ),
+                          Offstage(
+                            offstage: _tab != _PaymentTab.credit,
+                            child: CreditPaymentContent(
+                              cliente: _cliente,
+                              processing: _processing,
+                              enabled: _canConfirmCredit,
+                              onConfirm: _confirmCredit,
+                            ),
+                          ),
+                          Offstage(
+                            offstage: _tab != _PaymentTab.card,
+                            child: const CardPaymentContent(),
+                          ),
+                        ],
                       ),
-                    ),
-                    Offstage(
-                      offstage: _tab != _PaymentTab.transfer,
-                      child: TransferPaymentContent(
-                        processing: _processing,
-                        enabled: _canConfirmSale,
-                        onConfirm: _confirmTransfer,
-                      ),
-                    ),
-                    Offstage(
-                      offstage: _tab != _PaymentTab.credit,
-                      child: CreditPaymentContent(
-                        cliente: _cliente,
-                        processing: _processing,
-                        enabled: _canConfirmCredit,
-                        onConfirm: _confirmCredit,
-                      ),
-                    ),
-                    Offstage(
-                      offstage: _tab != _PaymentTab.card,
-                      child: const CardPaymentContent(),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),

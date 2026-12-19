@@ -1,3 +1,4 @@
+import '../../../support/historical_line_pricing_schema.dart';
 import 'package:pos_flutter/data/local/drift/customer_card_schema.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -386,6 +387,7 @@ void main() {
       final count = (await h.tracking.storedEvents()).length;
       await h.dispose();
       var raw = sqlite.sqlite3.open(file.path);
+      removeLinePricingForHistoricalFixture(raw);
       for (final t in [
         'loyalty_movements',
         'customer_card_assignments',

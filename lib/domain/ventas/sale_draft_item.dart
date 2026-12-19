@@ -1,7 +1,15 @@
+import 'manual_price_metadata.dart';
+
 /// Línea de lectura con las condiciones guardadas al capturar la venta.
 class SaleDraftItem {
   const SaleDraftItem({
     this.priceSnapshotVersion,
+    this.manualPriceMetadata,
+    this.consumptionConfigurationKeyPresent = true,
+    this.version = 1,
+    this.createdEventId,
+    this.lastEventId,
+    this.sortOrder = 0,
     this.normalPriceMinorSnapshot,
     this.offerPriceMinorSnapshot,
     this.effectivePriceSource,
@@ -22,6 +30,11 @@ class SaleDraftItem {
     required this.unitAtomicFactor,
     required this.totalMinor,
   });
+
+  final ManualPriceMetadata? manualPriceMetadata;
+  final bool consumptionConfigurationKeyPresent;
+  final int version, sortOrder;
+  final String? createdEventId, lastEventId;
 
   final int? priceSnapshotVersion,
       normalPriceMinorSnapshot,

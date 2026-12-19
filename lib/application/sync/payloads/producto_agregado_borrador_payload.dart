@@ -22,7 +22,7 @@ class ProductoAgregadoBorradorPayload {
   Map<String, Object?> toJson() => {
     'sale_item_id': saleItemId,
     'sort_order': sortOrder,
-    ...item.toJson(),
+    ...item.toCapturedJson(),
   };
   factory ProductoAgregadoBorradorPayload.fromJson(Map<String, Object?> json) {
     if (json['sale_item_id'] is! String || json['sort_order'] is! int) {
@@ -31,7 +31,11 @@ class ProductoAgregadoBorradorPayload {
     return ProductoAgregadoBorradorPayload(
       saleItemId: json['sale_item_id']! as String,
       sortOrder: json['sort_order']! as int,
-      item: SaleItemSnapshot.fromJson(json),
+      item: SaleItemSnapshot.fromJson(
+        Map<String, Object?>.from(json)
+          ..remove('sale_item_id')
+          ..remove('sort_order'),
+      ),
     );
   }
 }

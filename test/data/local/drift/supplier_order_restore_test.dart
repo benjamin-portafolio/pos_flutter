@@ -99,7 +99,7 @@ void main() {
         appRevision: 'S1',
         cancellation: RecoveryCancellation(),
       );
-      expect((snapshot.cut['source'] as Map)['schema_version'], 20);
+      expect((snapshot.cut['source'] as Map)['schema_version'], 21);
       final diagnostic = await RecoveryDiagnostic.inspect(
         snapshot,
         RecoveryCancellation(),

@@ -34,6 +34,8 @@ import 'payment_method_screen.dart';
 import 'sale_barcode_scanner_screen.dart';
 import 'sale_draft_tabs_bar.dart';
 import 'sale_pricing_review_dialog.dart';
+import 'sale_line_price_dialog.dart';
+import '../../../application/commands/ventas/precio_linea_venta_borrador_command_service.dart';
 import 'sale_draft_tabs_controller.dart';
 
 class CajaScreen extends StatefulWidget {
@@ -42,6 +44,7 @@ class CajaScreen extends StatefulWidget {
     this.quotationRepository,
     this.cotizacionCommandService,
     this.ventaBorradorCommandService,
+    this.precioLineaCommandService,
     this.productoRepository,
     this.productoCommandService,
     this.unidadInventarioRepository,
@@ -53,6 +56,7 @@ class CajaScreen extends StatefulWidget {
   final QuotationRepository? quotationRepository;
   final CotizacionCommandService? cotizacionCommandService;
   final VentaBorradorCommandService? ventaBorradorCommandService;
+  final PrecioLineaVentaBorradorCommandService? precioLineaCommandService;
   final ProductoRepository? productoRepository;
   final ProductoCommandService? productoCommandService;
   final UnidadInventarioRepository? unidadInventarioRepository;
@@ -311,6 +315,7 @@ class CajaScreenState extends State<CajaScreen> {
         await Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => PaymentMethodScreen(
+              saleDraftRepository: _repository,
               totalMinor: sale.totalMinor,
               initialClienteId: sale.clienteId,
               draft: sale,
@@ -384,6 +389,75 @@ class CajaScreenState extends State<CajaScreen> {
       _selectedItemId = items.single.id;
     });
   });
+
+  Future<void> _openPrice(String saleId, String itemId) async {
+    if (_busy) return;
+    // Nunca descartar texto de cantidad pendiente al abrir un segundo editor.
+    if (_editingItemId != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Termina la cantidad con Listo o Cancelar edición antes de cambiar el precio.',
+          ),
+        ),
+      );
+      return;
+    }
+    final returnFocus = FocusManager.instance.primaryFocus;
+    final restoreReader = isReaderEnabled;
+    await _runAction(() async {
+      try {
+        // La barrera drena lecturas antes de fijar la base de precio.
+        final sale = await _repository.watchCurrentDraft().first;
+        if (!mounted ||
+            sale?.id != saleId ||
+            _repository.selectedDraftId != saleId) {
+          return;
+        }
+        final item = sale!.items.where((i) => i.id == itemId).firstOrNull;
+        if (item == null) return;
+        if (item.priceSnapshotVersion == null) {
+          throw StateError(
+            'Recaptura explícita: la partida legada no acredita alternativas.',
+          );
+        }
+        final commands =
+            widget.precioLineaCommandService ??
+            getIt<PrecioLineaVentaBorradorCommandService>();
+        await commands.availability.requireCompatible();
+        if (!mounted) return;
+        setState(() => _selectedItemId = itemId);
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => SaleLinePriceDialog(
+            sale: sale,
+            item: item,
+            repository: _repository,
+            commands: commands,
+          ),
+        );
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                error is StateError
+                    ? error.message
+                    : 'No se pudo abrir el precio. Revisa la venta.',
+              ),
+            ),
+          );
+        }
+      }
+    });
+    if (mounted &&
+        !restoreReader &&
+        returnFocus?.context != null &&
+        returnFocus!.canRequestFocus) {
+      returnFocus.requestFocus();
+    }
+  }
 
   Future<void> _editLastItem() async {
     if (_busy ||
@@ -562,6 +636,9 @@ class CajaScreenState extends State<CajaScreen> {
                       ? null
                       : () => _quickAction(sale.items[i].id, delta: -1),
                   onDelete: _busy ? null : () => _quickAction(sale.items[i].id),
+                  onPrice: _busy
+                      ? null
+                      : () => _openPrice(sale.id, sale.items[i].id),
                   offerMode: sale.pricingMode == 'offer',
                   selected: _editingItemId == sale.items[i].id,
                   editor: _editingItemId == sale.items[i].id
@@ -783,6 +860,7 @@ class _SaleLine extends StatelessWidget {
     required this.onDecrement,
     required this.onDelete,
     required this.offerMode,
+    required this.onPrice,
     required this.onEdit,
     required this.onClose,
     required this.selected,
@@ -796,6 +874,7 @@ class _SaleLine extends StatelessWidget {
   final VoidCallback? onDecrement;
   final VoidCallback? onDelete;
   final bool offerMode;
+  final VoidCallback? onPrice;
   final VoidCallback? onEdit;
   final VoidCallback? onClose;
   final bool selected;
@@ -830,21 +909,37 @@ class _SaleLine extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      item.effectivePriceOrigin == 'offer'
+                      item.effectivePriceOrigin == 'manual'
+                          ? 'Precio del vendedor'
+                          : item.effectivePriceOrigin == 'offer'
                           ? 'Oferta aplicada'
                           : item.effectivePriceOrigin == 'unknown'
                           ? 'Precio capturado · tarifa sin acreditar'
-                          : offerMode && item.offerPriceMinorSnapshot == null
+                          : offerMode &&
+                                item.priceSelection == 'inherit' &&
+                                item.offerPriceMinorSnapshot == null
                           ? 'Precio normal · sin oferta capturada'
                           : 'Precio normal',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '${SaleDraftDisplay.quantity(item)} × ${SaleDraftDisplay.price(item)}',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('${SaleDraftDisplay.quantity(item)} × '),
+                        TextButton(
+                          key: Key('sale_line_price_${item.id}'),
+                          onPressed: onPrice,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            minimumSize: const Size(48, 40),
+                          ),
+                          child: Semantics(
+                            label: 'Cambiar precio de ${item.productName}',
+                            child: Text(SaleDraftDisplay.price(item)),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

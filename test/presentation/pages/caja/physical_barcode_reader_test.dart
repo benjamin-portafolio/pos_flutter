@@ -177,7 +177,16 @@ void main() {
           await settle(tester);
           expect(f.lookups, ['001', '002', '001', '001']);
           expect(f.attempts.map((c) => c.variantId), ['A', 'B', 'A', 'A']);
-          expect(find.text(r'3 × $1.00'), findsOneWidget);
+          expect(find.text('3 × '), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find
+                  .ancestor(of: find.text('3 × '), matching: find.byType(Wrap))
+                  .first,
+              matching: find.widgetWithText(TextButton, r'$1.00'),
+            ),
+            findsOneWidget,
+          );
           expect(find.text(r'Cobrar: $4.00'), findsOneWidget);
           expect(find.text('Agregado: A · 1 unidad'), findsOneWidget);
           final events = (await tester.runAsync(
