@@ -3,6 +3,7 @@ import '../../../core/di/injection.dart';
 import '../../../domain/clientes/cliente.dart';
 import '../../../domain/repositories/cliente_repository.dart';
 import 'clientes_screen.dart';
+import '../../../domain/clientes/cliente_search_query.dart';
 
 class ClientePickerScreen extends StatefulWidget {
   const ClientePickerScreen({super.key, this.repository});
@@ -14,7 +15,7 @@ class ClientePickerScreen extends StatefulWidget {
 class _ClientePickerScreenState extends State<ClientePickerScreen> {
   late final _clientes = (widget.repository ?? getIt<ClienteRepository>())
       .watchClientes();
-  String _query = '';
+  ClienteSearchQuery _query = ClienteSearchQuery('');
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Seleccionar cliente')),
@@ -28,7 +29,7 @@ class _ClientePickerScreenState extends State<ClientePickerScreen> {
               prefixIcon: Icon(Icons.search),
             ),
             onChanged: (value) =>
-                setState(() => _query = value.trim().toLowerCase()),
+                setState(() => _query = ClienteSearchQuery(value)),
           ),
         ),
         Expanded(
@@ -47,8 +48,7 @@ class _ClientePickerScreenState extends State<ClientePickerScreen> {
                   .where((c) => c.active)
                   .where(
                     (c) =>
-                        c.nombre.toLowerCase().contains(_query) ||
-                        (c.telefono ?? '').contains(_query),
+                        _query.matches(nombre: c.nombre, telefono: c.telefono),
                   )
                   .toList();
               if (rows.isEmpty) {

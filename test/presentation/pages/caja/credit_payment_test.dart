@@ -11,7 +11,14 @@ import 'package:pos_flutter/presentation/pages/gestion_clientes/cliente_picker_s
 class _Clients implements ClienteRepository {
   @override
   Stream<List<Cliente>> watchClientes() => Stream.value(const [
-    Cliente(id: 'ana', nombre: 'Ana', telefono: '555'),
+    Cliente(id: 'ana', nombre: 'Ana', telefono: '+52 (00) 0555-0103'),
+    Cliente(id: 'jose', nombre: 'José', telefono: '+52 00 0555 0103'),
+    Cliente(
+      id: 'inactivo',
+      nombre: 'Inactivo',
+      telefono: '0005550103',
+      active: false,
+    ),
     Cliente(id: 'luis', nombre: 'Luis', telefono: null),
   ]);
 }
@@ -56,15 +63,19 @@ void main() {
       await tester.tap(find.byTooltip('Buscar cliente'));
       await tester.pumpAndSettle();
       expect(find.byType(ClientePickerScreen), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '555');
+      await tester.enterText(find.byType(TextField), '(00) 0555 0103');
       await tester.pumpAndSettle();
       expect(find.text('Luis'), findsNothing);
+      expect(find.text('Inactivo'), findsNothing);
+      expect(find.text('José'), findsOneWidget);
+      expect(find.byType(ClientePickerScreen), findsOneWidget);
+      expect(sales.commands, isEmpty);
       await tester.tap(find.text('Ana'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ClientePickerScreen), findsNothing);
       expect(find.text('Ana'), findsWidgets);
-      expect(find.text('555'), findsWidgets);
+      expect(find.text('+52 (00) 0555-0103'), findsWidgets);
       expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
       await tester.tap(confirm);
       await tester.pumpAndSettle();

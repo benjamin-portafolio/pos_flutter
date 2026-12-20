@@ -1,4 +1,4 @@
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
+import '../../../../domain/clientes/cliente_search_query.dart';
 
 import '../../../../domain/clientes/cliente_resumen.dart';
 
@@ -7,17 +7,9 @@ enum ClienteResumenTab { todos, conAdeudo }
 
 /// Búsqueda, filtrado y ordenamiento del listado de clientes.
 ///
-/// Lógica pura de presentación: la búsqueda por nombre acepta coincidencias
-/// parciales e ignora mayúsculas y acentos; cada pestaña se combina con la
-/// búsqueda activa.
+/// Lógica pura de presentación: combina la comparación compartida de
+/// nombre/teléfono con el filtro y el orden de cada pestaña.
 class ClienteResumenQuery {
-  /// Normaliza para comparar: minúsculas, sin acentos y sin espacios sobrantes.
-  static String normalize(String value) => unorm
-      .nfkd(value)
-      .toLowerCase()
-      .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
-      .trim();
-
   /// Aplica la pestaña y la búsqueda a la lista completa de resúmenes.
   ///
   /// - [ClienteResumenTab.todos]: alfabético por nombre.
@@ -28,9 +20,9 @@ class ClienteResumenQuery {
     required ClienteResumenTab tab,
     required String search,
   }) {
-    final query = normalize(search);
+    final query = ClienteSearchQuery(search);
     final filtered = clientes
-        .where((c) => query.isEmpty || normalize(c.nombre).contains(query))
+        .where((c) => query.matches(nombre: c.nombre, telefono: c.telefono))
         .toList();
     if (tab == ClienteResumenTab.todos) {
       filtered.sort(_porNombre);
@@ -42,7 +34,9 @@ class ClienteResumenQuery {
   }
 
   static int _porNombre(ClienteResumen a, ClienteResumen b) {
-    final byName = normalize(a.nombre).compareTo(normalize(b.nombre));
+    final byName = ClienteSearchQuery.normalizeName(
+      a.nombre,
+    ).compareTo(ClienteSearchQuery.normalizeName(b.nombre));
     return byName != 0 ? byName : a.id.compareTo(b.id);
   }
 

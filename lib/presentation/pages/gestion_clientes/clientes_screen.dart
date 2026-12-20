@@ -1,5 +1,6 @@
 import 'customer_cards/customer_cards_screen.dart';
 import 'customer_cards/loyalty_program_screen.dart';
+import 'customer_cards/loyalty_overview_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../../../application/commands/clientes/cliente_command_service.dart';
@@ -138,6 +139,15 @@ class _ClientesScreenState extends State<ClientesScreen>
                       ),
                     ),
                   ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.insights_outlined),
+                    label: const Text('Resumen de puntos'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LoyaltyOverviewScreen(),
+                      ),
+                    ),
+                  ),
                 ],
               ),
               Padding(
@@ -177,7 +187,7 @@ class _ClientesScreenState extends State<ClientesScreen>
     key: const Key('clientes_search_field'),
     controller: _searchController,
     decoration: InputDecoration(
-      hintText: 'Buscar clientes por nombre',
+      hintText: 'Buscar clientes por nombre o teléfono',
       prefixIcon: const Icon(Icons.search),
       suffixIcon: _query.isEmpty
           ? null

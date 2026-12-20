@@ -1,3 +1,5 @@
+import '../../data/repositories/loyalty_overview_repository_impl.dart';
+import '../../domain/repositories/loyalty_overview_repository.dart';
 import '../../application/sync/projections/customer_loyalty_store.dart';
 import '../../data/local/drift/drift_customer_loyalty_store.dart';
 import '../../domain/repositories/customer_card_repository.dart';
@@ -292,6 +294,14 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
   );
   getIt.registerLazySingleton<ClienteRepository>(
     () => ClienteRepositoryImpl(getIt<ClienteDao>()),
+  );
+  // El runtime reinicia DI y el árbol de pantallas al cambiar base/origen.
+  // Factory captura la base vigente y el modo efectivo al abrir cada lector.
+  getIt.registerFactory<LoyaltyOverviewRepository>(
+    () => LoyaltyOverviewRepositoryImpl(
+      getIt<AppDatabase>(),
+      mode: getIt<AppConfigController>().mode,
+    ),
   );
   getIt.registerLazySingleton<ClienteResumenRepository>(
     () => ClienteResumenRepositoryImpl(getIt<AppDatabase>()),

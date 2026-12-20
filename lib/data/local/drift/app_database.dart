@@ -1,3 +1,4 @@
+import 'lazy_background_read_connection.dart';
 import 'tables/loyalty_programs.dart';
 import 'tables/customer_card_assignments.dart';
 import 'tables/loyalty_movements.dart';
@@ -298,13 +299,13 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
+DatabaseConnection _openConnection() {
+  return lazyBackgroundReadConnection(() async {
     final file = await appDatabaseFile();
     await recoverDatabaseReplacement(file);
     await prepareAppDatabase(file);
 
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase.createBackgroundConnection(file);
   });
 }
 

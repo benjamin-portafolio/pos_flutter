@@ -306,12 +306,139 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ClienteAccountScreen), findsOneWidget);
   });
+  testWidgets(
+    'teléfono compartido combina ambas pestañas, conserva órdenes e incidencias',
+    (tester) async {
+      final store = _Clients();
+      addTearDown(store.close);
+      store.seedResumen([
+        _resumen(
+          id: 'c',
+          nombre: 'Carlos',
+          telefono: '+52 (55) 0000-0103',
+          saldo: BigInt.from(-500),
+        ),
+        _resumen(
+          id: 'b',
+          nombre: 'Benito',
+          telefono: '55 0000 0103',
+          saldo: BigInt.from(-50),
+          active: false,
+        ),
+        _resumen(id: 'a', nombre: 'Ana', telefono: '5500000103'),
+        _resumen(id: 'n', nombre: 'Ñandú', saldo: BigInt.from(-900)),
+      ]);
+      await _pumpClientes(tester, store);
+      expect(
+        find.text('Buscar clientes por nombre o teléfono'),
+        findsOneWidget,
+      );
+      final search = find.byKey(const Key('clientes_search_field'));
+      for (final query in ['5500000103', '(55) 0000-0103', '0103']) {
+        await tester.enterText(search, query);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.text('Ana')).dy,
+          lessThan(tester.getTopLeft(find.text('Benito')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Benito')).dy,
+          lessThan(tester.getTopLeft(find.text('Carlos')).dy),
+        );
+        expect(find.text('Ñandú'), findsNothing);
+        expect(find.text('+52 (55) 0000-0103'), findsOneWidget);
+      }
+      await tester.tap(find.text('Clientes con adeudo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ana'), findsNothing);
+      expect(find.text('Ñandú'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Carlos')).dy,
+        lessThan(tester.getTopLeft(find.text('Benito')).dy),
+      );
+      expect(
+        find.text('Cuenta con incidencia · consultar historial'),
+        findsOneWidget,
+      );
+      await tester.enterText(search, '+()-');
+      await tester.pumpAndSettle();
+      expect(find.text('No hay clientes que coincidan.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('clientes_search_clear')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ana'), findsNothing);
+      expect(find.text('Ñandú'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Ñandú')).dy,
+        lessThan(tester.getTopLeft(find.text('Carlos')).dy),
+      );
+      expect(store.events, isEmpty);
+    },
+  );
+
+  for (final debtTab in [false, true]) {
+    for (final embedded in [false, true]) {
+      testWidgets(
+        'volver de ficha conserva teléfono y pestaña (adeudo=$debtTab, embedded=$embedded)',
+        (tester) async {
+          getIt.registerSingleton<CustomerAccountRepository>(_AccountFake());
+          getIt.registerSingleton<ConfirmedSaleRepository>(_SalesFake());
+          addTearDown(() => getIt.reset());
+          final store = _Clients();
+          addTearDown(store.close);
+          store.seedResumen([
+            _resumen(
+              id: 'a',
+              nombre: 'Ana',
+              telefono: '00-123',
+              saldo: BigInt.from(-100),
+            ),
+            _resumen(id: 'b', nombre: 'Benito', telefono: '999'),
+          ]);
+          await _pumpClientes(tester, store, embedded: embedded);
+          if (debtTab) {
+            await tester.tap(find.text('Clientes con adeudo'));
+            await tester.pumpAndSettle();
+          }
+          final search = find.byKey(const Key('clientes_search_field'));
+          await tester.enterText(search, '(00) 123');
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Ana'));
+          await tester.pumpAndSettle();
+          expect(find.byType(ClienteAccountScreen), findsOneWidget);
+          expect(
+            tester
+                .widget<ClienteAccountScreen>(find.byType(ClienteAccountScreen))
+                .cliente
+                .telefono,
+            '00-123',
+          );
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          expect(tester.widget<TextField>(search).controller!.text, '(00) 123');
+          expect(find.text('Ana'), findsOneWidget);
+          expect(find.text('Benito'), findsNothing);
+          final tabs = tester.widget<TabBar>(find.byType(TabBar));
+          expect(tabs.controller!.index, debtTab ? 1 : 0);
+          await tester.tap(find.byKey(const Key('clientes_search_clear')));
+          await tester.pumpAndSettle();
+          expect(tabs.controller!.index, debtTab ? 1 : 0);
+          expect(find.text('Benito'), debtTab ? findsNothing : findsOneWidget);
+          expect(store.events, isEmpty);
+        },
+      );
+    }
+  }
 }
 
-Future<void> _pumpClientes(WidgetTester tester, _Clients store) async {
+Future<void> _pumpClientes(
+  WidgetTester tester,
+  _Clients store, {
+  bool embedded = false,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: ClientesScreen(
+        embedded: embedded,
         repository: store,
         resumenRepository: store,
         commandService: ClienteCommandService(
@@ -394,7 +521,9 @@ class _Clients
     events.add(event);
     final nombre = event.payload['nombre'] as String;
     final telefono = event.payload['telefono'] as String?;
-    _rows.add(Cliente(id: event.aggregateId, nombre: nombre, telefono: telefono));
+    _rows.add(
+      Cliente(id: event.aggregateId, nombre: nombre, telefono: telefono),
+    );
     _resumenRows.add(
       ClienteResumen(
         id: event.aggregateId,

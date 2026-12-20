@@ -2,16 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/domain/clientes/cliente_resumen.dart';
 import 'package:pos_flutter/presentation/pages/gestion_clientes/models/cliente_resumen_query.dart';
 
-ClienteResumen _cliente(String id, String nombre, {BigInt? saldo}) =>
-    ClienteResumen(
-      id: id,
-      nombre: nombre,
-      telefono: null,
-      active: true,
-      compras: 0,
-      ultimoMovimiento: null,
-      saldoMinor: saldo ?? BigInt.zero,
-    );
+ClienteResumen _cliente(
+  String id,
+  String nombre, {
+  BigInt? saldo,
+  String? telefono,
+  bool active = true,
+}) => ClienteResumen(
+  id: id,
+  nombre: nombre,
+  telefono: telefono,
+  active: active,
+  compras: 0,
+  ultimoMovimiento: null,
+  saldoMinor: saldo ?? BigInt.zero,
+);
 
 List<ClienteResumen> _clientes() => [
   _cliente('a', 'Ana López'),
@@ -20,14 +25,6 @@ List<ClienteResumen> _clientes() => [
 ];
 
 void main() {
-  group('ClienteResumenQuery.normalize', () {
-    test('ignora mayúsculas, acentos y espacios sobrantes', () {
-      expect(ClienteResumenQuery.normalize('  José Álvarez  '), 'jose alvarez');
-      expect(ClienteResumenQuery.normalize('Ñandú'), 'nandu');
-      expect(ClienteResumenQuery.normalize('MARÍA'), 'maria');
-    });
-  });
-
   group('ClienteResumenQuery.apply · Todos los clientes', () {
     test('ordena alfabéticamente por nombre', () {
       final result = ClienteResumenQuery.apply(
@@ -35,10 +32,11 @@ void main() {
         tab: ClienteResumenTab.todos,
         search: '',
       );
-      expect(
-        result.map((c) => c.nombre).toList(),
-        ['Ana López', 'José Álvarez', 'María Hernández'],
-      );
+      expect(result.map((c) => c.nombre).toList(), [
+        'Ana López',
+        'José Álvarez',
+        'María Hernández',
+      ]);
     });
 
     test('ordena ignorando acentos', () {
@@ -47,10 +45,10 @@ void main() {
         tab: ClienteResumenTab.todos,
         search: '',
       );
-      expect(
-        result.map((c) => c.nombre).toList(),
-        ['Alberto Díaz', 'Álvaro Benítez'],
-      );
+      expect(result.map((c) => c.nombre).toList(), [
+        'Alberto Díaz',
+        'Álvaro Benítez',
+      ]);
     });
 
     test('busca coincidencias parciales ignorando mayúsculas y acentos', () {
@@ -123,6 +121,90 @@ void main() {
       // 'Araceli' coincide con el texto y con la pestaña de adeudos; los demás
       // quedan fuera por no coincidir con el texto o por no tener adeudo.
       expect(result.map((c) => c.id).toList(), ['c']);
+    });
+  });
+  group('búsqueda compartida y órdenes por pestaña', () {
+    final clientes = [
+      _cliente(
+        'c',
+        'María',
+        telefono: '+52 (55) 0000-0103',
+        saldo: BigInt.from(-500),
+      ),
+      _cliente(
+        'b',
+        'José',
+        telefono: '55 0000 0103',
+        saldo: BigInt.from(-100),
+        active: false,
+      ),
+      _cliente('a', 'Ana', telefono: '5500000103'),
+      _cliente('n', 'Ñandú', saldo: BigInt.from(-900)),
+      _cliente('z', 'Zoe', telefono: '123', saldo: BigInt.from(100)),
+    ];
+    for (final tab in ClienteResumenTab.values) {
+      for (final query in ['5500000103', '(55) 0000-0103', '0103']) {
+        test(
+          '${tab.name} · teléfono compartido $query conserva filtro y orden',
+          () {
+            final result = ClienteResumenQuery.apply(
+              clientes,
+              tab: tab,
+              search: query,
+            );
+            expect(
+              result.map((c) => c.id),
+              tab == ClienteResumenTab.todos ? ['a', 'b', 'c'] : ['c', 'b'],
+            );
+            expect(clientes.first.telefono, '+52 (55) 0000-0103');
+            expect(clientes.map((c) => c.id), ['c', 'b', 'a', 'n', 'z']);
+          },
+        );
+      }
+      test('${tab.name} · nulo por nombre y consulta vacía', () {
+        expect(
+          ClienteResumenQuery.apply(
+            clientes,
+            tab: tab,
+            search: ' NANDU ',
+          ).single.id,
+          'n',
+        );
+        expect(
+          ClienteResumenQuery.apply(
+            clientes,
+            tab: tab,
+            search: '  ',
+          ).map((c) => c.id),
+          tab == ClienteResumenTab.todos
+              ? ['a', 'b', 'c', 'n', 'z']
+              : ['n', 'c', 'b'],
+        );
+        expect(
+          ClienteResumenQuery.apply(clientes, tab: tab, search: '+()-'),
+          isEmpty,
+        );
+        expect(
+          ClienteResumenQuery.apply(clientes, tab: tab, search: '00123'),
+          isEmpty,
+        );
+      });
+    }
+    test('empates por nombre y UUID siguen siendo estables', () {
+      final tied = [
+        _cliente('b', 'José', telefono: '00123', saldo: BigInt.from(-100)),
+        _cliente('a', 'Jose', telefono: '00-123', saldo: BigInt.from(-100)),
+      ];
+      for (final tab in ClienteResumenTab.values) {
+        expect(
+          ClienteResumenQuery.apply(
+            tied,
+            tab: tab,
+            search: '00123',
+          ).map((c) => c.id),
+          ['a', 'b'],
+        );
+      }
     });
   });
 }
