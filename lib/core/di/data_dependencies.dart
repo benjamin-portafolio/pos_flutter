@@ -502,6 +502,13 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
   getIt.registerLazySingleton<TransferSummaryRepository>(
     () => TransferSummaryRepositoryImpl(getIt<AppDatabase>()),
   );
+  getIt.registerLazySingleton<TransferSummaryRepository>(
+    () => TransferSummaryRepositoryImpl(
+      getIt<AppDatabase>(),
+      includeCardNet: true,
+    ),
+    instanceName: 'bank',
+  );
   getIt.registerLazySingleton<AccountBalanceBaselineRepository>(
     () => AccountBalanceBaselineRepositoryImpl(getIt<AppDatabase>()),
   );

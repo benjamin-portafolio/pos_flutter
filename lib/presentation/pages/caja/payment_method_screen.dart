@@ -1,3 +1,6 @@
+import '../../../application/config/app_config.dart';
+import '../../../application/config/app_config_controller.dart';
+import '../../../domain/ventas/card_payment.dart';
 import 'dart:async';
 import '../../../domain/repositories/sale_draft_repository.dart';
 import 'sale_loyalty_notice.dart';
@@ -31,6 +34,7 @@ class PaymentMethodScreen extends StatefulWidget {
     this.expectedDraftEventId,
     this.expectedVersion,
     this.commandService,
+    this.configController,
     this.saleDraftRepository,
     this.clienteRepository,
     this.consumeOpeningEnter = false,
@@ -43,6 +47,7 @@ class PaymentMethodScreen extends StatefulWidget {
   final int? expectedVersion;
   final String? saleId, expectedDraftEventId;
   final VentaCommandService? commandService;
+  final AppConfigController? configController;
   final SaleDraftRepository? saleDraftRepository;
   final ClienteRepository? clienteRepository;
 
@@ -68,6 +73,28 @@ enum _PaymentTab {
 class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   final _cashKey = GlobalKey<CashPaymentContentState>();
   Cliente? _cliente;
+  late final _configController =
+      widget.configController ??
+      (getIt.isRegistered<AppConfigController>()
+          ? getIt<AppConfigController>()
+          : null);
+  StreamSubscription<AppConfig>? _configSubscription;
+  CardPayment? get _cardPayment {
+    final c = _configController?.config;
+    if (c?.cardPaymentsEnabled != true || c?.cardCommissionBps == null) {
+      return null;
+    }
+    try {
+      return CardPayment.calculate(
+        saleMinor: widget.totalMinor,
+        commissionBps: c!.cardCommissionBps!,
+        chargeCustomer: c.cardChargeCustomer,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+
   bool _processing = false;
   bool _stale = false;
   StreamSubscription<SaleDraft?>? _draftSubscription;
@@ -89,6 +116,9 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   @override
   void initState() {
     super.initState();
+    _configSubscription = _configController?.changes.listen((_) {
+      if (mounted && !_processing) setState(() {});
+    });
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     _enterArmed =
         !widget.consumeOpeningEnter ||
@@ -282,6 +312,23 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
     );
   }
 
+  void _confirmCard(String reference, CardPayment payment) {
+    if (_tab != _PaymentTab.card) return;
+    _confirm(
+      () => ConfirmarVentaCommand(
+        saleId: widget.saleId!,
+        expectedDraftEventId: widget.expectedDraftEventId!,
+        expectedTotalMinor: widget.totalMinor,
+        expectedVersion: widget.expectedVersion,
+        clienteId: _cliente?.id,
+        paymentMethod: 'card',
+        paymentReference: reference,
+        cardCommissionBps: payment.commissionBps,
+        cardChargeCustomer: payment.chargeCustomer,
+      ),
+    );
+  }
+
   Future<void> _confirmCredit() async {
     if (_processing || _tab != _PaymentTab.credit || !_canConfirmCredit) return;
     final cliente = _cliente!;
@@ -320,150 +367,167 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   @override
   void dispose() {
     unawaited(_draftSubscription?.cancel());
+    unawaited(_configSubscription?.cancel());
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_processing,
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Text('Cobrar'),
-        leading: BackButton(
-          onPressed: _processing
-              ? null
-              : () => Navigator.of(context).maybePop(),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    _stale
-                        ? 'Total pendiente de revisión'
-                        : 'Total a cobrar: ${SaleDraftDisplay.money(widget.totalMinor)}',
-                    key: const Key('payment_total'),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+  Widget build(BuildContext context) {
+    final cardPayment = _cardPayment;
+    return PopScope(
+      canPop: !_processing,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Cobrar'),
+          leading: BackButton(
+            onPressed: _processing
+                ? null
+                : () => Navigator.of(context).maybePop(),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      _stale
+                          ? 'Total pendiente de revisión'
+                          : 'Total a cobrar: ${SaleDraftDisplay.money(_tab == _PaymentTab.card ? cardPayment?.chargedMinor ?? widget.totalMinor : widget.totalMinor)}',
+                      key: const Key('payment_total'),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-      backgroundColor: const Color(0xFFF0F0F0),
-      body: Focus(
-        onKeyEvent: (_, event) =>
-            _isEnterKey(event.logicalKey) &&
-                (!_enterArmed || event is KeyRepeatEvent)
-            ? KeyEventResult.handled
-            : KeyEventResult.ignored,
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _PaymentMethodTabs(
-                selected: _tab,
-                enabled: !_processing && !_stale,
-                onSelected: _selectTab,
-              ),
-              _ClientSelector(
-                cliente: _cliente,
-                enabled: !_processing && !_stale && !_loadingCliente,
-                onSelect: _selectCliente,
-                onClear: () => setState(() {
-                  _cliente = null;
-                  _customerLoadFailed = false;
-                }),
-              ),
-              if (_cliente != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 180),
-                  child: SingleChildScrollView(
-                    child: CustomerLoyaltyPanel(
-                      clienteId: _cliente!.id,
-                      draft: widget.draft,
+          ],
+        ),
+        backgroundColor: const Color(0xFFF0F0F0),
+        body: Focus(
+          onKeyEvent: (_, event) =>
+              _isEnterKey(event.logicalKey) &&
+                  (!_enterArmed || event is KeyRepeatEvent)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _PaymentMethodTabs(
+                  selected: _tab,
+                  enabled: !_processing && !_stale,
+                  onSelected: _selectTab,
+                ),
+                _ClientSelector(
+                  cliente: _cliente,
+                  enabled: !_processing && !_stale && !_loadingCliente,
+                  onSelect: _selectCliente,
+                  onClear: () => setState(() {
+                    _cliente = null;
+                    _customerLoadFailed = false;
+                  }),
+                ),
+                if (_cliente != null)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    child: SingleChildScrollView(
+                      child: CustomerLoyaltyPanel(
+                        clienteId: _cliente!.id,
+                        draft: widget.draft,
+                      ),
                     ),
                   ),
-                ),
-              Expanded(
-                child: _stale
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'La venta cambió. Revisa el total y vuelve a capturar recibido y cambio antes de cobrar.',
-                                key: Key('payment_stale'),
-                              ),
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
-                                child: const Text('Volver a revisar la venta'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : IndexedStack(
-                        index: _tab.index,
-                        children: [
-                          Offstage(
-                            offstage: _tab != _PaymentTab.cash,
-                            child: CashPaymentContent(
-                              key: _cashKey,
-                              totalMinor: widget.totalMinor,
-                              processing: _processing,
-                              enabled: _canConfirmSale,
-                              enterArmed: _enterArmed,
-                              onConfirm: _confirmCash,
-                              onConfirmAndPrint: (receivedMinor) =>
-                                  _confirmCash(
-                                    receivedMinor,
-                                    openReceipt: true,
+                Expanded(
+                  child: _stale
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'La venta cambió. Revisa el total y vuelve a capturar recibido y cambio antes de cobrar.',
+                                  key: Key('payment_stale'),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
+                                  child: const Text(
+                                    'Volver a revisar la venta',
                                   ),
+                                ),
+                              ],
                             ),
                           ),
-                          Offstage(
-                            offstage: _tab != _PaymentTab.transfer,
-                            child: TransferPaymentContent(
-                              processing: _processing,
-                              enabled: _canConfirmSale,
-                              onConfirm: _confirmTransfer,
+                        )
+                      : IndexedStack(
+                          index: _tab.index,
+                          children: [
+                            Offstage(
+                              offstage: _tab != _PaymentTab.cash,
+                              child: CashPaymentContent(
+                                key: _cashKey,
+                                totalMinor: widget.totalMinor,
+                                processing: _processing,
+                                enabled: _canConfirmSale,
+                                enterArmed: _enterArmed,
+                                onConfirm: _confirmCash,
+                                onConfirmAndPrint: (receivedMinor) =>
+                                    _confirmCash(
+                                      receivedMinor,
+                                      openReceipt: true,
+                                    ),
+                              ),
                             ),
-                          ),
-                          Offstage(
-                            offstage: _tab != _PaymentTab.credit,
-                            child: CreditPaymentContent(
-                              cliente: _cliente,
-                              processing: _processing,
-                              enabled: _canConfirmCredit,
-                              onConfirm: _confirmCredit,
+                            Offstage(
+                              offstage: _tab != _PaymentTab.transfer,
+                              child: TransferPaymentContent(
+                                processing: _processing,
+                                enabled: _canConfirmSale,
+                                onConfirm: _confirmTransfer,
+                              ),
                             ),
-                          ),
-                          Offstage(
-                            offstage: _tab != _PaymentTab.card,
-                            child: const CardPaymentContent(),
-                          ),
-                        ],
-                      ),
-              ),
-            ],
+                            Offstage(
+                              offstage: _tab != _PaymentTab.credit,
+                              child: CreditPaymentContent(
+                                cliente: _cliente,
+                                processing: _processing,
+                                enabled: _canConfirmCredit,
+                                onConfirm: _confirmCredit,
+                              ),
+                            ),
+                            Offstage(
+                              offstage: _tab != _PaymentTab.card,
+                              child: CardPaymentContent(
+                                totalMinor: widget.totalMinor,
+                                payment: cardPayment,
+                                processing: _processing,
+                                enabled: _canConfirmSale,
+                                onConfirm: (reference) {
+                                  final payment = cardPayment;
+                                  if (payment != null) {
+                                    _confirmCard(reference, payment);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 bool _isEnterKey(LogicalKeyboardKey key) =>
@@ -617,7 +681,7 @@ class _ClientSelector extends StatelessWidget {
                     ),
                     Text(
                       cliente?.telefono ??
-                          'Opcional para efectivo y transferencia · obligatorio para crédito',
+                          'Opcional para efectivo, transferencia y tarjeta · obligatorio para crédito',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,

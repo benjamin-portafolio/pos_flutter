@@ -1,3 +1,4 @@
+import '../../../domain/ventas/card_payment.dart';
 import 'cash_binding_payload.dart';
 import 'loyalty_sale_snapshot.dart';
 import '../local_event_store.dart';
@@ -11,6 +12,7 @@ class VentaConfirmadaPayload {
     this.pricingContractVersion,
     this.pricingMode,
     this.cash,
+    this.cardPayment,
     this.loyalty,
     this.paymentMethod = 'cash',
     String? paymentReference,
@@ -58,13 +60,22 @@ class VentaConfirmadaPayload {
       throw const FormatException('Puntos sin cliente.');
     }
     CashBindingPayload.optional(cash?.toJson(), paymentMethod, totalMinor);
-    if (paymentMethod == 'cash' || paymentMethod == 'transfer') {
+    if (['cash', 'transfer', 'card'].contains(paymentMethod)) {
       InventoryMovementPayload.requiredUuidV4(paymentId ?? '', 'payment_id');
     } else if (paymentMethod != 'credit' ||
         paymentId != null ||
         clienteId == null ||
         totalMinor <= 0) {
       throw const FormatException('Crédito inválido: selecciona un cliente.');
+    }
+    if ((paymentMethod == 'card') != (cardPayment != null)) {
+      throw const FormatException('Falta desglose del cobro con tarjeta.');
+    }
+    if (cardPayment != null) {
+      CardPayment.fromJson(cardPayment!.toJson(), totalMinor);
+      if (receivedMinor != cardPayment!.chargedMinor || changeMinor != 0) {
+        throw const FormatException('Importe de tarjeta inconsistente.');
+      }
     }
     if (paymentMethod == 'credit' &&
         (occurredAtMs == null ||
@@ -132,6 +143,7 @@ class VentaConfirmadaPayload {
   final int? pricingContractVersion;
   final String? pricingMode;
   final CashBindingPayload? cash;
+  final CardPayment? cardPayment;
   final LoyaltySaleSnapshot? loyalty;
   final String? paymentReference;
   static const aggregateType = 'sale';
@@ -145,6 +157,7 @@ class VentaConfirmadaPayload {
   final List<String> dependencyEventIds;
   Map<String, Object?> toJson() => {
     if (cash != null) 'cash': cash!.toJson(),
+    if (cardPayment != null) 'card_payment': cardPayment!.toJson(),
     if (loyalty != null) 'loyalty': loyalty!.toJson(),
     if (pricingContractVersion != null) ...{
       'pricing_contract_version': pricingContractVersion,
@@ -183,6 +196,12 @@ class VentaConfirmadaPayload {
           ? null
           : LoyaltySaleSnapshot.fromJson(
               Map<String, Object?>.from(j['loyalty'] as Map),
+            ),
+      cardPayment: j['card_payment'] == null
+          ? null
+          : CardPayment.fromJson(
+              Map<String, Object?>.from(j['card_payment'] as Map),
+              j['total_minor'] as int,
             ),
       paymentId: j['payment_id'] as String?,
       pricingContractVersion: j['pricing_contract_version'] as int?,

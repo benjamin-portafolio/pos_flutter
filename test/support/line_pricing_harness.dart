@@ -1,3 +1,4 @@
+import 'package:pos_flutter/application/sync/card_payment_availability.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:drift/drift.dart';
@@ -67,6 +68,7 @@ class LinePricingHarness {
     deviceId: 'device-local',
   );
   bool failAfterProjection = false;
+  bool failAfterSaleProjection = false;
   final saleId = pricingId(2),
       itemId = pricingId(3),
       productId = pricingId(1),
@@ -108,6 +110,7 @@ class LinePricingHarness {
     drafts: repository,
   );
   VentaCommandService get sales => VentaCommandService(
+    cardAvailability: CardPaymentAvailability(config, endpoint, capabilities),
     drafts: db.saleDao,
     products: products,
     inventory: DriftInventoryProjectionStore(
@@ -143,9 +146,14 @@ class LinePricingHarness {
             VentaBorradorEliminadoEventHandler(db.saleDao).apply,
         VentaBorradorLimpiadaPayload.eventType:
             VentaBorradorLimpiadaEventHandler(db.saleDao).apply,
-        VentaConfirmadaPayload.eventType: VentaConfirmadaEventHandler(
-          DriftConfirmedSaleStore(db),
-        ).apply,
+        VentaConfirmadaPayload.eventType: (event) async {
+          await VentaConfirmadaEventHandler(
+            DriftConfirmedSaleStore(db),
+          ).apply(event);
+          if (failAfterSaleProjection) {
+            throw StateError('injected after sale');
+          }
+        },
       },
     ),
   );

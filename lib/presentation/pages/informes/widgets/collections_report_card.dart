@@ -40,12 +40,16 @@ class CollectionsReportCard extends StatelessWidget {
               final transfer = entries
                   .where((e) => e.method == 'transfer')
                   .fold(BigInt.zero, (n, e) => n + BigInt.from(e.amountMinor));
+              final card = entries
+                  .where((e) => e.method == 'card')
+                  .fold(BigInt.zero, (n, e) => n + BigInt.from(e.amountMinor));
               return Column(
                 children: [
                   for (final row in <(String, String?, BigInt)>[
                     ('Efectivo', 'cash', cash),
                     ('Transferencia', 'transfer', transfer),
-                    ('Total recibido', null, cash + transfer),
+                    ('Tarjeta', 'card', card),
+                    ('Total recibido', null, cash + transfer + card),
                   ])
                     ListTile(
                       contentPadding: EdgeInsets.zero,

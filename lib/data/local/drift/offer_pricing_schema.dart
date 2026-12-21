@@ -1,3 +1,4 @@
+import 'card_payment_schema.dart';
 import 'short_customer_card_schema.dart';
 import 'line_pricing_schema.dart';
 import 'recognized_customer_card_sql.dart';
@@ -630,6 +631,7 @@ Future<void> prepareAppDatabase(
     final inspection = sqlite3.open(probe.path);
     try {
       current =
+          hasRecognizedCardPaymentSchema(inspection) ||
           hasRecognizedLinePricingSchema(inspection) ||
           hasRecognizedOfferSchema(inspection) ||
           hasRecognizedSupplierOrderSchema(inspection) ||
@@ -669,9 +671,9 @@ Future<void> prepareAppDatabase(
   final db = sqlite3.open(file.path);
   try {
     if (current &&
-        db.select('PRAGMA user_version').single['user_version'] == 21) {
+        db.select('PRAGMA user_version').single['user_version'] == 22) {
       // Recheck the original too: the file may have changed after its probe copy.
-      if (!hasRecognizedLinePricingSchema(db)) {
+      if (!hasRecognizedCardPaymentSchema(db)) {
         throw StateError('El esquema cambió durante la apertura.');
       }
       _validate(db);
@@ -727,21 +729,28 @@ Future<void> prepareAppDatabase(
         }
       }
       if (version < 19) addShortCustomerCardSchema(db);
-      for (final name in ['barcode_claim_insert', 'barcode_claim_update']) {
-        db.execute('DROP TRIGGER $name');
+      if (version < 21) {
+        for (final name in ['barcode_claim_insert', 'barcode_claim_update']) {
+          db.execute('DROP TRIGGER $name');
+        }
+        for (final ddl in barcodeReassignmentTriggers) {
+          db.execute(ddl);
+        }
+        db.execute('PRAGMA user_version = 20');
+        if (!hasRecognizedCustomerCardSchema(db)) {
+          throw StateError('Base v20 intermedia desconocida.');
+        }
+        addLinePricingSchema(db);
+        db.execute('PRAGMA user_version = 21');
       }
-      for (final ddl in barcodeReassignmentTriggers) {
-        db.execute(ddl);
-      }
-      db.execute('PRAGMA user_version = 20');
-      if (!hasRecognizedCustomerCardSchema(db)) {
-        throw StateError('Base v20 intermedia desconocida.');
-      }
-      addLinePricingSchema(db);
-      afterAlterForTesting?.call(db);
-      db.execute('PRAGMA user_version = 21');
-      _validate(db);
       if (!hasRecognizedLinePricingSchema(db)) {
+        throw StateError('Base v21 intermedia desconocida.');
+      }
+      addCardPaymentSchema(db);
+      afterAlterForTesting?.call(db);
+      db.execute('PRAGMA user_version = 22');
+      _validate(db);
+      if (!hasRecognizedCardPaymentSchema(db)) {
         throw StateError('Esquema migrado inesperado.');
       }
       db.execute('COMMIT');

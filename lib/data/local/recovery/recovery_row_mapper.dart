@@ -30,6 +30,12 @@ class RecoveryRowMapper {
         values['last_server_sequence'] = canonical['server_sequence'];
       }
     }
+    if (table == 'sale_payments') {
+      final encoded = values.remove('card_payment_json');
+      values['card_payment'] = encoded == null
+          ? null
+          : jsonDecode(encoded as String);
+    }
     if (table == 'events') {
       if (![
             'delivered',

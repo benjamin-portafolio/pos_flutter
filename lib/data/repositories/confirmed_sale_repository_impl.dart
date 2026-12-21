@@ -38,6 +38,7 @@ class ConfirmedSaleRepositoryImpl
       pricingMode: p.pricingMode,
       paymentMethod: p.paymentMethod,
       paymentReference: p.paymentReference,
+      cardPayment: p.cardPayment,
       clienteId: p.clienteId,
       clienteNombre: p.clienteNombre,
       createdAt: e.createdAtLocal,

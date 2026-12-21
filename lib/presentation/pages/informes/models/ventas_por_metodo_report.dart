@@ -4,7 +4,7 @@ import 'report_money.dart';
 ///
 /// Cualquier método distinto a estos se agrupa en una categoría propia
 /// "Otros métodos"; nunca se atribuye silenciosamente a efectivo.
-enum MetodoVenta { efectivo, transferencia, credito, otros }
+enum MetodoVenta { efectivo, transferencia, tarjeta, credito, otros }
 
 extension MetodoVentaInfo on MetodoVenta {
   bool get esCredito => this == MetodoVenta.credito;
@@ -13,11 +13,12 @@ extension MetodoVentaInfo on MetodoVenta {
   bool matches(String paymentMethod) => switch (this) {
     MetodoVenta.efectivo => paymentMethod == 'cash',
     MetodoVenta.transferencia => paymentMethod == 'transfer',
+    MetodoVenta.tarjeta => paymentMethod == 'card',
     MetodoVenta.credito => paymentMethod == 'credit',
     MetodoVenta.otros =>
       paymentMethod != 'cash' &&
           paymentMethod != 'transfer' &&
-          paymentMethod != 'credit',
+          paymentMethod != 'credit' && paymentMethod != 'card',
   };
 }
 
@@ -37,6 +38,7 @@ class VentasPorMetodoCategoria {
   String get label => switch (metodo) {
     MetodoVenta.efectivo => 'Efectivo',
     MetodoVenta.transferencia => 'Transferencia',
+    MetodoVenta.tarjeta => 'Tarjeta',
     MetodoVenta.credito => 'Crédito',
     MetodoVenta.otros => 'Otros métodos',
   };

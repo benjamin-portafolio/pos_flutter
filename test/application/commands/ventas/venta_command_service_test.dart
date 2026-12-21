@@ -1410,7 +1410,7 @@ void main() {
       await seed();
       await add();
       for (final c in [
-        await command(method: 'card'),
+        await command(method: 'unsupported_method'),
         await command(method: 'transfer', received: 9999),
         await command(method: 'transfer', received: 10001),
         await command(method: 'transfer', reference: 'x' * 501),

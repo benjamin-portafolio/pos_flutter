@@ -30,7 +30,8 @@ typedef LoyaltyOverviewReadResult = ({
 });
 
 /// La lectura y toda la materialización/decodificación comparten un snapshot
-/// SQLite coherente en el worker. Solo la página y los indicadores vuelven a UI.
+/// SQLite coherente en el worker. Devuelve indicadores y filas del ranking,
+/// sin payloads/filas SQL. El lector reutiliza una revisión y proyecta páginas.
 class LoyaltyOverviewReadTask {
   const LoyaltyOverviewReadTask({
     required this.query,

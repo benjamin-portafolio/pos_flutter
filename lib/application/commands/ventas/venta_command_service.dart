@@ -1,3 +1,5 @@
+import '../../../domain/ventas/card_payment.dart';
+import '../../sync/card_payment_availability.dart';
 import 'sale_draft_changed_exception.dart';
 import '../caja/caja_command_service.dart';
 import '../../sync/projections/cliente_projection_store.dart';
@@ -26,6 +28,7 @@ class VentaCommandService {
     this.cash,
     this.clientes,
     this.loyalty,
+    this.cardAvailability,
   });
   final SaleDraftProjectionStore drafts;
   final ProductoProjectionStore products;
@@ -35,6 +38,7 @@ class VentaCommandService {
   final CajaCommandService? cash;
   final ClienteProjectionStore? clientes;
   final CustomerLoyaltyCommandService? loyalty;
+  final CardPaymentAvailability? cardAvailability;
   final _uuid = const Uuid();
 
   Future<String> confirmar(
@@ -168,8 +172,33 @@ class VentaCommandService {
     if (credit && command.receivedMinor != null && command.receivedMinor != 0) {
       throw const FormatException('Una venta a crédito no recibe efectivo.');
     }
-    final received = credit ? 0 : command.receivedMinor ?? sale.totalMinor;
+    CardPayment? cardPayment;
+    if (command.paymentMethod == 'card') {
+      if (cardAvailability == null || command.cardCommissionBps == null) {
+        throw StateError('Configura el cobro con tarjeta antes de cobrar.');
+      }
+      await cardAvailability!.requireEnabled(
+        command.cardCommissionBps!,
+        command.cardChargeCustomer,
+      );
+      cardPayment = CardPayment.calculate(
+        saleMinor: sale.totalMinor,
+        commissionBps: command.cardCommissionBps!,
+        chargeCustomer: command.cardChargeCustomer,
+      );
+      if (command.receivedMinor != null &&
+          command.receivedMinor != cardPayment.chargedMinor) {
+        throw const FormatException('Importe de tarjeta inconsistente.');
+      }
+    } else if (command.cardCommissionBps != null ||
+        command.cardChargeCustomer) {
+      throw const FormatException('Comisión exclusiva del pago con tarjeta.');
+    }
+    final received = credit
+        ? 0
+        : cardPayment?.chargedMinor ?? command.receivedMinor ?? sale.totalMinor;
     final payload = VentaConfirmadaPayload(
+      cardPayment: cardPayment,
       loyalty: await loyalty?.snapshot(sale.id, cliente?.id),
       cash: await cash?.binding(
         method: command.paymentMethod,
@@ -188,7 +217,9 @@ class VentaCommandService {
       clienteNombre: cliente?.nombre,
       totalMinor: sale.totalMinor,
       receivedMinor: received,
-      changeMinor: credit ? 0 : received - sale.totalMinor,
+      changeMinor: credit || cardPayment != null
+          ? 0
+          : received - sale.totalMinor,
       currency: 'MXN',
       lines: lines,
       dependencyEventIds: dependencies.toList(),

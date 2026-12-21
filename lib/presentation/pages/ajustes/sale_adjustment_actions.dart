@@ -61,26 +61,33 @@ class SaleAdjustmentActions extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<bool>(
-    tooltip: 'Acciones de venta',
-    onSelected: (v) => _open(context, v),
-    itemBuilder: (_) => [
-      PopupMenuItem(
-        value: true,
-        enabled:
-            !sale.hasIncident && sale.status == SaleAdjustmentStatus.current,
-        child: const Text('Anular por error'),
-      ),
-      PopupMenuItem(
-        value: false,
-        enabled:
-            !sale.hasIncident &&
-            [
-              SaleAdjustmentStatus.current,
-              SaleAdjustmentStatus.partiallyReturned,
-            ].contains(sale.status),
-        child: const Text('Registrar devolución'),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) => sale.original.paymentMethod == 'card'
+      ? const Tooltip(
+          message:
+              'Los ajustes de tarjeta requieren definir la devolución y la comisión del proveedor.',
+          child: Icon(Icons.info_outline),
+        )
+      : PopupMenuButton<bool>(
+          tooltip: 'Acciones de venta',
+          onSelected: (v) => _open(context, v),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: true,
+              enabled:
+                  !sale.hasIncident &&
+                  sale.status == SaleAdjustmentStatus.current,
+              child: const Text('Anular por error'),
+            ),
+            PopupMenuItem(
+              value: false,
+              enabled:
+                  !sale.hasIncident &&
+                  [
+                    SaleAdjustmentStatus.current,
+                    SaleAdjustmentStatus.partiallyReturned,
+                  ].contains(sale.status),
+              child: const Text('Registrar devolución'),
+            ),
+          ],
+        );
 }

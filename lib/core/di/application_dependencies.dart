@@ -1,3 +1,4 @@
+import '../../application/sync/card_payment_availability.dart';
 import '../../application/commands/ventas/precio_linea_venta_borrador_command_service.dart';
 import '../../application/sync/handlers/precio_linea_venta_borrador_cambiado_event_handler.dart';
 import '../../application/sync/payloads/precio_linea_venta_borrador_cambiado_payload.dart';
@@ -628,8 +629,16 @@ void registerApplicationDependencies(
       cash: getIt<CashEventHandler>(),
     ),
   );
+  getIt.registerLazySingleton<CardPaymentAvailability>(
+    () => CardPaymentAvailability(
+      getIt<AppConfigController>(),
+      getIt<SyncEndpointConfig>(),
+      getIt<SyncCapabilityStore>(),
+    ),
+  );
   getIt.registerLazySingleton<VentaCommandService>(
     () => VentaCommandService(
+      cardAvailability: getIt<CardPaymentAvailability>(),
       loyalty: getIt<CustomerLoyaltyCommandService>(),
       cash: getIt<CajaCommandService>(),
       clientes: getIt<ClienteProjectionStore>(),

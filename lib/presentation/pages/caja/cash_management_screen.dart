@@ -23,6 +23,7 @@ class CashManagementScreen extends StatefulWidget {
     this.repository,
     this.commands,
     this.transfers,
+    this.bankTransfers,
     this.baselines,
   });
   final CashRepository? repository;
@@ -31,6 +32,7 @@ class CashManagementScreen extends StatefulWidget {
   /// Agregado de transferencias de la Fase 1. Se inyecta para poder probarlo
   /// sin levantar la base local; en la app sale del contenedor de DI.
   final TransferSummaryRepository? transfers;
+  final TransferSummaryRepository? bankTransfers;
 
   /// Lectura del saldo inicial declarado (Fase 3), para el bloque de saldo en
   /// cuenta. Igual que [transfers], se inyecta para poder probarlo.
@@ -44,6 +46,10 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
   late final _commands = widget.commands ?? getIt<CajaCommandService>();
   late final _transfers =
       widget.transfers ?? getIt<TransferSummaryRepository>();
+  late final _bankTransfers =
+      widget.bankTransfers ??
+      widget.transfers ??
+      getIt<TransferSummaryRepository>(instanceName: 'bank');
   late final _baselines =
       widget.baselines ?? getIt<AccountBalanceBaselineRepository>();
   late final _sessions = _repo.watchSessionSummaries();
@@ -178,7 +184,7 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
                   // Bloque 3. El lado bancario como stock: saldo estimado y,
                   // solo con el saldo inicial declarado, el total en fondos.
                   SaldoCuentaEstimadoCard(
-                    transfers: _transfers,
+                    transfers: _bankTransfers,
                     baselines: _baselines,
                     expectedMinor: own?.expectedMinor,
                   ),

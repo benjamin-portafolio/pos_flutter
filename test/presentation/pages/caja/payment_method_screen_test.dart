@@ -171,7 +171,7 @@ void main() {
     await tester.tap(find.byKey(const Key('payment_tab_card')));
     await tester.pumpAndSettle();
     expect(
-      find.text('El pago con tarjeta aún no está disponible'),
+      find.text('Configura y activa el cobro con tarjeta en Configuración → Caja → Cobro con tarjeta.'),
       findsOneWidget,
     );
     expect(find.text('Ana'), findsWidgets);
@@ -205,7 +205,7 @@ void main() {
     expect(find.textContaining('Total a cobrar'), findsOneWidget);
     expect(find.textContaining(r'$100.00'), findsOneWidget);
     expect(
-      find.text('El pago con tarjeta aún no está disponible'),
+      find.text('Configura y activa el cobro con tarjeta en Configuración → Caja → Cobro con tarjeta.'),
       findsOneWidget,
     );
     expect(find.text('Recibido por efectivo'), findsNothing);

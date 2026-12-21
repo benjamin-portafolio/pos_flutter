@@ -181,6 +181,7 @@ class SalesReportsCalculator {
   static MetodoVenta _metodo(String paymentMethod) => switch (paymentMethod) {
     'cash' => MetodoVenta.efectivo,
     'transfer' => MetodoVenta.transferencia,
+    'card' => MetodoVenta.tarjeta,
     'credit' => MetodoVenta.credito,
     _ => MetodoVenta.otros,
   };

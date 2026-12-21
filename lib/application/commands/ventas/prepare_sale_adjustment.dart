@@ -28,6 +28,11 @@ class PrepareSaleAdjustment {
     final confirmation = await commands.store.confirmation(saleId);
     if (confirmation == null) throw StateError('No se encontró la venta.');
     final original = VentaConfirmadaPayload.fromJson(confirmation.payload);
+    if (original.paymentMethod == 'card') {
+      throw StateError(
+        'Los ajustes de tarjeta requieren definir la devolución y la comisión del proveedor.',
+      );
+    }
     final history = (await commands.store.history(
       saleId,
     )).map((e) => SaleAdjustmentPayload.fromJson(e.payload)).toList();

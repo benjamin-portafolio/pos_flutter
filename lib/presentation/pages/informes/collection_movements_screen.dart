@@ -22,6 +22,7 @@ class CollectionMovementsScreen extends StatelessWidget {
       title: Text(switch (method) {
         'cash' => 'Cobros en efectivo',
         'transfer' => 'Cobros por transferencia',
+        'card' => 'Cobros con tarjeta',
         _ => 'Cobros recibidos',
       }),
     ),
@@ -54,7 +55,12 @@ class CollectionMovementsScreen extends StatelessWidget {
               Card(
                 child: ExpansionTile(
                   title: Text(
-                    '${SaleDraftDisplay.money(e.amountMinor)} MXN · ${e.method == 'cash' ? 'Efectivo' : 'Transferencia'}',
+                    '${SaleDraftDisplay.money(e.amountMinor)} MXN · ${switch (e.method) {
+                      'cash' => 'Efectivo',
+                      'transfer' => 'Transferencia',
+                      'card' => 'Tarjeta',
+                      _ => e.method,
+                    }}',
                   ),
                   subtitle: Text(
                     '${e.origin == 'sale' ? 'Pago de venta' : 'Abono / anticipo'} · ${e.date.toLocal()}',

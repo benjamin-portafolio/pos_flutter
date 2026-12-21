@@ -1,3 +1,4 @@
+import 'card_payment_schema.dart';
 import 'lazy_background_read_connection.dart';
 import 'tables/loyalty_programs.dart';
 import 'tables/customer_card_assignments.dart';
@@ -194,7 +195,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -216,6 +217,9 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(sql);
       }
       for (final sql in [...customerCardExtraSql, ...loyaltyExtraSql]) {
+        await customStatement(sql);
+      }
+      for (final sql in cardPaymentTriggers) {
         await customStatement(sql);
       }
       await _seedInventoryUnits();

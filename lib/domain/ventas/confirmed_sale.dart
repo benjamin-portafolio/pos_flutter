@@ -1,3 +1,4 @@
+import 'card_payment.dart';
 import 'sale_draft_item.dart';
 import 'adjusted_sale.dart';
 import 'sale_adjustment_document.dart';
@@ -11,6 +12,7 @@ class ConfirmedSale {
     required this.id,
     this.paymentMethod = 'cash',
     this.paymentReference,
+    this.cardPayment,
     this.clienteId,
     this.clienteNombre,
     required this.createdAt,
@@ -24,6 +26,7 @@ class ConfirmedSale {
     this.adjustmentStatus = SaleAdjustmentStatus.current,
     required List<SaleDraftItem> items,
   }) : items = List.unmodifiable(items);
+  final CardPayment? cardPayment;
   final int? pricingContractVersion;
   final String? pricingMode;
   String get effectivePricingMode => pricingMode ?? 'unknown';
@@ -47,6 +50,7 @@ class ConfirmedSale {
     pricingMode: pricingMode,
     paymentMethod: paymentMethod,
     paymentReference: paymentReference,
+    cardPayment: cardPayment,
     clienteId: clienteId,
     clienteNombre: clienteNombre,
     createdAt: createdAt,

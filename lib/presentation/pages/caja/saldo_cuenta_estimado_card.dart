@@ -234,7 +234,7 @@ class _SaldoCuentaEstimadoCardState extends State<SaldoCuentaEstimadoCard> {
         const SizedBox(height: 4),
         Text(
           'Sin él no hay saldo estimado ni total en fondos: solo se muestra '
-          'cuánto entró y salió por transferencia en el periodo.',
+          'cuánto entró y salió en la cuenta durante el periodo.',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 12),

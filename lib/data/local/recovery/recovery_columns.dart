@@ -200,6 +200,7 @@ const recoveryColumns = <String, Map<String, String>>{
     'created_at_local': 'timestamptz',
   },
   'sale_payments': {
+    'card_payment': 'jsonb',
     'active': 'boolean',
     'version': 'integer',
     'created_event_id': 'uuid',

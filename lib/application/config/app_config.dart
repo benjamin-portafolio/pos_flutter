@@ -70,6 +70,9 @@ class AppConfig {
     this.businessPhone,
     this.cashEnabled = true,
     this.bankEnabled = true,
+    this.cardPaymentsEnabled = false,
+    this.cardCommissionBps,
+    this.cardChargeCustomer = false,
     this.linePriceEditingEnabled = false,
     this.linePricingReadersEndpoint,
     this.initialSyncPending = false,
@@ -133,6 +136,10 @@ class AppConfig {
   /// declaración, no borra lo ya declarado.
   final bool bankEnabled;
 
+  /// Ajustes locales de la terminal. Cada pago conserva su propio snapshot.
+  final bool cardPaymentsEnabled, cardChargeCustomer;
+  final int? cardCommissionBps;
+
   /// Permite elegir normal/oferta/manual por partida en esta terminal.
   /// Es configuración local, ajena a los eventos y al respaldo comercial.
   final bool linePriceEditingEnabled;
@@ -188,6 +195,9 @@ class AppConfig {
     Object? businessPhone = _sentinel,
     bool? cashEnabled,
     bool? bankEnabled,
+    bool? cardPaymentsEnabled,
+    Object? cardCommissionBps = _sentinel,
+    bool? cardChargeCustomer,
     bool? linePriceEditingEnabled,
     Object? linePricingReadersEndpoint = _sentinel,
   }) {
@@ -253,6 +263,12 @@ class AppConfig {
       ),
       cashEnabled: cashEnabled ?? this.cashEnabled,
       bankEnabled: bankEnabled ?? this.bankEnabled,
+      cardPaymentsEnabled: cardPaymentsEnabled ?? this.cardPaymentsEnabled,
+      cardCommissionBps: _valueOrCurrent<int?>(
+        cardCommissionBps,
+        this.cardCommissionBps,
+      ),
+      cardChargeCustomer: cardChargeCustomer ?? this.cardChargeCustomer,
       linePriceEditingEnabled:
           linePriceEditingEnabled ?? this.linePriceEditingEnabled,
       linePricingReadersEndpoint: modeChanged
@@ -285,6 +301,9 @@ class AppConfig {
       'business_phone': businessPhone,
       'cash_enabled': cashEnabled,
       'bank_enabled': bankEnabled,
+      'card_payments_enabled': cardPaymentsEnabled,
+      'card_commission_bps': cardCommissionBps,
+      'card_charge_customer': cardChargeCustomer,
       'line_price_editing_enabled': linePriceEditingEnabled,
       'line_pricing_readers_endpoint': linePricingReadersEndpoint,
     };
@@ -340,6 +359,18 @@ class AppConfig {
       cashEnabled: json['cash_enabled'] != false,
       // Misma regla que `cash_enabled`: sin clave, habilitado.
       bankEnabled: json['bank_enabled'] != false,
+      cardPaymentsEnabled:
+          json['card_payments_enabled'] == true &&
+          json['card_commission_bps'] is int &&
+          (json['card_commission_bps'] as int) >= 0 &&
+          (json['card_commission_bps'] as int) < 10000,
+      cardCommissionBps:
+          json['card_commission_bps'] is int &&
+              (json['card_commission_bps'] as int) >= 0 &&
+              (json['card_commission_bps'] as int) < 10000
+          ? json['card_commission_bps'] as int
+          : null,
+      cardChargeCustomer: json['card_charge_customer'] == true,
       linePriceEditingEnabled: json['line_price_editing_enabled'] == true,
       linePricingReadersEndpoint: _blankToNull(
         json['line_pricing_readers_endpoint'] as String?,

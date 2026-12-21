@@ -115,6 +115,7 @@ abstract final class _MethodColor {
   static Color of(MetodoVenta metodo, ThemeData theme) => switch (metodo) {
     MetodoVenta.efectivo => theme.colorScheme.primary,
     MetodoVenta.transferencia => theme.colorScheme.secondary,
+    MetodoVenta.tarjeta => theme.colorScheme.error,
     MetodoVenta.credito => theme.colorScheme.tertiary,
     MetodoVenta.otros => Colors.blueGrey.shade400,
   };

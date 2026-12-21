@@ -13,6 +13,7 @@ class SaleReceiptDisplay {
   String get paymentLabel => switch (sale.paymentMethod) {
     'cash' => 'Efectivo',
     'transfer' => 'Transferencia',
+    'card' => 'Tarjeta',
     'credit' => 'Crédito',
     _ => throw StateError('Método desconocido: ${sale.paymentMethod}'),
   };
@@ -44,7 +45,22 @@ class SaleReceiptDisplay {
 
   List<(String, String)> get totals => [
     ('Subtotal', SaleDraftDisplay.money(sale.totalMinor)),
-    ('Total general', SaleDraftDisplay.money(sale.totalMinor)),
+    if (sale.cardPayment != null)
+      (
+        'Extra por pago con tarjeta',
+        SaleDraftDisplay.money(
+          sale.cardPayment!.chargedMinor - sale.totalMinor,
+        ),
+      ),
+    (
+      'Total general',
+      SaleDraftDisplay.money(sale.cardPayment?.chargedMinor ?? sale.totalMinor),
+    ),
+    if (sale.cardPayment != null)
+      (
+        'Tarjeta recibida',
+        SaleDraftDisplay.money(sale.cardPayment!.chargedMinor),
+      ),
     if (sale.paymentMethod == 'transfer')
       ('Transferencia recibida', SaleDraftDisplay.money(sale.totalMinor)),
     if (sale.isCredit)
@@ -69,7 +85,7 @@ class SaleReceiptDisplay {
       paymentLabel,
       '$distinctItems',
       quantities,
-      SaleDraftDisplay.money(sale.totalMinor),
+      SaleDraftDisplay.money(sale.cardPayment?.chargedMinor ?? sale.totalMinor),
     ],
     itemRows: itemRows,
     totals: totals,
@@ -83,7 +99,7 @@ class SaleReceiptDisplay {
     if (sale.paymentReference != null) 'Referencia: ${sale.paymentReference}',
     if (sale.clienteNombre != null) 'Cliente: ${sale.clienteNombre}',
     '$paymentLabel. $distinctItems productos diferentes. $quantities.',
-    'Monto: ${SaleDraftDisplay.money(sale.totalMinor)} ${sale.currency}',
+    'Monto: ${SaleDraftDisplay.money(sale.cardPayment?.chargedMinor ?? sale.totalMinor)} ${sale.currency}',
     for (final row in itemRows)
       '${row[0]}, precio ${row[1]}, cantidad ${row[2]}, importe ${row[3]}',
     for (final total in totals) '${total.$1}: ${total.$2}',

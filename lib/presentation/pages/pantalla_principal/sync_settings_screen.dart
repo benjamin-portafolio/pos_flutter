@@ -1,3 +1,4 @@
+import 'card_payment_settings_screen.dart';
 import '../../app/app_restart_scope.dart';
 import '../../../application/recovery/empty_device_enrollment.dart';
 import '../recovery/recovery_access_tile.dart';
@@ -261,6 +262,20 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
             ),
             value: _bankEnabled,
             onChanged: _isSavingBankEnabled ? null : _actualizarBanco,
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.credit_card),
+            title: const Text('Cobro con tarjeta'),
+            subtitle: const Text(
+              'Comisión del proveedor y cargo opcional al cliente.',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const CardPaymentSettingsScreen(),
+              ),
+            ),
           ),
           const SizedBox(height: 16),
           ListTile(

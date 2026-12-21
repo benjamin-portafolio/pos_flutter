@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'common_fields.dart';
 import 'sales.dart';
+import '../card_payment_schema.dart';
 
 /// Pago íntegro e inmutable. CommonFields identifica y audita la confirmación.
 @DataClassName('SalePaymentRow')
@@ -26,14 +27,18 @@ class SalePayments extends Table with CommonFields {
 
   /// Moneda del pago. Este flujo opera en MXN.
   TextColumn get currency => text()();
+
+  /// Snapshot tipado de comisión, cargo y neto. NULL en pagos anteriores.
+  TextColumn get cardPaymentJson => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
   @override
   List<String> get customConstraints => [
     'CHECK(amount_minor >= 0 AND received_minor >= amount_minor AND received_minor <= 9007199254740991)',
-    'CHECK(change_minor = received_minor - amount_minor)',
+    'CHECK($cardPaymentChangeCheck)',
     "CHECK(currency = 'MXN')",
-    "CHECK(method IN ('cash', 'transfer'))",
+    'CHECK($cardPaymentMethodCheck)',
     "CHECK(method <> 'transfer' OR (received_minor = amount_minor AND change_minor = 0))",
     "CHECK(reference IS NULL OR length(reference) <= 500)",
   ];

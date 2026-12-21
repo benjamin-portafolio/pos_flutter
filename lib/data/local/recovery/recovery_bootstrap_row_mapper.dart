@@ -80,6 +80,9 @@ class RecoveryBootstrapRowMapper {
       local[recoveryIdentityColumns[entity] == field.key ? 'id' : field.key] =
           convert(field.key, field.value, row[field.key]);
     }
+    if (entity == 'sale_payments') {
+      local['card_payment_json'] = local.remove('card_payment');
+    }
     if (entity == 'events') {
       local['application_status'] = 'applied';
       local['delivery_status'] = row['sync_status'] == 'synced'

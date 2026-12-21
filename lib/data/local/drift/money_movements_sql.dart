@@ -22,7 +22,7 @@ abstract final class MoneyMovementsSql {
   /// fecha se deriva de `events.created_at_local` por join; no cambiar esa
   /// derivación aquí.
   static const String appliedSalesAndCustomerPayments = '''
-    SELECT p.id AS id, p.created_event_id AS event_id, p.amount_minor, p.method, p.reference,
+    SELECT p.id AS id, p.created_event_id AS event_id, CASE WHEN p.method = 'card' THEN p.received_minor ELSE p.amount_minor END AS amount_minor, p.method, p.reference,
       e.created_at_local * 1000 AS occurred_at_ms, 'sale' AS origin,
       p.sale_id, s.cliente_id, c.nombre AS cliente_nombre,
       e.user_id, e.device_id, e.delivery_status, e.rejection_reason,
@@ -40,6 +40,13 @@ abstract final class MoneyMovementsSql {
     JOIN clientes c ON c.id = p.cliente_id
     WHERE e.application_status = 'applied'
   ''';
+
+  /// Misma cuenta bancaria: tarjeta aporta el neto; transferencias, su importe.
+  static String get appliedBankSalesAndCustomerPayments =>
+      appliedSalesAndCustomerPayments.replaceFirst(
+        "CASE WHEN p.method = 'card' THEN p.received_minor ELSE p.amount_minor END",
+        "CASE WHEN p.method = 'card' THEN json_extract(p.card_payment_json, '\$.net_minor') ELSE p.amount_minor END",
+      );
 
   /// Salidas y correcciones de documentos conservados, por fecha de operación.
   /// El libro físico local conserva también incidencias. Una regularización

@@ -137,6 +137,7 @@ void main() {
                   r.entries.where(
                     (e) =>
                         !{
+                          'card_payment_json',
                           'manual_price_metadata_json',
                           'consumption_configuration_key_present',
                         }.contains(e.key) &&
@@ -206,6 +207,7 @@ void main() {
                       row.entries.where(
                         (e) =>
                             !{
+                              'card_payment_json',
                               'manual_price_metadata_json',
                               'consumption_configuration_key_present',
                             }.contains(e.key) &&
@@ -320,6 +322,7 @@ void main() {
                     r.entries.where(
                       (e) =>
                           !{
+                            'card_payment_json',
                             'manual_price_metadata_json',
                             'consumption_configuration_key_present',
                           }.contains(e.key) &&
@@ -344,7 +347,7 @@ void main() {
           raw.select('SELECT name FROM products').single['name'],
           'Confirmado en WAL',
         );
-        expect(raw.select('PRAGMA user_version').single.values.single, 21);
+        expect(raw.select('PRAGMA user_version').single.values.single, 22);
       } finally {
         raw.close();
       }
@@ -404,6 +407,7 @@ void main() {
                     row.entries.where(
                       (e) =>
                           !{
+                            'card_payment_json',
                             'manual_price_metadata_json',
                             'consumption_configuration_key_present',
                           }.contains(e.key) &&

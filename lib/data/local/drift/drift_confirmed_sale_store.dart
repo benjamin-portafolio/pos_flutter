@@ -110,6 +110,11 @@ class DriftConfirmedSaleStore implements ConfirmedSaleStore {
               amountMinor: p.totalMinor,
               method: Value(p.paymentMethod),
               reference: Value(p.paymentReference),
+              cardPaymentJson: Value(
+                p.cardPayment == null
+                    ? null
+                    : jsonEncode(p.cardPayment!.toJson()),
+              ),
               receivedMinor: p.receivedMinor,
               changeMinor: p.changeMinor,
               currency: p.currency,

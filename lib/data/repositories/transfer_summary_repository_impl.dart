@@ -20,7 +20,8 @@ import '../local/drift/money_movements_sql.dart';
 /// cuentan como movimientos. El corte contra el saldo inicial declarado es de
 /// la Fase 4, no de esta consulta.
 class TransferSummaryRepositoryImpl implements TransferSummaryRepository {
-  TransferSummaryRepositoryImpl(this.db);
+  TransferSummaryRepositoryImpl(this.db, {this.includeCardNet = false});
+  final bool includeCardNet;
   final AppDatabase db;
 
   /// Tercera rama del shape. `direction` es la columna que da el signo: `in`
@@ -47,9 +48,9 @@ class TransferSummaryRepositoryImpl implements TransferSummaryRepository {
         '''
       SELECT ${MoneyMovementsSql.columns}
       FROM (
-        ${MoneyMovementsSql.appliedSalesAndCustomerPayments}${MoneyMovementsSql.appliedSaleAdjustments}$_financialEntries
+        ${includeCardNet ? MoneyMovementsSql.appliedBankSalesAndCustomerPayments : MoneyMovementsSql.appliedSalesAndCustomerPayments}${MoneyMovementsSql.appliedSaleAdjustments}$_financialEntries
       )
-      WHERE method = 'transfer'
+      WHERE ${includeCardNet ? "method IN ('transfer','card')" : "method = 'transfer'"}
         AND occurred_at_ms >= ?
         AND occurred_at_ms < ?
       ORDER BY occurred_at_ms DESC, origin, id
