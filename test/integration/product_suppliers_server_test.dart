@@ -121,6 +121,7 @@ void main() {
           .preflightPendingEvents();
       if (preflight.requiresFullPullBeforePush) {
         await h.tracking.pull(url).pullAvailableEvents();
+        await h.tracking.preflight(url).revalidatePendingEvents();
       }
       final pushed = await h.tracking.push(url).pushPendingEvents();
       expect(
@@ -289,8 +290,8 @@ void main() {
           .map((e) => e.eventId)
           .toList();
       await sync(a);
-      final pre = await b.tracking.preflight(url).preflightPendingEvents();
-      expect(pre.impactingEvents, greaterThan(0));
+      final pre = await b.tracking.preflightThenPull(url);
+      expect(pre.requiresFullPullBeforePush, isTrue);
       expect(await b.tracking.history.pendingEvents(), isEmpty);
       for (final id in losing) {
         expect(
@@ -314,7 +315,7 @@ void main() {
       await editSupplier(b, sid, 'Perdedor');
       await editSupplier(b, sid, 'Segundo perdedor');
       await sync(a);
-      await b.tracking.preflight(url).preflightPendingEvents();
+      await b.tracking.preflightThenPull(url);
       expect((await supplier(b, sid)).nombre, 'Ganador');
       expect(
         (await supplier(a, sid)).version,
@@ -599,7 +600,7 @@ void main() {
       await change(b, 900, recipe: false);
       await change(b, 1000, recipe: false);
       await sync(a);
-      await b.tracking.preflight(url).preflightPendingEvents();
+      await b.tracking.preflightThenPull(url);
       expect(
         ProductoActualizadoPayload.sameState(
           await a.tracking.products.snapshot(pid),
@@ -677,7 +678,7 @@ void main() {
         payload: ProveedorCreadoPayload(name: 'Oficial').toJson(),
       );
       expect((await send(official))['results'], isNotEmpty);
-      await a.tracking.preflight(url!).preflightPendingEvents();
+      await a.tracking.preflightThenPull(url!);
       expect((await supplier(a, sid)).nombre, 'Oficial');
       expect(await a.tracking.products.findProductById(pid), isNull);
       expect(await a.tracking.history.pendingEvents(), isEmpty);

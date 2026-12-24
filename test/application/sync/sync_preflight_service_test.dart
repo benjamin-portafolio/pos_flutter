@@ -181,6 +181,92 @@ void main() {
   });
 
   test(
+    'descarga historial antes de aplicar una venta de preflight sin cliente',
+    () async {
+      await localEventStore.appendAndApply(
+        _localEspacioEvent(
+          eventId: 'pending_event',
+          aggregateId: 'pending_space',
+          identificacion: 'terraza',
+        ),
+        refs: const [
+          LocalEventRef.affects(refType: 'espacio', refId: 'pending_space'),
+          LocalEventRef.requiresUnique(
+            refType: 'espacio_identificacion',
+            refId: 'terraza',
+          ),
+        ],
+      );
+      await checkpointDao.actualizarLastFullPullServerSequence(44859);
+      final before = await db.select(db.events).getSingle();
+      var appliedSales = 0;
+      final service = SyncPreflightService(
+        syncPersistence: syncPersistence,
+        endpointConfig: SyncEndpointConfig(
+          initialBaseUrl: 'http://localhost:3000',
+        ),
+        commandContext: const LocalCommandContext(
+          deviceId: 'device_tablet_01',
+          userId: 'user_01',
+        ),
+        remoteEventApplier: RemoteEventApplier(
+          eventStore: DriftSyncedEventStore(db: db),
+          eventProcessor: EventProcessor(
+            handlers: {
+              'venta_confirmada': (_) async {
+                appliedSales++;
+                throw StateError('Falta el cliente de la venta.');
+              },
+            },
+          ),
+          serverEchoAcknowledger: ServerEchoAcknowledger(
+            categoriaProjectionStore: categoriaProjectionStore,
+          ),
+        ),
+        pendingEventRevalidator: pendingEventRevalidator,
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'events': [
+                {
+                  ..._remoteEspacioEvent(
+                    eventId: 'remote_sale',
+                    aggregateId: 'sale_without_local_customer',
+                    serverSequence: 44865,
+                    identificacion: null,
+                  ),
+                  'aggregate_type': 'sale',
+                  'event_type': 'venta_confirmada',
+                  'payload': {
+                    'cliente_id': 'missing_customer',
+                    'cliente_event_id': 'customer_created_at_44863',
+                  },
+                },
+              ],
+              'preflight_sequence': 44865,
+              'has_more': false,
+              'requires_full_pull_before_push': false,
+              'reason': null,
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final report = await service.preflightPendingEvents();
+
+      expect(report.requiresFullPullBeforePush, isTrue);
+      expect(report.reason, 'ordered_history_required');
+      expect(appliedSales, 0);
+      expect(await syncPersistence.lastFullPullServerSequence(), 44859);
+      expect(await syncPersistence.lastPreflightServerSequence(), 0);
+      final after = await db.select(db.events).getSingle();
+      expect(after, before);
+      expect(after.deliveryStatus, 'pending');
+    },
+  );
+
+  test(
     'omite request remoto si full pull ya cubre la ultima secuencia',
     () async {
       await localEventStore.appendAndApply(
@@ -232,87 +318,82 @@ void main() {
     },
   );
 
-  test('aplica evento remoto impactante y marca conflicto local', () async {
-    await localEventStore.appendAndApply(
-      _localEspacioEvent(
-        eventId: 'local_event_1',
-        aggregateId: 'local_space_1',
-        identificacion: 'terraza',
-      ),
-      refs: const [
-        LocalEventRef.affects(refType: 'espacio', refId: 'local_space_1'),
-        LocalEventRef.requiresUnique(
-          refType: 'espacio_identificacion',
-          refId: 'terraza',
+  test(
+    'preflight detecta impacto sin proyectar ni reclasificar pendientes',
+    () async {
+      await localEventStore.appendAndApply(
+        _localEspacioEvent(
+          eventId: 'local_event_1',
+          aggregateId: 'local_space_1',
+          identificacion: 'terraza',
         ),
-      ],
-    );
+        refs: const [
+          LocalEventRef.affects(refType: 'espacio', refId: 'local_space_1'),
+          LocalEventRef.requiresUnique(
+            refType: 'espacio_identificacion',
+            refId: 'terraza',
+          ),
+        ],
+      );
 
-    final service = buildPreflightService(
-      client: MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.path, '/sync/preflight');
+      final service = buildPreflightService(
+        client: MockClient((request) async {
+          expect(request.method, 'POST');
+          expect(request.url.path, '/sync/preflight');
 
-        final body = jsonDecode(request.body) as Map<String, Object?>;
-        expect(body['device_id'], 'device_tablet_01');
-        expect(body['last_full_pull_server_sequence'], 0);
+          final body = jsonDecode(request.body) as Map<String, Object?>;
+          expect(body['device_id'], 'device_tablet_01');
+          expect(body['last_full_pull_server_sequence'], 0);
 
-        final pendingRefs = body['pending_refs'] as List;
-        final firstPendingRef = pendingRefs.single as Map<String, Object?>;
-        final refs = firstPendingRef['refs'] as List;
-        expect(
-          refs.cast<Map>().map((ref) => ref['type']),
-          contains('espacio_identificacion'),
-        );
+          final pendingRefs = body['pending_refs'] as List;
+          final firstPendingRef = pendingRefs.single as Map<String, Object?>;
+          final refs = firstPendingRef['refs'] as List;
+          expect(
+            refs.cast<Map>().map((ref) => ref['type']),
+            contains('espacio_identificacion'),
+          );
 
-        return http.Response(
-          jsonEncode({
-            'events': [
-              _remoteEspacioEvent(
-                eventId: 'remote_event_1',
-                aggregateId: 'remote_space_1',
-                serverSequence: 9,
-                identificacion: 'terraza',
-              ),
-            ],
-            'preflight_sequence': 10,
-            'has_more': false,
-            'requires_full_pull_before_push': false,
-            'reason': null,
-          }),
-          200,
-          headers: const {'content-type': 'application/json'},
-        );
-      }),
-    );
+          return http.Response(
+            jsonEncode({
+              'events': [
+                _remoteEspacioEvent(
+                  eventId: 'remote_event_1',
+                  aggregateId: 'remote_space_1',
+                  serverSequence: 9,
+                  identificacion: 'terraza',
+                ),
+              ],
+              'preflight_sequence': 10,
+              'has_more': false,
+              'requires_full_pull_before_push': false,
+              'reason': null,
+            }),
+            200,
+            headers: const {'content-type': 'application/json'},
+          );
+        }),
+      );
 
-    final report = await service.preflightPendingEvents();
-    final events = await db.select(db.events).get();
-    final espacios = await espacioDao.obtenerEspacios();
-    final lastPreflight = await checkpointDao
-        .obtenerLastPreflightServerSequence();
+      final report = await service.preflightPendingEvents();
+      final events = await db.select(db.events).get();
+      final espacios = await espacioDao.obtenerEspacios();
+      final lastPreflight = await checkpointDao
+          .obtenerLastPreflightServerSequence();
 
-    expect(report.localConflicts, 1);
-    expect(report.impactingEvents, 1);
-    expect(lastPreflight, 10);
-    expect(
-      events
-          .singleWhere((event) => event.eventId == 'local_event_1')
-          .deliveryStatus,
-      'conflict',
-    );
-    expect(
-      events
-          .singleWhere((event) => event.eventId == 'remote_event_1')
-          .deliveryStatus,
-      'delivered',
-    );
-    expect(espacios, hasLength(1));
-    expect(espacios.single.id, 'remote_space_1');
-  });
+      expect(report.requiresFullPullBeforePush, isTrue);
+      expect(report.localConflicts, 0);
+      expect(report.impactingEvents, 0);
+      expect(lastPreflight, 0);
+      expect(events, hasLength(1));
+      expect(events.single.eventId, 'local_event_1');
+      expect(events.single.deliveryStatus, 'pending');
+      expect(espacios, hasLength(1));
+      expect(espacios.single.id, 'local_space_1');
+    },
+  );
 
   test(
-    'categoria_actualizada entra en conflicto si preflight cambió el mismo campo',
+    'categoria_actualizada se revalida después del pull requerido por preflight',
     () async {
       await remoteEventApplier.applySyncedEvents([
         SyncEvent.fromJson(
@@ -357,12 +438,23 @@ void main() {
       );
 
       final report = await service.preflightPendingEvents();
+      expect(report.requiresFullPullBeforePush, isTrue);
+      expect((await db.select(db.events).get()).last.deliveryStatus, 'pending');
+      await remoteEventApplier.applySyncedEvents([
+        SyncEvent.fromJson(
+          _remoteCategoriaActualizada(
+            eventId: 'remote_category_updated',
+            serverSequence: 6,
+          ),
+        ),
+      ]);
+      final revalidation = await service.revalidatePendingEvents();
       final category = await categoriaDao.obtenerCategoriaPorId('category_1');
       final localEvent = (await db.select(db.events).get()).singleWhere(
         (event) => event.eventId == 'local_category_updated',
       );
 
-      expect(report.localConflicts, 1);
+      expect(revalidation.conflicts, 1);
       expect(localEvent.deliveryStatus, 'conflict');
       expect(localEvent.rejectionReason, contains('name'));
       expect(category!.name, 'Bebidas del servidor');
@@ -372,7 +464,7 @@ void main() {
   );
 
   test(
-    'categoria_movida conserva el orden oficial si preflight reordenó la lista',
+    'categoria_movida conserva el orden oficial después del pull completo',
     () async {
       await remoteEventApplier.applySyncedEvents([
         SyncEvent.fromJson(
@@ -418,12 +510,17 @@ void main() {
       );
 
       final report = await service.preflightPendingEvents();
+      expect(report.requiresFullPullBeforePush, isTrue);
+      await remoteEventApplier.applySyncedEvents([
+        SyncEvent.fromJson(_remoteCategoriaMovida()),
+      ]);
+      final revalidation = await service.revalidatePendingEvents();
       final categories = await categoriaDao.obtenerCategorias();
       final localEvent = (await db.select(db.events).get()).singleWhere(
         (event) => event.eventId == 'local_category_moved',
       );
 
-      expect(report.localConflicts, 1);
+      expect(revalidation.conflicts, 1);
       expect(localEvent.deliveryStatus, 'conflict');
       expect(categories.map((category) => category.id), [
         'category_2',
@@ -432,6 +529,194 @@ void main() {
       expect(categories.map((category) => category.lastEventId).toSet(), {
         'remote_category_moved',
       });
+    },
+  );
+
+  for (final type in const [
+    'espacio_creado',
+    'categoria_creada',
+    'categoria_actualizada',
+    'categoria_movida',
+    'categoria_eliminada',
+    'producto_creado',
+    'producto_actualizado',
+    'recurso_inventario_creado',
+    'recurso_inventario_actualizado',
+    'recurso_inventario_eliminado',
+    'movimiento_inventario_registrado',
+    'proveedor_creado',
+    'proveedor_actualizado',
+    'cliente_creado',
+    'cliente_actualizado',
+    'abono_cliente_registrado',
+    'caja_abierta',
+    'caja_cerrada',
+    'caja_compartida_actualizada',
+    'categoria_financiera_creada',
+    'movimiento_financiero_registrado',
+    'saldo_cuenta_inicial_declarado',
+    'venta_confirmada',
+    'venta_anulada',
+    'devolucion_venta_registrada',
+    'operacion_venta_conciliada',
+    'loyalty_program_saved',
+    'customer_card_batch_issued',
+    'customer_card_assigned',
+    'loyalty_points_redeemed',
+    'supplier_order_layout_saved',
+    'supplier_order_draft_saved',
+    'supplier_order_confirmed',
+    'supplier_order_cancelled',
+    'supplier_order_closed',
+    'supplier_receipt_confirmed',
+    'future_event_without_registered_handler',
+  ]) {
+    test('$type: nunca proyecta preflight sin contexto causal', () async {
+      await localEventStore.appendAndApply(
+        _localEspacioEvent(
+          eventId: 'pending',
+          aggregateId: 'space',
+          identificacion: 'terraza',
+        ),
+        refs: const [
+          LocalEventRef.affects(refType: 'espacio', refId: 'space'),
+          LocalEventRef.requiresUnique(
+            refType: 'espacio_identificacion',
+            refId: 'terraza',
+          ),
+        ],
+      );
+      final before = await db.select(db.events).get();
+      final refsBefore = await db.select(db.eventRefs).get();
+      await checkpointDao.actualizarLastFullPullServerSequence(3);
+      await checkpointDao.actualizarLastPreflightServerSequence(4);
+      final service = buildPreflightService(
+        client: MockClient((_) async {
+          return http.Response(
+            jsonEncode({
+              'events': [
+                {
+                  ..._remoteEspacioEvent(
+                    eventId: 'remote',
+                    aggregateId: 'remote',
+                    serverSequence: 8,
+                    identificacion: null,
+                  ),
+                  'event_type': type,
+                  // Deliberately incomplete: projection would need missing resources
+                  // or reject the payload. Preflight must not invoke any handler.
+                  'payload': {},
+                },
+              ],
+              'preflight_sequence': 10,
+              'has_more': false,
+              'requires_full_pull_before_push': false,
+              'reason': null,
+            }),
+            200,
+          );
+        }),
+      );
+
+      final report = await service.preflightPendingEvents();
+
+      expect(report.requiresFullPullBeforePush, isTrue);
+      expect(report.reason, 'ordered_history_required');
+      expect(report.impactingEvents, 0);
+      expect(report.localConflicts, 0);
+      expect(await db.select(db.events).get(), before);
+      expect(await db.select(db.eventRefs).get(), refsBefore);
+      expect(await syncPersistence.lastFullPullServerSequence(), 3);
+      expect(await syncPersistence.lastPreflightServerSequence(), 4);
+    });
+  }
+
+  for (final flags in const [
+    (hasMore: true, requiresPull: false, reason: null),
+    (hasMore: false, requiresPull: true, reason: 'missing_pending_refs'),
+    (hasMore: true, requiresPull: true, reason: 'too_many_impacting_events'),
+  ]) {
+    test(
+      'preflight vacío incompleto respeta $flags sin avanzar cursores',
+      () async {
+        await localEventStore.appendAndApply(
+          _localEspacioEvent(
+            eventId: 'pending',
+            aggregateId: 'space',
+            identificacion: 'terraza',
+          ),
+          refs: const [
+            LocalEventRef.requiresUnique(
+              refType: 'espacio_identificacion',
+              refId: 'terraza',
+            ),
+          ],
+        );
+        final before = await db.select(db.events).get();
+        final service = buildPreflightService(
+          client: MockClient((_) async {
+            return http.Response(
+              jsonEncode({
+                'events': [],
+                'preflight_sequence': 10,
+                'has_more': flags.hasMore,
+                'requires_full_pull_before_push': flags.requiresPull,
+                'reason': flags.reason,
+              }),
+              200,
+            );
+          }),
+        );
+
+        final report = await service.preflightPendingEvents();
+
+        expect(report.requiresFullPullBeforePush, isTrue);
+        expect(report.reason, flags.reason ?? 'ordered_history_required');
+        expect(await db.select(db.events).get(), before);
+        expect(await syncPersistence.lastFullPullServerSequence(), 0);
+        expect(await syncPersistence.lastPreflightServerSequence(), 0);
+      },
+    );
+  }
+
+  test(
+    'preflight vacío completo revalida sin adelantar el cursor de pull',
+    () async {
+      await localEventStore.appendAndApply(
+        _localEspacioEvent(
+          eventId: 'pending',
+          aggregateId: 'space',
+          identificacion: 'terraza',
+        ),
+        refs: const [
+          LocalEventRef.requiresUnique(
+            refType: 'espacio_identificacion',
+            refId: 'terraza',
+          ),
+        ],
+      );
+      final before = await db.select(db.events).get();
+      final service = buildPreflightService(
+        client: MockClient((_) async {
+          return http.Response(
+            jsonEncode({
+              'events': [],
+              'preflight_sequence': 10,
+              'has_more': false,
+              'requires_full_pull_before_push': false,
+              'reason': null,
+            }),
+            200,
+          );
+        }),
+      );
+
+      final report = await service.preflightPendingEvents();
+
+      expect(report.requiresFullPullBeforePush, isFalse);
+      expect(await db.select(db.events).get(), before);
+      expect(await syncPersistence.lastFullPullServerSequence(), 0);
+      expect(await syncPersistence.lastPreflightServerSequence(), 10);
     },
   );
 

@@ -6,6 +6,7 @@ import 'package:pos_flutter/application/sync/models/sync_events_available_notice
 import 'package:pos_flutter/application/sync/models/sync_preflight_report.dart';
 import 'package:pos_flutter/application/sync/models/sync_pull_report.dart';
 import 'package:pos_flutter/application/sync/models/sync_push_report.dart';
+import 'package:pos_flutter/application/sync/models/pending_revalidation_report.dart';
 import 'package:pos_flutter/application/sync/sync_health_service.dart';
 import 'package:pos_flutter/application/sync/sync_conflict_report_service.dart';
 import 'package:pos_flutter/application/sync/sync_orchestrator.dart';
@@ -20,19 +21,23 @@ void main() {
   late _FakeSyncSocketListener socketListener;
   late SyncOrchestrator orchestrator;
   late SyncActivity activity;
+  late List<String> steps;
 
   setUp(() {
     preflightService = _FakeSyncPreflightService();
     pullService = _FakeSyncPullService();
     socketListener = _FakeSyncSocketListener();
     activity = SyncActivity();
+    steps = [];
+    preflightService.steps = steps;
+    pullService.steps = steps;
     orchestrator = SyncOrchestrator(
       activity: activity,
       healthService: _FakeSyncHealthService(),
       preflightService: preflightService,
-      conflictReportService: _FakeSyncConflictReportService(),
+      conflictReportService: _FakeSyncConflictReportService()..steps = steps,
       pullService: pullService,
-      pushService: _FakeSyncPushService(),
+      pushService: _FakeSyncPushService()..steps = steps,
       socketListener: socketListener,
     );
   });
@@ -104,6 +109,48 @@ void main() {
     expect(pullService.pullAvailableCount, 1);
     expect(activity.hasVerification, isTrue);
   });
+
+  test(
+    'impacto parcial exige pull y revalidación antes de reportar o enviar',
+    () async {
+      preflightService.requiresPull = true;
+
+      await orchestrator.pushPendingEvents();
+
+      expect(steps, [
+        'preflight',
+        'pull',
+        'revalidate',
+        'conflicts',
+        'push',
+        'pull',
+      ]);
+      expect(activity.hasVerification, isTrue);
+    },
+  );
+
+  test(
+    'si falla el historial ordenado no reporta ni envía pendientes',
+    () async {
+      preflightService.requiresPull = true;
+      pullService.failure = StateError('Falta un antecedente del servidor');
+
+      await expectLater(orchestrator.pushPendingEvents(), throwsStateError);
+
+      expect(steps, ['preflight', 'pull']);
+      expect(activity.hasVerification, isFalse);
+    },
+  );
+
+  test('si falla la revalidación posterior al pull tampoco envía', () async {
+    preflightService.requiresPull = true;
+    preflightService.revalidationFailure = StateError('No se pudo revalidar');
+
+    await expectLater(orchestrator.pushPendingEvents(), throwsStateError);
+
+    expect(steps, ['preflight', 'pull', 'revalidate']);
+    expect(activity.hasVerification, isFalse);
+  });
 }
 
 class _FakeSyncHealthService implements SyncHealthService {
@@ -112,8 +159,10 @@ class _FakeSyncHealthService implements SyncHealthService {
 }
 
 class _FakeSyncPushService implements SyncPushService {
+  List<String>? steps;
   @override
   Future<SyncPushReport> pushPendingEvents() async {
+    steps?.add('push');
     return const SyncPushReport.empty();
   }
 
@@ -122,8 +171,10 @@ class _FakeSyncPushService implements SyncPushService {
 }
 
 class _FakeSyncConflictReportService implements SyncConflictReportService {
+  List<String>? steps;
   @override
   Future<SyncPushReport> reportLocalConflicts() async {
+    steps?.add('conflicts');
     return const SyncPushReport.empty();
   }
 
@@ -132,12 +183,36 @@ class _FakeSyncConflictReportService implements SyncConflictReportService {
 }
 
 class _FakeSyncPreflightService implements SyncPreflightService {
+  List<String>? steps;
+  bool requiresPull = false;
+  Object? revalidationFailure;
+
+  @override
+  Future<PendingRevalidationReport> revalidatePendingEvents() async {
+    steps?.add('revalidate');
+    if (revalidationFailure != null) throw revalidationFailure!;
+    return const PendingRevalidationReport(checked: 1, conflicts: 0);
+  }
+
   @override
   Future<SyncPreflightReport> preflightPendingEvents({
     int maxEvents = SyncPreflightService.defaultMaxEvents,
     int? latestServerSequence,
   }) async {
     latestServerSequences.add(latestServerSequence);
+    steps?.add('preflight');
+    if (requiresPull) {
+      return const SyncPreflightReport(
+        skipped: false,
+        pendingCount: 1,
+        impactingEvents: 0,
+        preflightSequence: 0,
+        hasMore: false,
+        requiresFullPullBeforePush: true,
+        reason: 'ordered_history_required',
+        localConflicts: 0,
+      );
+    }
     return const SyncPreflightReport.skipped(reason: 'no_pending_events');
   }
 
@@ -148,6 +223,7 @@ class _FakeSyncPreflightService implements SyncPreflightService {
 }
 
 class _FakeSyncPullService implements SyncPullService {
+  List<String>? steps;
   Object? failure;
   final pullIfBehindTargets = <int>[];
   var pullAvailableCount = 0;
@@ -162,6 +238,7 @@ class _FakeSyncPullService implements SyncPullService {
   Future<SyncPullReport> pullAvailableEvents({
     int limit = SyncPullService.defaultLimit,
   }) async {
+    steps?.add('pull');
     pullAvailableCount++;
     _completeAndResetPullAvailable();
     if (failure != null) throw failure!;

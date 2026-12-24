@@ -91,6 +91,7 @@ void main() {
       final pre = await h.preflight(url!).preflightPendingEvents();
       if (pre.requiresFullPullBeforePush) {
         await h.pull(url).pullAvailableEvents();
+        await h.preflight(url).revalidatePendingEvents();
       }
       final result = await h.push(url).pushPendingEvents();
       expect(

@@ -43,6 +43,7 @@ import 'package:pos_flutter/application/sync/payloads/proveedor_creado_payload.d
 import 'package:pos_flutter/application/sync/payloads/proveedor_actualizado_payload.dart';
 import 'package:pos_flutter/data/local/drift/drift_proveedor_projection_store.dart';
 import 'package:pos_flutter/application/sync/sync_preflight_service.dart';
+import 'package:pos_flutter/application/sync/models/sync_preflight_report.dart';
 import 'package:pos_flutter/application/sync/pending_event_revalidator.dart';
 import 'package:pos_flutter/application/sync/remote_event_preparer.dart';
 import 'package:pos_flutter/application/sync/categoria_eliminada_conflict_projection_restorer.dart';
@@ -466,6 +467,16 @@ class VariantTrackingHarness {
     endpointConfig: SyncEndpointConfig(initialBaseUrl: url),
     commandContext: context,
   );
+
+  Future<SyncPreflightReport> preflightThenPull(String url) async {
+    final service = preflight(url);
+    final report = await service.preflightPendingEvents();
+    if (report.requiresFullPullBeforePush) {
+      await pull(url).pullAvailableEvents();
+      await service.revalidatePendingEvents();
+    }
+    return report;
+  }
 
   Future<List<SyncEvent>> storedEvents() async {
     final rows = await (db.select(

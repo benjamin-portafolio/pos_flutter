@@ -41,6 +41,7 @@ void main() {
           final pre = await h.tracking.preflight(url!).preflightPendingEvents();
           if (pre.requiresFullPullBeforePush) {
             await h.tracking.pull(url).pullAvailableEvents();
+            await h.tracking.preflight(url).revalidatePendingEvents();
             continue;
           }
           final result = await h.tracking.push(url).pushPendingEvents();

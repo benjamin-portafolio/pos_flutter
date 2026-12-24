@@ -1,13 +1,3 @@
-import 'payloads/loyalty_points_redeemed_payload.dart';
-import 'payloads/customer_card_assigned_payload.dart';
-import 'payloads/customer_card_batch_issued_payload.dart';
-import 'payloads/loyalty_program_saved_payload.dart';
-import 'payloads/supplier_order_layout_saved_payload.dart';
-import 'supplier_order_operation.dart';
-import 'payloads/producto_creado_payload.dart';
-import 'payloads/producto_actualizado_payload.dart';
-import 'sale_adjustment_sync_contract.dart';
-import 'synced_event_history.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -88,27 +78,12 @@ class SyncPreflightService {
       maxEvents: maxEvents,
     );
 
-    // A sparse preflight does not establish the supplier catalog required by
-    // product snapshots. Pull the ordered history before projecting those states.
-    if (response.events.any((e) {
-      if (e.eventType == LoyaltyPointsRedeemedPayload.eventType ||
-          e.eventType == CustomerCardAssignedPayload.eventType ||
-          e.eventType == LoyaltyProgramSavedPayload.eventType ||
-          e.eventType == CustomerCardBatchIssuedPayload.eventType ||
-          e.eventType == SupplierOrderLayoutSavedPayload.eventType ||
-          SupplierOrderOperation.eventTypes.contains(e.eventType)) {
-        return true;
-      }
-      if (e.eventType == ProductoCreadoPayload.eventType) {
-        return ProductoCreadoPayload.fromJson(e.payload).supplierIds.isNotEmpty;
-      }
-      if (e.eventType == ProductoActualizadoPayload.eventType) {
-        final p = ProductoActualizadoPayload.fromJson(e.payload);
-        return p.before.supplierIds.isNotEmpty ||
-            p.after.supplierIds.isNotEmpty;
-      }
-      return false;
-    })) {
+    // Preflight selects impacting refs, not their complete causal history.
+    // Never project a sparse response, even for a currently independent type:
+    // resources, predecessors and aggregate-wide invariants may be omitted.
+    if (response.events.isNotEmpty ||
+        response.hasMore ||
+        response.requiresFullPullBeforePush) {
       return SyncPreflightReport(
         skipped: false,
         pendingCount: pendingEvents.length,
@@ -116,37 +91,13 @@ class SyncPreflightService {
         preflightSequence: await _syncPersistence.lastPreflightServerSequence(),
         hasMore: response.hasMore,
         requiresFullPullBeforePush: true,
-        reason: 'product_supplier_causal_context',
+        reason: response.reason ?? 'ordered_history_required',
         localConflicts: 0,
       );
     }
-    final available = <String>{};
-    for (final e in response.events) {
-      if (SaleAdjustmentSyncContract.supports(e.eventType)) {
-        final h = _syncPersistence;
-        for (final id in SaleAdjustmentSyncContract.dependencies(e)) {
-          if (!available.contains(id) &&
-              (h is! SyncedEventHistory ||
-                  await (h as SyncedEventHistory).eventById(id) == null)) {
-            return SyncPreflightReport(
-              skipped: false,
-              pendingCount: pendingEvents.length,
-              impactingEvents: 0,
-              preflightSequence: await _syncPersistence
-                  .lastPreflightServerSequence(),
-              hasMore: response.hasMore,
-              requiresFullPullBeforePush: true,
-              reason: 'missing_adjustment_causal_context',
-              localConflicts: 0,
-            );
-          }
-        }
-      }
-      available.add(e.eventId);
-    }
     late PendingRevalidationReport revalidation;
     await _remoteEventApplier.applySyncedEvents(
-      response.events,
+      const [],
       afterApply: () async {
         await _syncPersistence.updateLastPreflightServerSequence(
           response.preflightSequence,

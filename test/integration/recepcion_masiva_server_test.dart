@@ -106,6 +106,7 @@ void main() {
       final pre = await h.tracking.preflight(url!).preflightPendingEvents();
       if (pre.requiresFullPullBeforePush) {
         await h.tracking.pull(url).pullAvailableEvents();
+        await h.tracking.preflight(url).revalidatePendingEvents();
       }
       final report = await h.tracking.push(url).pushPendingEvents();
       expect(report.rejected, 0);
@@ -441,7 +442,7 @@ void main() {
       final independent = other.firstWhere((f) => f.nombreVariante == 'Piezas');
       await receive(b, independent, venta: 6000, cantidad: 1);
       await sync(a);
-      await b.tracking.preflight(url).preflightPendingEvents();
+      await b.tracking.preflightThenPull(url);
       for (final result in [losing, chained]) {
         expect(
           (await coordinadorRecepcion(

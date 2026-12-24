@@ -184,6 +184,7 @@ void main() {
       final pre = await h.tracking.preflight(url!).preflightPendingEvents();
       if (pre.requiresFullPullBeforePush) {
         await h.tracking.pull(url).pullAvailableEvents();
+        await h.tracking.preflight(url).revalidatePendingEvents();
       }
       final report = await h.tracking.push(url).pushPendingEvents();
       expect(
@@ -495,8 +496,8 @@ void main() {
       await save(b, id, minimum: const CambioExplicito.establecer('9'));
       final losing = await b.tracking.history.pendingEvents();
       await sync(a);
-      final pre = await b.tracking.preflight(url!).preflightPendingEvents();
-      expect(pre.impactingEvents, greaterThan(0));
+      final pre = await b.tracking.preflightThenPull(url!);
+      expect(pre.requiresFullPullBeforePush, isTrue);
       expect(await b.tracking.history.pendingEvents(), isEmpty);
       for (final e in losing) {
         expect(

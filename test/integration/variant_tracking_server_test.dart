@@ -167,10 +167,10 @@ void main() {
         (await a.db.select(a.db.inventoryMovements).get()).length,
         movementsBefore,
       );
-      final preflight = await a.preflight(url).preflightPendingEvents();
+      final preflight = await a.preflightThenPull(url);
       expect(preflight.skipped, false);
       expect(preflight.localConflicts, 0);
-      expect(preflight.requiresFullPullBeforePush, false);
+      expect(await a.history.pendingEvents(), isNotEmpty);
       await pushAll(a);
       await c.pull(url).pullAvailableEvents();
       expect(
