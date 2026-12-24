@@ -15,10 +15,11 @@ import '../pages/impresoras/printer_failure_message.dart';
 import '../pages/impresoras/printer_settings_screen.dart';
 import 'ticket_printer_dialog.dart';
 
-/// Manual printing plus one optional attempt for a newly confirmed sale.
+/// Impresión manual de uno o varios tickets y un intento opcional para ventas.
 class TicketPrintAction extends StatefulWidget {
   const TicketPrintAction({
     required this.document,
+    this.additionalDocuments = const [],
     this.controller,
     this.gateway,
     this.service,
@@ -26,6 +27,7 @@ class TicketPrintAction extends StatefulWidget {
     super.key,
   });
   final TicketDocument? document;
+  final List<TicketDocument> additionalDocuments;
   final bool autoPrint;
   final PrinterSettingsController? controller;
   final PrinterGateway? gateway;
@@ -187,6 +189,9 @@ class _TicketPrintActionState extends State<TicketPrintAction>
         );
         return;
       }
+      final additionalDocuments = List<TicketDocument>.of(
+        widget.additionalDocuments,
+      );
       final snapshot = automatic
           ? (widget.document!, defaultPrinter!)
           : await showDialog<(TicketDocument, PrinterProfile)>(
@@ -202,8 +207,8 @@ class _TicketPrintActionState extends State<TicketPrintAction>
       final destination =
           '${profile.alias} · ${profile.paper == PrinterPaper.mm58 ? 58 : 80} mm';
       setState(() => _message = 'Preparando y enviando a $destination');
-      final result = await service.printTicket(
-        document: document,
+      final result = await service.printTickets(
+        documents: [document, ...additionalDocuments],
         profile: profile,
         beforeSend: () => requestPrinterAccess(
           gateway,
@@ -215,7 +220,9 @@ class _TicketPrintActionState extends State<TicketPrintAction>
       if (!mounted || !_active(intent)) return;
       setState(
         () => _message = result.sent
-            ? (profile.transport == PrinterTransport.windowsSpooler
+            ? (additionalDocuments.isNotEmpty
+                  ? 'Ambos tickets enviados a $destination. Revisa el papel antes de reimprimir.'
+                  : profile.transport == PrinterTransport.windowsSpooler
                   ? 'Windows aceptó el trabajo para $destination. La aceptación no confirma la impresión física; revisa el papel.'
                   : 'Ticket enviado a la impresora: $destination. El envío no confirma la impresión física; revisa el papel.')
             : '${printerFailureMessage(result.failure!)}${result.mayHavePrinted ? ' El envío se interrumpió. Puede haberse impreso una parte; revisa el ticket antes de reimprimir.' : ''}',

@@ -1,3 +1,6 @@
+import '../../domain/repositories/cash_cut_report_repository.dart';
+import '../../domain/repositories/confirmed_sale_repository.dart';
+import '../../data/repositories/cash_cut_report_repository_impl.dart';
 import '../../data/repositories/loyalty_overview_repository_impl.dart';
 import '../../domain/repositories/loyalty_overview_repository.dart';
 import '../../application/sync/projections/customer_loyalty_store.dart';
@@ -451,6 +454,12 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
     () => DriftVariantInventoryTrackingStore(
       inventoryDao: getIt<InventoryDao>(),
       productoDao: getIt<ProductoDao>(),
+    ),
+  );
+  getIt.registerLazySingleton<CashCutReportRepository>(
+    () => CashCutReportRepositoryImpl(
+      getIt<AppDatabase>(),
+      getIt<ConfirmedSaleRepository>(),
     ),
   );
   getIt.registerLazySingleton<CashRepository>(

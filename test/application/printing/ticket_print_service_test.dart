@@ -1,3 +1,4 @@
+import 'package:pos_flutter/application/printing/printer_test_payload.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/printing/printer_exception.dart';
@@ -30,6 +31,54 @@ void main() {
     service = TicketPrintService(gateway, encoder: encoder);
   });
 
+  test('lote envía dos documentos con una sola conexión', () async {
+    final docs = [
+      PrinterTestPayload.create(profile()),
+      PrinterTestPayload.create(profile()),
+    ];
+    final result = await service.printTickets(
+      documents: docs,
+      profile: profile(),
+    );
+    expect(result.sent, isTrue);
+    expect(encoder.documents, docs);
+    expect(gateway.calls.where((c) => c.startsWith('connect')), hasLength(1));
+    expect(gateway.calls.where((c) => c == 'close'), hasLength(1));
+  });
+  test('fallo del primer ticket detiene el lote sin reintento', () async {
+    gateway.writeFailure = PrinterFailure.writeFailed;
+    final result = await service.printTickets(
+      documents: [
+        PrinterTestPayload.create(profile()),
+        PrinterTestPayload.create(profile()),
+      ],
+      profile: profile(),
+    );
+    expect(result.mayHavePrinted, isTrue);
+    expect(encoder.documents, hasLength(1));
+    expect(gateway.writes, hasLength(1));
+  });
+  test(
+    'fallo al generar el segundo ticket informa envío parcial y no repite el primero',
+    () async {
+      var count = 0;
+      encoder.source = () async* {
+        if (++count == 2) throw StateError('second');
+        yield [1, 2, 3];
+      };
+      final result = await service.printTickets(
+        documents: [
+          PrinterTestPayload.create(profile()),
+          PrinterTestPayload.create(profile()),
+        ],
+        profile: profile(),
+      );
+      expect(result.failure, PrinterFailure.generationFailed);
+      expect(result.mayHavePrinted, isTrue);
+      expect(gateway.writes, hasLength(1));
+      expect(count, 2);
+    },
+  );
   test('construction does not request permission or connect', () {
     expect(gateway.calls, isEmpty);
     expect(service.isBusy, isFalse);

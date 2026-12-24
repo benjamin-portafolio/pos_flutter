@@ -93,7 +93,18 @@ class TicketImageGenerator {
     }
     rule();
     const itemWidths = [0.32, 0.20, 0.28, 0.20];
-    row(['Producto', 'Cant.', 'P. unit.', 'Importe'], itemWidths, header: true);
+    if (ticket.showItemHeader) {
+      row(
+        [
+          ticket.itemColumnLabels[0],
+          ticket.itemColumnLabels[2],
+          ticket.itemColumnLabels[1],
+          ticket.itemColumnLabels[3],
+        ],
+        itemWidths,
+        header: true,
+      );
+    }
     for (final item in ticket.itemRows) {
       row([item[0], item[2], item[1], item[3]], itemWidths);
     }

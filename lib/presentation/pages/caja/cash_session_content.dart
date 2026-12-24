@@ -1,3 +1,4 @@
+import 'cash_cut_print_screen.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/caja/cash_session.dart';
 import '../finanzas/widgets/financial_delivery_status_chip.dart';
@@ -100,6 +101,19 @@ class CashSessionContent extends StatelessWidget {
           Text(
             s.rejectionReason!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        if (s.isClosed)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.print_outlined),
+              label: const Text('Imprimir corte'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CashCutPrintScreen(session: s),
+                ),
+              ),
+            ),
           ),
         const SizedBox(height: 16),
         Wrap(

@@ -52,19 +52,36 @@ class TicketPrintService {
     required PrinterProfile profile,
     Future<bool> Function()? beforeSend,
     bool Function()? isActive,
-  }) => _start(
-    profile,
-    () {
-      final encoder = _encoder;
-      if (encoder == null) {
-        throw const PrinterException(PrinterFailure.generationFailed);
-      }
-      // Both inputs are deeply immutable snapshots captured by the caller.
-      return encoder.encode(document, profile);
-    },
+  }) => printTickets(
+    documents: [document],
+    profile: profile,
     beforeSend: beforeSend,
     isActive: isActive,
   );
+
+  /// Una sola reserva del servicio para todo el lote, sin reintentos.
+  Future<TicketPrintResult> printTickets({
+    required List<TicketDocument> documents,
+    required PrinterProfile profile,
+    Future<bool> Function()? beforeSend,
+    bool Function()? isActive,
+  }) {
+    final snapshot = List<TicketDocument>.unmodifiable(documents);
+    return _start(
+      profile,
+      () async* {
+        final encoder = _encoder;
+        if (encoder == null || snapshot.isEmpty) {
+          throw const PrinterException(PrinterFailure.generationFailed);
+        }
+        for (final document in snapshot) {
+          yield* encoder.encode(document, profile);
+        }
+      },
+      beforeSend: beforeSend,
+      isActive: isActive,
+    );
+  }
 
   Future<TicketPrintResult> send({
     required PrinterProfile profile,

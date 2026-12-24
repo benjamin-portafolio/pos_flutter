@@ -88,6 +88,12 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
           content: Text(
             session == null ? 'Caja abierta.' : 'Corte guardado localmente.',
           ),
+          action: session == null
+              ? null
+              : SnackBarAction(
+                  label: 'Ver corte e imprimir',
+                  onPressed: () => _detail(session),
+                ),
         ),
       );
     }

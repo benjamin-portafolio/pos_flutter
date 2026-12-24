@@ -88,6 +88,11 @@ void main() {
     await t.tap(find.byKey(const Key('cash_save')));
     await t.pumpAndSettle();
     expect((await h.cashStore.find(id))!.status, 'closed');
+    await t.tap(find.text('Ver corte e imprimir'));
+    await t.pumpAndSettle();
+    expect(find.text('Imprimir corte'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
     await t.tap(find.text('Historial de cortes'));
     await t.pumpAndSettle();
     expect(find.textContaining('Pendiente de aceptación'), findsOneWidget);
@@ -95,6 +100,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Caja cerrada'), findsOneWidget);
     expect(find.text('Nota: faltante'), findsOneWidget);
+    expect(find.text('Imprimir corte'), findsOneWidget);
     expect(find.text('Hacer corte'), findsNothing);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());

@@ -154,14 +154,25 @@ class ThermalTicketRenderer {
     yield _Block.rule(margin, content);
     const narrowColumns = [0.27, 0.42, 0.31];
     const wideColumns = [0.32, 0.20, 0.28, 0.20];
-    yield row(
-      narrow
-          ? ['Cant.', 'P. unit.', 'Importe']
-          : ['Producto', 'Cant.', 'P. unit.', 'Importe'],
-      narrow ? narrowColumns : wideColumns,
-      bold: true,
-      size: itemSize,
-    );
+    if (ticket.showItemHeader) {
+      yield row(
+        narrow
+            ? [
+                ticket.itemColumnLabels[2],
+                ticket.itemColumnLabels[1],
+                ticket.itemColumnLabels[3],
+              ]
+            : [
+                ticket.itemColumnLabels[0],
+                ticket.itemColumnLabels[2],
+                ticket.itemColumnLabels[1],
+                ticket.itemColumnLabels[3],
+              ],
+        narrow ? narrowColumns : wideColumns,
+        bold: true,
+        size: itemSize,
+      );
+    }
     for (final item in ticket.itemRows) {
       if (narrow) {
         yield text(item[0], bold: true);

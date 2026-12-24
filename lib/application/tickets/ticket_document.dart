@@ -12,7 +12,15 @@ class TicketDocument {
     List<String> details = const [],
     List<String>? summary,
     this.footer,
-  }) : itemRows = List.unmodifiable(itemRows.map(List<String>.unmodifiable)),
+    this.showItemHeader = true,
+    List<String> itemColumnLabels = const [
+      'Producto',
+      'P. unit.',
+      'Cant.',
+      'Importe',
+    ],
+  }) : itemColumnLabels = List.unmodifiable(itemColumnLabels),
+       itemRows = List.unmodifiable(itemRows.map(List<String>.unmodifiable)),
        totals = List.unmodifiable(totals),
        details = List.unmodifiable(details),
        summary = summary == null ? null : List.unmodifiable(summary);
@@ -26,4 +34,6 @@ class TicketDocument {
   final List<List<String>> itemRows;
   final List<(String, String)> totals;
   final String? footer;
+  final List<String> itemColumnLabels;
+  final bool showItemHeader;
 }
