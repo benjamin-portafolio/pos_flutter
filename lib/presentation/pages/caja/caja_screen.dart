@@ -12,6 +12,8 @@ import '../../../application/commands/articulos/producto_command_service.dart';
 import '../../../application/commands/cotizaciones/cotizacion_command_service.dart';
 import '../../../application/commands/cotizaciones/guardar_cotizacion_command.dart';
 import '../../../application/commands/cotizaciones/quotation_already_linked_exception.dart';
+import '../../../application/commands/customer_cards/customer_loyalty_command_service.dart';
+import '../../../application/commands/customer_cards/select_sale_customer_command.dart';
 import '../../../application/commands/ventas/cambiar_tarifa_venta_borrador_command.dart';
 import '../../../application/commands/ventas/limpiar_venta_borrador_command.dart';
 import '../../../application/commands/ventas/venta_borrador_command_service.dart';
@@ -379,6 +381,33 @@ class CajaScreenState extends State<CajaScreen> {
     }
   });
 
+  Future<void> _removeCustomer(SaleDraft sale) => _runAction(() async {
+    try {
+      await getIt<CustomerLoyaltyCommandService>().select(
+        SelectSaleCustomerCommand(
+          saleId: sale.id,
+          expectedEventId: sale.lastEventId,
+          clienteId: null,
+        ),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cliente quitado de esta venta.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo quitar el cliente. Revisa la venta e intenta nuevamente.',
+            ),
+          ),
+        );
+      }
+    }
+  });
+
   Future<void> _openEditor(String itemId) => _runAction(() async {
     final sale = await _repository.watchCurrentDraft().first;
     if (!mounted || sale == null) return;
@@ -529,6 +558,10 @@ class CajaScreenState extends State<CajaScreen> {
           summary: SaleDraftDisplay.summary(sale),
           sidebar: sidebar,
           compact: compact,
+          hasCustomer: sale?.clienteId != null,
+          onRemoveCustomer: _busy || sale?.clienteId == null
+              ? null
+              : () => _removeCustomer(sale!),
         );
         final actions = _buildSaleActions(sale, total, sidebar: sidebar);
         return Flex(
@@ -995,12 +1028,16 @@ class _SaleTotal extends StatelessWidget {
     required this.summary,
     required this.sidebar,
     required this.compact,
+    required this.hasCustomer,
+    required this.onRemoveCustomer,
   });
 
   final String total;
   final String summary;
   final bool sidebar;
   final bool compact;
+  final bool hasCustomer;
+  final VoidCallback? onRemoveCustomer;
 
   @override
   Widget build(BuildContext context) {
@@ -1026,16 +1063,43 @@ class _SaleTotal extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!compact) ...[
-              Text(
-                'Total general',
-                style: Theme.of(context).textTheme.labelLarge,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            if (!compact || hasCustomer) ...[
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: sidebar ? 32 : 48),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'TOTAL DE LA VENTA',
+                        style: Theme.of(context).textTheme.labelLarge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (hasCustomer)
+                      IconButton(
+                        key: const Key('sale_remove_customer'),
+                        onPressed: onRemoveCustomer,
+                        tooltip: 'Quitar cliente de esta venta',
+                        constraints: BoxConstraints.tightFor(
+                          width: sidebar ? 32 : 48,
+                          height: sidebar ? 32 : 48,
+                        ),
+                        padding: EdgeInsets.zero,
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: 4),
             ],
-            Semantics(label: compact ? 'Total general' : null, child: amount),
+            Semantics(
+              label: compact && !hasCustomer ? 'TOTAL DE LA VENTA' : null,
+              child: amount,
+            ),
             if (!compact) ...[
               const SizedBox(height: 8),
               Tooltip(

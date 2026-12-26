@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_flutter/application/commands/customer_cards/customer_loyalty_command_service.dart';
+import 'package:pos_flutter/application/commands/customer_cards/select_sale_customer_command.dart';
 import 'package:pos_flutter/application/commands/ventas/actualizar_producto_borrador_command.dart';
 import 'package:pos_flutter/application/commands/ventas/eliminar_producto_borrador_command.dart';
 import 'package:pos_flutter/application/commands/ventas/limpiar_venta_borrador_command.dart';
@@ -56,6 +58,7 @@ void main() {
         final amount = find.byKey(const Key('sale_total_amount'));
         final totalBefore = tester.getRect(amount);
         final fontBefore = tester.widget<Text>(amount).style!.fontSize;
+        expect(find.byTooltip('Quitar cliente de esta venta'), findsNothing);
         updates.add(
           SaleDraft(
             id: sale.id,
@@ -71,6 +74,13 @@ void main() {
         expect(panel, findsOneWidget);
         expect(find.text('Cliente: María López'), findsOneWidget);
         expect(find.text('Puntos disponibles: 120'), findsOneWidget);
+        final remove = find.byTooltip('Quitar cliente de esta venta');
+        final title = find.text('TOTAL DE LA VENTA');
+        expect(remove.hitTestable(), findsOneWidget);
+        expect(
+          tester.getRect(remove).left,
+          greaterThanOrEqualTo(tester.getRect(title).right),
+        );
         expect(tester.getRect(amount), totalBefore);
         expect(tester.widget<Text>(amount).style!.fontSize, fontBefore);
         if (layout.$3) {
@@ -93,6 +103,86 @@ void main() {
       variant: TargetPlatformVariant({layout.$1}),
     );
   }
+
+  testWidgets(
+    'cliente en venta sin productos conserva la X junto al título con poca altura',
+    (tester) async {
+      _phone(tester, width: 320);
+      tester.view.physicalSize = const Size(320, 350);
+      _registerCustomer();
+      await _pump(
+        tester,
+        SaleDraft(
+          id: 'sale',
+          clienteId: 'customer',
+          totalMinor: 0,
+          items: const [],
+        ),
+        textScale: 1.3,
+      );
+      expect(find.text('TOTAL DE LA VENTA').hitTestable(), findsOneWidget);
+      expect(
+        find.byTooltip('Quitar cliente de esta venta').hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('sale_total_amount')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.iOS}),
+  );
+
+  testWidgets(
+    'quitar cliente bloquea doble toque y permite reintentar un fallo sin limpiar la venta',
+    (tester) async {
+      _phone(tester);
+      _registerCustomer();
+      final gate = Completer<void>();
+      final commands = _CustomerSelectionCommands()
+        ..gate = gate.future
+        ..fail = true;
+      getIt.registerSingleton<CustomerLoyaltyCommandService>(commands);
+      final original = sampleSale();
+      final sale = SaleDraft(
+        id: original.id,
+        lastEventId: 'shown-event',
+        clienteId: 'customer',
+        totalMinor: original.totalMinor,
+        items: original.items,
+      );
+      await _pump(tester, sale);
+      final remove = find.byKey(const Key('sale_remove_customer'));
+      await tester.tap(remove);
+      await tester.pump();
+      expect(tester.widget<IconButton>(remove).onPressed, isNull);
+      await tester.tap(remove);
+      expect(commands.selections, hasLength(1));
+      final command = commands.selections.single;
+      expect(command.saleId, sale.id);
+      expect(command.expectedEventId, sale.lastEventId);
+      expect(command.clienteId, isNull);
+      expect(command.cardId, isNull);
+      expect(command.assignmentEventId, isNull);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('No se pudo quitar el cliente.'),
+        findsOneWidget,
+      );
+      expect(find.text('Cliente: María López'), findsOneWidget);
+      expect(find.text(r'Cobrar: $109.00'), findsOneWidget);
+      expect(tester.widget<IconButton>(remove).onPressed, isNotNull);
+      commands.fail = false;
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(commands.selections, hasLength(2));
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.iOS}),
+  );
 
   testWidgets(
     'lateral de poca altura desplaza cliente y acciones sin reducir ni mover el total',
@@ -684,6 +774,22 @@ class _Commands implements VentaBorradorCommandService {
     removed.add(command);
     if (fail) throw StateError('fallo');
     await gate;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CustomerSelectionCommands implements CustomerLoyaltyCommandService {
+  final selections = <SelectSaleCustomerCommand>[];
+  Future<void>? gate;
+  bool fail = false;
+
+  @override
+  Future<void> select(SelectSaleCustomerCommand command) async {
+    selections.add(command);
+    await gate;
+    if (fail) throw StateError('fallo');
   }
 
   @override
