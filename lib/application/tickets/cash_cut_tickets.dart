@@ -134,6 +134,16 @@ class CashCutTickets {
             ),
           ),
         ),
+        if (report.sales.any((sale) => sale.cashRoundingMinor != null))
+          (
+            'Ajuste por redondeo de efectivo',
+            money(
+              report.sales.fold(
+                BigInt.zero,
+                (n, sale) => n + BigInt.from(sale.cashRoundingMinor ?? 0),
+              ),
+            ),
+          ),
         ('Fondo inicial', money(BigInt.from(s.openingMinor))),
         ('+ Entradas de efectivo', money(s.incomeMinor)),
         ('- Salidas de efectivo', money(s.expenseMinor)),

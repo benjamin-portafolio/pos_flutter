@@ -153,6 +153,23 @@ class SyncPushService {
       );
     }
 
+    if (events.any(
+      (e) =>
+          e.eventType == VentaConfirmadaPayload.eventType &&
+          VentaConfirmadaPayload.fromJson(e.payload).cashRoundingMinor != null,
+    )) {
+      final health = await SyncHealthService(
+        endpointConfig: _endpointConfig,
+        capabilityStore: _capabilityStore,
+        client: _client,
+      ).check();
+      if (!health.isAvailable ||
+          !health.capabilities.contains('cash_rounding_v1')) {
+        throw StateError(
+          'El servidor no admite redondeo de efectivo. Actualízalo antes de enviar estas ventas.',
+        );
+      }
+    }
     final needsOffer = events.any(
       (e) => switch (e.eventType) {
         ProductoCreadoPayload.eventType => ProductoCreadoPayload.fromJson(

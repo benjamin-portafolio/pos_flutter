@@ -108,6 +108,7 @@ class DriftConfirmedSaleStore implements ConfirmedSaleStore {
               id: p.paymentId!,
               saleId: event.aggregateId,
               amountMinor: p.totalMinor,
+              cashRoundingMinor: Value(p.cashRoundingMinor),
               method: Value(p.paymentMethod),
               reference: Value(p.paymentReference),
               cardPaymentJson: Value(

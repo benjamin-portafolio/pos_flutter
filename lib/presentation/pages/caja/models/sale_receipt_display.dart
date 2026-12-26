@@ -45,6 +45,11 @@ class SaleReceiptDisplay {
 
   List<(String, String)> get totals => [
     ('Subtotal', SaleDraftDisplay.money(sale.totalMinor)),
+    if (sale.cashRoundingMinor != null)
+      (
+        'Ajuste por redondeo',
+        '${sale.cashRoundingMinor! < 0 ? '-' : '+'}${SaleDraftDisplay.money(sale.cashRoundingMinor!.abs())}',
+      ),
     if (sale.cardPayment != null)
       (
         'Extra por pago con tarjeta',
@@ -54,7 +59,9 @@ class SaleReceiptDisplay {
       ),
     (
       'Total general',
-      SaleDraftDisplay.money(sale.cardPayment?.chargedMinor ?? sale.totalMinor),
+      SaleDraftDisplay.money(
+        sale.cardPayment?.chargedMinor ?? sale.cashAmountMinor,
+      ),
     ),
     if (sale.cardPayment != null)
       (
@@ -85,7 +92,9 @@ class SaleReceiptDisplay {
       paymentLabel,
       '$distinctItems',
       quantities,
-      SaleDraftDisplay.money(sale.cardPayment?.chargedMinor ?? sale.totalMinor),
+      SaleDraftDisplay.money(
+        sale.cardPayment?.chargedMinor ?? sale.cashAmountMinor,
+      ),
     ],
     itemRows: itemRows,
     totals: totals,
@@ -99,7 +108,7 @@ class SaleReceiptDisplay {
     if (sale.paymentReference != null) 'Referencia: ${sale.paymentReference}',
     if (sale.clienteNombre != null) 'Cliente: ${sale.clienteNombre}',
     '$paymentLabel. $distinctItems productos diferentes. $quantities.',
-    'Monto: ${SaleDraftDisplay.money(sale.cardPayment?.chargedMinor ?? sale.totalMinor)} ${sale.currency}',
+    'Monto: ${SaleDraftDisplay.money(sale.cardPayment?.chargedMinor ?? sale.cashAmountMinor)} ${sale.currency}',
     for (final row in itemRows)
       '${row[0]}, precio ${row[1]}, cantidad ${row[2]}, importe ${row[3]}',
     for (final total in totals) '${total.$1}: ${total.$2}',

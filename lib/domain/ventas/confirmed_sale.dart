@@ -13,6 +13,7 @@ class ConfirmedSale {
     this.paymentMethod = 'cash',
     this.paymentReference,
     this.cardPayment,
+    this.cashRoundingMinor,
     this.clienteId,
     this.clienteNombre,
     required this.createdAt,
@@ -27,6 +28,8 @@ class ConfirmedSale {
     required List<SaleDraftItem> items,
   }) : items = List.unmodifiable(items);
   final CardPayment? cardPayment;
+  final int? cashRoundingMinor;
+  int get cashAmountMinor => totalMinor + (cashRoundingMinor ?? 0);
   final int? pricingContractVersion;
   final String? pricingMode;
   String get effectivePricingMode => pricingMode ?? 'unknown';
@@ -51,6 +54,7 @@ class ConfirmedSale {
     paymentMethod: paymentMethod,
     paymentReference: paymentReference,
     cardPayment: cardPayment,
+    cashRoundingMinor: cashRoundingMinor,
     clienteId: clienteId,
     clienteNombre: clienteNombre,
     createdAt: createdAt,

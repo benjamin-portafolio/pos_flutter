@@ -5,6 +5,7 @@ class ConfirmarVentaCommand {
     required this.expectedTotalMinor,
     this.expectedVersion,
     this.receivedMinor,
+    this.expectedCashRoundingMinor,
     this.clienteId,
     this.paymentMethod = 'cash',
     this.paymentReference,
@@ -20,4 +21,7 @@ class ConfirmarVentaCommand {
 
   /// null equivale al importe exacto; nunca incluye cambio en el pago aplicado.
   final int? receivedMinor;
+
+  /// Cotización revisada en pantalla; null exige no aplicar redondeo.
+  final int? expectedCashRoundingMinor;
 }

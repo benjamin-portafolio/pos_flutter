@@ -61,6 +61,9 @@ class RecoveryBootstrapRowMapper {
       // La ausencia de este campo nullable acredita una caja individual.
       row = {'shared_state': null, ...row};
     }
+    if (entity == 'sale_payments') {
+      row = {'cash_rounding_minor': null, ...row};
+    }
     final columns = recoveryColumns[entity];
     if (columns == null ||
         columns.length != row.length ||

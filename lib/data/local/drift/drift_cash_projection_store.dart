@@ -218,7 +218,11 @@ class DriftCashProjectionStore implements CashProjectionStore {
         )
         .getSingle();
     if (source.read<String>('method') != 'cash' ||
-        source.read<int>('amount_minor') != p.amountMinor ||
+        source.read<int>('amount_minor') +
+                (p.sourceType == 'sale_payment'
+                    ? (source.readNullable<int>('cash_rounding_minor') ?? 0)
+                    : 0) !=
+            p.amountMinor ||
         source.read<String>('created_event_id') != e.eventId ||
         (p.sourceType == 'sale_adjustment' && p.direction != 'out') ||
         (p.sourceType == 'financial_entry' &&

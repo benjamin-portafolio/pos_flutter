@@ -1,4 +1,6 @@
 import '../../../domain/ventas/card_payment.dart';
+import '../../../domain/ventas/cash_rounding.dart';
+import '../../sync/cash_rounding_availability.dart';
 import '../../sync/card_payment_availability.dart';
 import 'sale_draft_changed_exception.dart';
 import '../caja/caja_command_service.dart';
@@ -29,6 +31,7 @@ class VentaCommandService {
     this.clientes,
     this.loyalty,
     this.cardAvailability,
+    this.roundingAvailability,
   });
   final SaleDraftProjectionStore drafts;
   final ProductoProjectionStore products;
@@ -39,6 +42,7 @@ class VentaCommandService {
   final ClienteProjectionStore? clientes;
   final CustomerLoyaltyCommandService? loyalty;
   final CardPaymentAvailability? cardAvailability;
+  final CashRoundingAvailability? roundingAvailability;
   final _uuid = const Uuid();
 
   Future<String> confirmar(
@@ -194,15 +198,38 @@ class VentaCommandService {
         command.cardChargeCustomer) {
       throw const FormatException('Comisión exclusiva del pago con tarjeta.');
     }
+    final roundingConfig = cash?.config.config;
+    final int? rounding =
+        command.paymentMethod == 'cash' &&
+            roundingConfig?.cashEnabled == true &&
+            roundingConfig?.cashRoundingEnabled == true
+        ? CashRounding.adjustment(sale.totalMinor)
+        : null;
+    if (command.expectedCashRoundingMinor != rounding) {
+      throw StateError(
+        'Cambió la configuración de redondeo. Revisa el cobro antes de confirmar.',
+      );
+    }
+    if (rounding != null) {
+      if (roundingAvailability == null) {
+        throw StateError('No se pudo acreditar el soporte de redondeo.');
+      }
+      await roundingAvailability!.requireServerSupport();
+      if (!identical(roundingConfig, cash?.config.config)) {
+        throw StateError('Cambió la configuración. Revisa el cobro.');
+      }
+    }
+    final cashAmount = sale.totalMinor + (rounding ?? 0);
     final received = credit
         ? 0
-        : cardPayment?.chargedMinor ?? command.receivedMinor ?? sale.totalMinor;
+        : cardPayment?.chargedMinor ?? command.receivedMinor ?? cashAmount;
     final payload = VentaConfirmadaPayload(
       cardPayment: cardPayment,
+      cashRoundingMinor: rounding,
       loyalty: await loyalty?.snapshot(sale.id, cliente?.id),
       cash: await cash?.binding(
         method: command.paymentMethod,
-        amountMinor: sale.totalMinor,
+        amountMinor: cashAmount,
       ),
       pricingContractVersion: sale.pricingContractVersion ?? 2,
       pricingMode: sale.pricingMode ?? 'normal',
@@ -217,9 +244,7 @@ class VentaCommandService {
       clienteNombre: cliente?.nombre,
       totalMinor: sale.totalMinor,
       receivedMinor: received,
-      changeMinor: credit || cardPayment != null
-          ? 0
-          : received - sale.totalMinor,
+      changeMinor: credit || cardPayment != null ? 0 : received - cashAmount,
       currency: 'MXN',
       lines: lines,
       dependencyEventIds: dependencies.toList(),

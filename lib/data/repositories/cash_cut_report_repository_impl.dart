@@ -82,7 +82,7 @@ class CashCutReportRepositoryImpl implements CashCutReportRepository {
       // Cash is attributed by the close evidence, never merely by its date.
       if (!(sale.paymentMethod == 'cash'
           ? boundSaleIds.contains(sale.id) ||
-                (sale.totalMinor == 0 && periodIds.contains(sale.id))
+                (sale.cashAmountMinor == 0 && periodIds.contains(sale.id))
           : periodIds.contains(sale.id))) {
         continue;
       }
@@ -98,6 +98,8 @@ class CashCutReportRepositoryImpl implements CashCutReportRepository {
         ConfirmedSale(
           id: sale.id,
           paymentMethod: sale.paymentMethod,
+          cashRoundingMinor: sale.cashRoundingMinor,
+          cardPayment: sale.cardPayment,
           createdAt: sale.createdAt,
           totalMinor: sale.totalMinor,
           receivedMinor: sale.receivedMinor,

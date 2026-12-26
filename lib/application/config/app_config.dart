@@ -69,6 +69,7 @@ class AppConfig {
     this.lastBackupDataRevision,
     this.businessPhone,
     this.cashEnabled = true,
+    this.cashRoundingEnabled = false,
     this.bankEnabled = true,
     this.cardPaymentsEnabled = false,
     this.cardCommissionBps,
@@ -129,6 +130,9 @@ class AppConfig {
   /// Habilita la captura de caja en esta instalacion. No es un evento: no se
   /// sincroniza y el servidor no lo valida.
   final bool cashEnabled;
+
+  /// Redondea solo ventas en efectivo con corte habilitado; elección por terminal.
+  final bool cashRoundingEnabled;
 
   /// Habilita la declaración del saldo en cuenta bancaria en esta
   /// instalacion. Igual que `cashEnabled` es un ajuste local, no un evento: no
@@ -194,6 +198,7 @@ class AppConfig {
     Object? lastBackupDataRevision = _sentinel,
     Object? businessPhone = _sentinel,
     bool? cashEnabled,
+    bool? cashRoundingEnabled,
     bool? bankEnabled,
     bool? cardPaymentsEnabled,
     Object? cardCommissionBps = _sentinel,
@@ -262,6 +267,7 @@ class AppConfig {
         this.businessPhone,
       ),
       cashEnabled: cashEnabled ?? this.cashEnabled,
+      cashRoundingEnabled: cashRoundingEnabled ?? this.cashRoundingEnabled,
       bankEnabled: bankEnabled ?? this.bankEnabled,
       cardPaymentsEnabled: cardPaymentsEnabled ?? this.cardPaymentsEnabled,
       cardCommissionBps: _valueOrCurrent<int?>(
@@ -300,6 +306,7 @@ class AppConfig {
       'last_backup_data_revision': lastBackupDataRevision,
       'business_phone': businessPhone,
       'cash_enabled': cashEnabled,
+      'cash_rounding_enabled': cashRoundingEnabled,
       'bank_enabled': bankEnabled,
       'card_payments_enabled': cardPaymentsEnabled,
       'card_commission_bps': cardCommissionBps,
@@ -357,6 +364,7 @@ class AppConfig {
       // Una instalacion sin la clave se considera habilitada: el valor por
       // defecto evita que una actualizacion apague la captura sin querer.
       cashEnabled: json['cash_enabled'] != false,
+      cashRoundingEnabled: json['cash_rounding_enabled'] == true,
       // Misma regla que `cash_enabled`: sin clave, habilitado.
       bankEnabled: json['bank_enabled'] != false,
       cardPaymentsEnabled:

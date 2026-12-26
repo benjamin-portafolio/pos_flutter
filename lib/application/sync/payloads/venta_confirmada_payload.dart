@@ -1,4 +1,5 @@
 import '../../../domain/ventas/card_payment.dart';
+import '../../../domain/ventas/cash_rounding.dart';
 import 'cash_binding_payload.dart';
 import 'loyalty_sale_snapshot.dart';
 import '../local_event_store.dart';
@@ -13,6 +14,7 @@ class VentaConfirmadaPayload {
     this.pricingMode,
     this.cash,
     this.cardPayment,
+    this.cashRoundingMinor,
     this.loyalty,
     this.paymentMethod = 'cash',
     String? paymentReference,
@@ -59,7 +61,13 @@ class VentaConfirmadaPayload {
     if (loyalty != null && clienteId == null) {
       throw const FormatException('Puntos sin cliente.');
     }
-    CashBindingPayload.optional(cash?.toJson(), paymentMethod, totalMinor);
+    if (cashRoundingMinor != null &&
+        (paymentMethod != 'cash' ||
+            cashRoundingMinor != CashRounding.adjustment(totalMinor) ||
+            (cashAmountMinor > 0 && cash == null))) {
+      throw const FormatException('Redondeo en efectivo inválido o sin caja.');
+    }
+    CashBindingPayload.optional(cash?.toJson(), paymentMethod, cashAmountMinor);
     if (['cash', 'transfer', 'card'].contains(paymentMethod)) {
       InventoryMovementPayload.requiredUuidV4(paymentId ?? '', 'payment_id');
     } else if (paymentMethod != 'credit' ||
@@ -116,10 +124,10 @@ class VentaConfirmadaPayload {
         totalMinor < 0 ||
         totalMinor > SaleItemSnapshot.maxInteger ||
         receivedMinor < 0 ||
-        (paymentMethod == 'cash' && receivedMinor < totalMinor) ||
+        (paymentMethod == 'cash' && receivedMinor < cashAmountMinor) ||
         receivedMinor > SaleItemSnapshot.maxInteger ||
         (paymentMethod == 'cash' &&
-            changeMinor != receivedMinor - totalMinor) ||
+            changeMinor != receivedMinor - cashAmountMinor) ||
         (paymentMethod == 'credit' &&
             (receivedMinor != 0 || changeMinor != 0)) ||
         (paymentMethod == 'transfer' &&
@@ -144,6 +152,10 @@ class VentaConfirmadaPayload {
   final String? pricingMode;
   final CashBindingPayload? cash;
   final CardPayment? cardPayment;
+
+  /// NULL = sin redondeo; cero = configuración activa y total ya entero.
+  final int? cashRoundingMinor;
+  int get cashAmountMinor => totalMinor + (cashRoundingMinor ?? 0);
   final LoyaltySaleSnapshot? loyalty;
   final String? paymentReference;
   static const aggregateType = 'sale';
@@ -157,6 +169,7 @@ class VentaConfirmadaPayload {
   final List<String> dependencyEventIds;
   Map<String, Object?> toJson() => {
     if (cash != null) 'cash': cash!.toJson(),
+    if (cashRoundingMinor != null) 'cash_rounding_minor': cashRoundingMinor,
     if (cardPayment != null) 'card_payment': cardPayment!.toJson(),
     if (loyalty != null) 'loyalty': loyalty!.toJson(),
     if (pricingContractVersion != null) ...{
@@ -187,10 +200,11 @@ class VentaConfirmadaPayload {
       throw const FormatException('Contrato de precio incompleto.');
     }
     return VentaConfirmadaPayload(
+      cashRoundingMinor: j['cash_rounding_minor'] as int?,
       cash: CashBindingPayload.optional(
         j['cash'],
         j['payment_method'] as String,
-        j['total_minor'] as int,
+        (j['total_minor'] as int) + ((j['cash_rounding_minor'] as int?) ?? 0),
       ),
       loyalty: j['loyalty'] == null
           ? null

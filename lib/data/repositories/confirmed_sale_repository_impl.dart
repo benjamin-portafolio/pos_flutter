@@ -39,6 +39,7 @@ class ConfirmedSaleRepositoryImpl
       paymentMethod: p.paymentMethod,
       paymentReference: p.paymentReference,
       cardPayment: p.cardPayment,
+      cashRoundingMinor: p.cashRoundingMinor,
       clienteId: p.clienteId,
       clienteNombre: p.clienteNombre,
       createdAt: e.createdAtLocal,

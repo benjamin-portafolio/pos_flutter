@@ -12902,6 +12902,17 @@ class $SalePaymentsTable extends SalePayments
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _cashRoundingMinorMeta = const VerificationMeta(
+    'cashRoundingMinor',
+  );
+  @override
+  late final GeneratedColumn<int> cashRoundingMinor = GeneratedColumn<int>(
+    'cash_rounding_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -12918,6 +12929,7 @@ class $SalePaymentsTable extends SalePayments
     changeMinor,
     currency,
     cardPaymentJson,
+    cashRoundingMinor,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13045,6 +13057,15 @@ class $SalePaymentsTable extends SalePayments
         ),
       );
     }
+    if (data.containsKey('cash_rounding_minor')) {
+      context.handle(
+        _cashRoundingMinorMeta,
+        cashRoundingMinor.isAcceptableOrUnknown(
+          data['cash_rounding_minor']!,
+          _cashRoundingMinorMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -13110,6 +13131,10 @@ class $SalePaymentsTable extends SalePayments
         DriftSqlType.string,
         data['${effectivePrefix}card_payment_json'],
       ),
+      cashRoundingMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cash_rounding_minor'],
+      ),
     );
   }
 
@@ -13161,6 +13186,9 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
 
   /// Snapshot tipado de comisión, cargo y neto. NULL en pagos anteriores.
   final String? cardPaymentJson;
+
+  /// Diferencia histórica contra el total original; NULL si no se aplicó redondeo.
+  final int? cashRoundingMinor;
   const SalePaymentRow({
     required this.id,
     required this.active,
@@ -13176,6 +13204,7 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
     required this.changeMinor,
     required this.currency,
     this.cardPaymentJson,
+    this.cashRoundingMinor,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -13203,6 +13232,9 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
     map['currency'] = Variable<String>(currency);
     if (!nullToAbsent || cardPaymentJson != null) {
       map['card_payment_json'] = Variable<String>(cardPaymentJson);
+    }
+    if (!nullToAbsent || cashRoundingMinor != null) {
+      map['cash_rounding_minor'] = Variable<int>(cashRoundingMinor);
     }
     return map;
   }
@@ -13233,6 +13265,9 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
       cardPaymentJson: cardPaymentJson == null && nullToAbsent
           ? const Value.absent()
           : Value(cardPaymentJson),
+      cashRoundingMinor: cashRoundingMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cashRoundingMinor),
     );
   }
 
@@ -13256,6 +13291,7 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
       changeMinor: serializer.fromJson<int>(json['changeMinor']),
       currency: serializer.fromJson<String>(json['currency']),
       cardPaymentJson: serializer.fromJson<String?>(json['cardPaymentJson']),
+      cashRoundingMinor: serializer.fromJson<int?>(json['cashRoundingMinor']),
     );
   }
   @override
@@ -13276,6 +13312,7 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
       'changeMinor': serializer.toJson<int>(changeMinor),
       'currency': serializer.toJson<String>(currency),
       'cardPaymentJson': serializer.toJson<String?>(cardPaymentJson),
+      'cashRoundingMinor': serializer.toJson<int?>(cashRoundingMinor),
     };
   }
 
@@ -13294,6 +13331,7 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
     int? changeMinor,
     String? currency,
     Value<String?> cardPaymentJson = const Value.absent(),
+    Value<int?> cashRoundingMinor = const Value.absent(),
   }) => SalePaymentRow(
     id: id ?? this.id,
     active: active ?? this.active,
@@ -13315,6 +13353,9 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
     cardPaymentJson: cardPaymentJson.present
         ? cardPaymentJson.value
         : this.cardPaymentJson,
+    cashRoundingMinor: cashRoundingMinor.present
+        ? cashRoundingMinor.value
+        : this.cashRoundingMinor,
   );
   SalePaymentRow copyWithCompanion(SalePaymentsCompanion data) {
     return SalePaymentRow(
@@ -13346,6 +13387,9 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
       cardPaymentJson: data.cardPaymentJson.present
           ? data.cardPaymentJson.value
           : this.cardPaymentJson,
+      cashRoundingMinor: data.cashRoundingMinor.present
+          ? data.cashRoundingMinor.value
+          : this.cashRoundingMinor,
     );
   }
 
@@ -13365,7 +13409,8 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
           ..write('receivedMinor: $receivedMinor, ')
           ..write('changeMinor: $changeMinor, ')
           ..write('currency: $currency, ')
-          ..write('cardPaymentJson: $cardPaymentJson')
+          ..write('cardPaymentJson: $cardPaymentJson, ')
+          ..write('cashRoundingMinor: $cashRoundingMinor')
           ..write(')'))
         .toString();
   }
@@ -13386,6 +13431,7 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
     changeMinor,
     currency,
     cardPaymentJson,
+    cashRoundingMinor,
   );
   @override
   bool operator ==(Object other) =>
@@ -13404,7 +13450,8 @@ class SalePaymentRow extends DataClass implements Insertable<SalePaymentRow> {
           other.receivedMinor == this.receivedMinor &&
           other.changeMinor == this.changeMinor &&
           other.currency == this.currency &&
-          other.cardPaymentJson == this.cardPaymentJson);
+          other.cardPaymentJson == this.cardPaymentJson &&
+          other.cashRoundingMinor == this.cashRoundingMinor);
 }
 
 class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
@@ -13422,6 +13469,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
   final Value<int> changeMinor;
   final Value<String> currency;
   final Value<String?> cardPaymentJson;
+  final Value<int?> cashRoundingMinor;
   final Value<int> rowid;
   const SalePaymentsCompanion({
     this.id = const Value.absent(),
@@ -13438,6 +13486,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
     this.changeMinor = const Value.absent(),
     this.currency = const Value.absent(),
     this.cardPaymentJson = const Value.absent(),
+    this.cashRoundingMinor = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SalePaymentsCompanion.insert({
@@ -13455,6 +13504,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
     required int changeMinor,
     required String currency,
     this.cardPaymentJson = const Value.absent(),
+    this.cashRoundingMinor = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        saleId = Value(saleId),
@@ -13477,6 +13527,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
     Expression<int>? changeMinor,
     Expression<String>? currency,
     Expression<String>? cardPaymentJson,
+    Expression<int>? cashRoundingMinor,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -13495,6 +13546,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
       if (changeMinor != null) 'change_minor': changeMinor,
       if (currency != null) 'currency': currency,
       if (cardPaymentJson != null) 'card_payment_json': cardPaymentJson,
+      if (cashRoundingMinor != null) 'cash_rounding_minor': cashRoundingMinor,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -13514,6 +13566,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
     Value<int>? changeMinor,
     Value<String>? currency,
     Value<String?>? cardPaymentJson,
+    Value<int?>? cashRoundingMinor,
     Value<int>? rowid,
   }) {
     return SalePaymentsCompanion(
@@ -13531,6 +13584,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
       changeMinor: changeMinor ?? this.changeMinor,
       currency: currency ?? this.currency,
       cardPaymentJson: cardPaymentJson ?? this.cardPaymentJson,
+      cashRoundingMinor: cashRoundingMinor ?? this.cashRoundingMinor,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -13580,6 +13634,9 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
     if (cardPaymentJson.present) {
       map['card_payment_json'] = Variable<String>(cardPaymentJson.value);
     }
+    if (cashRoundingMinor.present) {
+      map['cash_rounding_minor'] = Variable<int>(cashRoundingMinor.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -13603,6 +13660,7 @@ class SalePaymentsCompanion extends UpdateCompanion<SalePaymentRow> {
           ..write('changeMinor: $changeMinor, ')
           ..write('currency: $currency, ')
           ..write('cardPaymentJson: $cardPaymentJson, ')
+          ..write('cashRoundingMinor: $cashRoundingMinor, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -46805,6 +46863,7 @@ typedef $$SalePaymentsTableCreateCompanionBuilder =
       required int changeMinor,
       required String currency,
       Value<String?> cardPaymentJson,
+      Value<int?> cashRoundingMinor,
       Value<int> rowid,
     });
 typedef $$SalePaymentsTableUpdateCompanionBuilder =
@@ -46823,6 +46882,7 @@ typedef $$SalePaymentsTableUpdateCompanionBuilder =
       Value<int> changeMinor,
       Value<String> currency,
       Value<String?> cardPaymentJson,
+      Value<int?> cashRoundingMinor,
       Value<int> rowid,
     });
 
@@ -46957,6 +47017,11 @@ class $$SalePaymentsTableFilterComposer
 
   ColumnFilters<String> get cardPaymentJson => $composableBuilder(
     column: $table.cardPaymentJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cashRoundingMinor => $composableBuilder(
+    column: $table.cashRoundingMinor,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -47108,6 +47173,11 @@ class $$SalePaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get cashRoundingMinor => $composableBuilder(
+    column: $table.cashRoundingMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SalesTableOrderingComposer get saleId {
     final $$SalesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -47191,6 +47261,11 @@ class $$SalePaymentsTableAnnotationComposer
 
   GeneratedColumn<String> get cardPaymentJson => $composableBuilder(
     column: $table.cardPaymentJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get cashRoundingMinor => $composableBuilder(
+    column: $table.cashRoundingMinor,
     builder: (column) => column,
   );
 
@@ -47314,6 +47389,7 @@ class $$SalePaymentsTableTableManager
                 Value<int> changeMinor = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<String?> cardPaymentJson = const Value.absent(),
+                Value<int?> cashRoundingMinor = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SalePaymentsCompanion(
                 id: id,
@@ -47330,6 +47406,7 @@ class $$SalePaymentsTableTableManager
                 changeMinor: changeMinor,
                 currency: currency,
                 cardPaymentJson: cardPaymentJson,
+                cashRoundingMinor: cashRoundingMinor,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -47348,6 +47425,7 @@ class $$SalePaymentsTableTableManager
                 required int changeMinor,
                 required String currency,
                 Value<String?> cardPaymentJson = const Value.absent(),
+                Value<int?> cashRoundingMinor = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SalePaymentsCompanion.insert(
                 id: id,
@@ -47364,6 +47442,7 @@ class $$SalePaymentsTableTableManager
                 changeMinor: changeMinor,
                 currency: currency,
                 cardPaymentJson: cardPaymentJson,
+                cashRoundingMinor: cashRoundingMinor,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

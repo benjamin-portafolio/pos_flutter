@@ -107,7 +107,7 @@ void main() {
       await prepareAppDatabase(file);
       db = sqlite3.open(file.path);
       expect(hasCurrentAppDatabaseSchema(db), isTrue);
-      expect(db.select('PRAGMA user_version').single.values.single, 22);
+      expect(db.select('PRAGMA user_version').single.values.single, 23);
       expect(
         db.select('SELECT * FROM product_variants').map((r) => Map.of(r)),
         before,

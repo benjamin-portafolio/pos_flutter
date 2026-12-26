@@ -23,7 +23,7 @@ class VentaConfirmadaEventHandler {
         payload.cash,
         sourceType: 'sale_payment',
         sourceId: payload.paymentId!,
-        amountMinor: payload.totalMinor,
+        amountMinor: payload.cashAmountMinor,
       );
     }
   }

@@ -7,6 +7,7 @@ import 'models/sale_draft_display.dart';
 class CashPaymentContent extends StatefulWidget {
   const CashPaymentContent({
     required this.totalMinor,
+    this.originalTotalMinor,
     required this.processing,
     required this.enabled,
     required this.enterArmed,
@@ -16,6 +17,7 @@ class CashPaymentContent extends StatefulWidget {
   });
 
   final int totalMinor;
+  final int? originalTotalMinor;
   final bool processing;
 
   /// Indica si la venta tiene los datos necesarios para confirmar.
@@ -133,6 +135,14 @@ class CashPaymentContentState extends State<CashPaymentContent> {
             key: const Key('cash_payment_content'),
             padding: const EdgeInsets.all(12),
             children: [
+              if (widget.originalTotalMinor != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'Total original: ${SaleDraftDisplay.money(widget.originalTotalMinor!)} · Ajuste por redondeo: ${widget.totalMinor - widget.originalTotalMinor! < 0 ? '-' : '+'}${SaleDraftDisplay.money((widget.totalMinor - widget.originalTotalMinor!).abs())}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               Card(
                 margin: EdgeInsets.zero,
                 clipBehavior: Clip.antiAlias,

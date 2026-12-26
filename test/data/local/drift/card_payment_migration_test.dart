@@ -46,9 +46,12 @@ void main() {
       await prepareAppDatabase(file);
       db = sqlite3.open(file.path);
       expect(hasCurrentAppDatabaseSchema(db), true);
-      final after = Map<String, Object?>.from(
-        db.select('SELECT * FROM sale_payments').single,
-      )..remove('card_payment_json');
+      final after =
+          Map<String, Object?>.from(
+              db.select('SELECT * FROM sale_payments').single,
+            )
+            ..remove('card_payment_json')
+            ..remove('cash_rounding_minor');
       expect(after, before);
       expect(db.select('PRAGMA foreign_key_check'), isEmpty);
       db.execute('CREATE TABLE unknown_extension(id TEXT)');

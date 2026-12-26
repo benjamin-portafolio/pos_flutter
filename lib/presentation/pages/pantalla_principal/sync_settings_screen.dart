@@ -1,4 +1,5 @@
 import 'card_payment_settings_screen.dart';
+import 'cash_rounding_settings_tile.dart';
 import '../../app/app_restart_scope.dart';
 import '../../../application/recovery/empty_device_enrollment.dart';
 import '../recovery/recovery_access_tile.dart';
@@ -251,6 +252,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
             value: _cashEnabled,
             onChanged: _isSavingCashEnabled ? null : _actualizarCaja,
           ),
+          const CashRoundingSettingsTile(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.account_balance),

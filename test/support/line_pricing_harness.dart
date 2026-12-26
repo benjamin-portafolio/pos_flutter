@@ -1,3 +1,9 @@
+import 'package:pos_flutter/application/sync/cash_rounding_availability.dart';
+import 'package:pos_flutter/application/commands/caja/caja_command_service.dart';
+import 'package:pos_flutter/application/sync/handlers/cash_event_handler.dart';
+import 'package:pos_flutter/application/sync/payloads/caja_abierta_payload.dart';
+import 'package:pos_flutter/application/sync/payloads/caja_cerrada_payload.dart';
+import 'package:pos_flutter/data/local/drift/drift_cash_projection_store.dart';
 import 'package:pos_flutter/application/sync/card_payment_availability.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -56,9 +62,21 @@ String pricingId(int n) =>
     '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}';
 
 class LinePricingHarness {
-  LinePricingHarness(AppMode mode, {AppDatabase? database})
-    : db = database ?? AppDatabase.forTesting(NativeDatabase.memory()),
-      config = AppConfigController(AppConfig.initial.copyWith(mode: mode));
+  LinePricingHarness(
+    AppMode mode, {
+    AppDatabase? database,
+    this.withCash = false,
+  }) : db = database ?? AppDatabase.forTesting(NativeDatabase.memory()),
+       config = AppConfigController(AppConfig.initial.copyWith(mode: mode));
+  final bool withCash;
+  late final cashStore = DriftCashProjectionStore(db);
+  late final cashHandler = CashEventHandler(cashStore);
+  late final cash = CajaCommandService(
+    store: cashStore,
+    events: events,
+    context: context,
+    config: config,
+  );
   final AppDatabase db;
   final AppConfigController config;
   final capabilities = PricingCapabilities();
@@ -111,6 +129,12 @@ class LinePricingHarness {
   );
   VentaCommandService get sales => VentaCommandService(
     cardAvailability: CardPaymentAvailability(config, endpoint, capabilities),
+    roundingAvailability: CashRoundingAvailability(
+      config,
+      endpoint,
+      capabilities,
+    ),
+    cash: withCash ? cash : null,
     drafts: db.saleDao,
     products: products,
     inventory: DriftInventoryProjectionStore(
@@ -127,6 +151,8 @@ class LinePricingHarness {
     appConfigController: config,
     eventProcessor: EventProcessor(
       handlers: {
+        CajaAbiertaPayload.eventType: cashHandler.apply,
+        CajaCerradaPayload.eventType: cashHandler.apply,
         PrecioLineaVentaBorradorCambiadoPayload.eventType: (e) async {
           await PrecioLineaVentaBorradorCambiadoEventHandler(
             db.saleDao,
@@ -149,6 +175,7 @@ class LinePricingHarness {
         VentaConfirmadaPayload.eventType: (event) async {
           await VentaConfirmadaEventHandler(
             DriftConfirmedSaleStore(db),
+            cash: withCash ? cashHandler : null,
           ).apply(event);
           if (failAfterSaleProjection) {
             throw StateError('injected after sale');

@@ -1,6 +1,7 @@
 import '../../../application/config/app_config.dart';
 import '../../../application/config/app_config_controller.dart';
 import '../../../domain/ventas/card_payment.dart';
+import '../../../domain/ventas/cash_rounding.dart';
 import 'dart:async';
 import '../../../domain/repositories/sale_draft_repository.dart';
 import 'sale_loyalty_notice.dart';
@@ -94,6 +95,22 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
       return null;
     }
   }
+
+  int? get _cashRoundingMinor {
+    final c = _configController?.config;
+    if (c?.cashEnabled != true || c?.cashRoundingEnabled != true) return null;
+    try {
+      return CashRounding.adjustment(widget.totalMinor);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  bool get _cashRoundingOverflow =>
+      _configController?.config.cashEnabled == true &&
+      _configController?.config.cashRoundingEnabled == true &&
+      _cashRoundingMinor == null;
+  int get _cashAmountMinor => widget.totalMinor + (_cashRoundingMinor ?? 0);
 
   bool _processing = false;
   bool _stale = false;
@@ -291,6 +308,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
         expectedTotalMinor: widget.totalMinor,
         expectedVersion: widget.expectedVersion,
         receivedMinor: receivedMinor,
+        expectedCashRoundingMinor: _cashRoundingMinor,
         clienteId: _cliente?.id,
       ),
       openReceipt: openReceipt,
@@ -397,7 +415,11 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
                     child: Text(
                       _stale
                           ? 'Total pendiente de revisión'
-                          : 'Total a cobrar: ${SaleDraftDisplay.money(_tab == _PaymentTab.card ? cardPayment?.chargedMinor ?? widget.totalMinor : widget.totalMinor)}',
+                          : 'Total a cobrar: ${SaleDraftDisplay.money(_tab == _PaymentTab.card
+                                ? cardPayment?.chargedMinor ?? widget.totalMinor
+                                : _tab == _PaymentTab.cash
+                                ? _cashAmountMinor
+                                : widget.totalMinor)}',
                       key: const Key('payment_total'),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -444,6 +466,13 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
                       ),
                     ),
                   ),
+                if (_tab == _PaymentTab.cash && _cashRoundingOverflow)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'El total redondeado excede el límite permitido. Revisa la venta antes de cobrar.',
+                    ),
+                  ),
                 Expanded(
                   child: _stale
                       ? Center(
@@ -474,9 +503,13 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
                               offstage: _tab != _PaymentTab.cash,
                               child: CashPaymentContent(
                                 key: _cashKey,
-                                totalMinor: widget.totalMinor,
+                                totalMinor: _cashAmountMinor,
+                                originalTotalMinor: _cashRoundingMinor == null
+                                    ? null
+                                    : widget.totalMinor,
                                 processing: _processing,
-                                enabled: _canConfirmSale,
+                                enabled:
+                                    _canConfirmSale && !_cashRoundingOverflow,
                                 enterArmed: _enterArmed,
                                 onConfirm: _confirmCash,
                                 onConfirmAndPrint: (receivedMinor) =>

@@ -138,6 +138,7 @@ void main() {
                     (e) =>
                         !{
                           'card_payment_json',
+                          'cash_rounding_minor',
                           'manual_price_metadata_json',
                           'consumption_configuration_key_present',
                         }.contains(e.key) &&
@@ -208,6 +209,7 @@ void main() {
                         (e) =>
                             !{
                               'card_payment_json',
+                              'cash_rounding_minor',
                               'manual_price_metadata_json',
                               'consumption_configuration_key_present',
                             }.contains(e.key) &&
@@ -323,6 +325,7 @@ void main() {
                       (e) =>
                           !{
                             'card_payment_json',
+                            'cash_rounding_minor',
                             'manual_price_metadata_json',
                             'consumption_configuration_key_present',
                           }.contains(e.key) &&
@@ -347,7 +350,7 @@ void main() {
           raw.select('SELECT name FROM products').single['name'],
           'Confirmado en WAL',
         );
-        expect(raw.select('PRAGMA user_version').single.values.single, 22);
+        expect(raw.select('PRAGMA user_version').single.values.single, 23);
       } finally {
         raw.close();
       }
@@ -408,6 +411,7 @@ void main() {
                       (e) =>
                           !{
                             'card_payment_json',
+                            'cash_rounding_minor',
                             'manual_price_metadata_json',
                             'consumption_configuration_key_present',
                           }.contains(e.key) &&

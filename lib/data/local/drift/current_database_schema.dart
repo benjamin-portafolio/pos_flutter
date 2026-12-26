@@ -1,13 +1,13 @@
 import 'package:sqlite3/sqlite3.dart';
 
-import 'card_payment_schema.dart';
+import 'cash_rounding_schema.dart';
 
 /// Huella física compartida por arranque y restore.
 /// Restore usa la misma comprobación antes de reemplazar la base vigente.
 /// La versión numérica por sí sola no acredita compatibilidad en desarrollo.
 bool hasCurrentAppDatabaseSchema(Database connection) =>
-    connection.select('PRAGMA user_version').single['user_version'] == 22 &&
-    hasRecognizedCardPaymentSchema(connection);
+    connection.select('PRAGMA user_version').single['user_version'] == 23 &&
+    hasRecognizedCashRoundingSchema(connection);
 
 /// Comprobación específica usada también en pruebas de ajustes.
 bool hasSaleAdjustmentSchema(Database connection) =>
