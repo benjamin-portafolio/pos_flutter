@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_flutter/application/device_names/contracts/device_profile.dart';
@@ -33,6 +34,99 @@ void main() {
   });
   tearDown(() async {
     await dir.delete(recursive: true);
+  });
+  test(
+    'no valid file preserves identity and diagnostics; authorized GET recovers number',
+    () async {
+      final identity = File('${dir.path}/device_identity.txt');
+      await identity.writeAsString(f.localId, flush: true);
+      final main = File('${dir.path}/device_names.v1.json');
+      for (final suffix in ['', '.next', '.last-valid']) {
+        await File(
+          '${main.path}$suffix',
+        ).writeAsString('broken$suffix', flush: true);
+      }
+      service = f.service(dir);
+      final before = await service.read();
+      expect(before.state.localDeviceId, f.localId);
+      expect(
+        before.state.toJson()['local_warning'],
+        'local_alias_unrecoverable',
+      );
+      final diagnostics = dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.contains('.corrupt-'))
+          .toList();
+      expect(diagnostics, hasLength(3));
+      expect(
+        await Future.wait(diagnostics.map((f) => f.readAsString())),
+        unorderedEquals(['broken', 'broken.next', 'broken.last-valid']),
+      );
+      final transport = f.Transport((t, method, path, body) async {
+        expect(
+          method,
+          'GET',
+          reason: 'Existing authorized profile must not re-register',
+        );
+        expect(t.deviceId, f.effectiveId);
+        if (path.endsWith('/self')) {
+          return DeviceNamesResponse(
+            200,
+            f.profile(sequence: '19', revision: '27').toJson(),
+          );
+        }
+        return f.page([
+          f.profile(sequence: '19', revision: '27'),
+        ], revision: '27');
+      });
+      final p = publisher(transport);
+      await p.synchronize();
+      final recovered = await service.read();
+      expect(recovered.confirmedProfile!.modelSequence, '19');
+      expect(recovered.confirmedProfile!.profileRevision, '27');
+      expect(recovered.state.localDeviceId, f.localId);
+      expect(await identity.readAsString(), f.localId);
+      expect(transport.calls.first['path'], '/sync/devices/self');
+      await p.dispose();
+    },
+  );
+  test('failure persisting sent prevents HTTP mutation', () async {
+    await service.personalize('pending');
+    service = f.service(
+      dir,
+      cut: (boundary) async {
+        if (boundary != 'staged') return;
+        final stage =
+            jsonDecode(
+                  await File(
+                    '${dir.path}/device_names.v1.json.next',
+                  ).readAsString(),
+                )
+                as Map;
+        final queue = stage['queue'] as List;
+        if (queue.isNotEmpty && (queue.single as Map)['state'] == 'sent') {
+          throw const FileSystemException('sent write failure');
+        }
+      },
+    );
+    final transport = f.Transport((t, method, path, body) async {
+      expect(method, 'GET');
+      return DeviceNamesResponse(200, f.profile().toJson());
+    });
+    final p = publisher(transport);
+    // Error handling can also fail to persist; neither path may mutate HTTP.
+    try {
+      await p.synchronize();
+    } on FileSystemException {
+      /* expected storage failure */
+    }
+    expect(transport.calls.where((call) => call['method'] != 'GET'), isEmpty);
+    expect(
+      (await service.repository.read())!.intent!['custom_name'],
+      'pending',
+    );
+    await p.dispose();
   });
   test(
     '429 retry preserves body; auth failure suspends across restart',
