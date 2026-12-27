@@ -8,6 +8,7 @@ class SyncNetworkGate {
 
   final bool Function() _isServerSync;
   int _pauses = 0;
+  int revision = 0;
   int _active = 0;
   Completer<void>? _idle;
   bool get allowsNetwork => _pauses == 0 && _isServerSync();
@@ -27,6 +28,7 @@ class SyncNetworkGate {
 
   Future<void> pause() async {
     _pauses++;
+    revision++;
     if (_active > 0) {
       _idle ??= Completer<void>();
       await _idle!.future;
@@ -36,5 +38,6 @@ class SyncNetworkGate {
   void resume() {
     if (_pauses == 0) throw StateError('No existe pausa de red.');
     _pauses--;
+    revision++;
   }
 }

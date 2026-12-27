@@ -1,3 +1,12 @@
+import '../../application/device_names/device_information.dart';
+import '../../application/device_names/device_names_repository.dart';
+import '../../application/device_names/device_directory_repository.dart';
+import '../../application/device_names/device_adoption_repository.dart';
+import '../../application/device_names/device_names_service.dart';
+import '../../data/device_names/plugin_device_information.dart';
+import '../../data/local/device_names/file_device_names_repository.dart';
+import '../../data/local/device_names/file_device_directory_repository.dart';
+import '../../data/local/device_names/file_device_adoption_repository.dart';
 import '../../domain/repositories/cash_cut_report_repository.dart';
 import '../../domain/repositories/confirmed_sale_repository.dart';
 import '../../data/repositories/cash_cut_report_repository_impl.dart';
@@ -223,6 +232,30 @@ Future<DataDependencyBootstrap> registerDataDependencies(GetIt getIt) async {
   final deviceId =
       (installation?['binding'] as Map?)?['device_id'] as String? ??
       await deviceIdentityProvider.getDeviceId();
+  // Private installation files remain outside the commercial DB/ZIP and recovery snapshot.
+  final namesDirectory = await getApplicationSupportDirectory();
+  final localDeviceId = await deviceIdentityProvider.getDeviceId();
+  getIt.registerLazySingleton<DeviceInformation>(
+    () => PluginDeviceInformation(),
+  );
+  getIt.registerLazySingleton<DeviceNamesRepository>(
+    () => FileDeviceNamesRepository(namesDirectory),
+  );
+  getIt.registerLazySingleton<DeviceDirectoryRepository>(
+    () => FileDeviceDirectoryRepository(namesDirectory),
+  );
+  getIt.registerLazySingleton<DeviceAdoptionRepository>(
+    () => FileDeviceAdoptionRepository(namesDirectory),
+  );
+  getIt.registerLazySingleton<DeviceNamesService>(
+    () => DeviceNamesService(
+      repository: getIt<DeviceNamesRepository>(),
+      information: getIt<DeviceInformation>(),
+      localDeviceId: localDeviceId,
+      isServerSync: () => getIt<AppConfigController>().config.isServerSync,
+    ),
+    dispose: (service) => service.dispose(),
+  );
   final storedSyncBaseUrl =
       installation?['endpoint'] as String? ??
       await syncEndpointStore.readBaseUrl();

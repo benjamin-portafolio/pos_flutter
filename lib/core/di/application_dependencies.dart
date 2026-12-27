@@ -1,3 +1,8 @@
+import '../../application/device_names/device_names_runtime.dart';
+import '../../application/device_names/device_names_service.dart';
+import '../../application/device_names/device_directory_repository.dart';
+import '../../application/device_names/device_adoption_repository.dart';
+import '../../data/device_names/http_device_names_transport.dart';
 import '../../application/sync/card_payment_availability.dart';
 import '../../application/sync/cash_rounding_availability.dart';
 import '../../application/commands/ventas/precio_linea_venta_borrador_command_service.dart';
@@ -280,6 +285,20 @@ void registerApplicationDependencies(
       health: () => getIt<SyncHealthService>(),
     ),
   );
+  getIt.registerLazySingleton<DeviceNamesRuntime>(
+    () => DeviceNamesRuntime(
+      service: getIt<DeviceNamesService>(),
+      directory: getIt<DeviceDirectoryRepository>(),
+      adoptions: getIt<DeviceAdoptionRepository>(),
+      transport: HttpDeviceNamesTransport(getIt<SyncNetworkGate>()),
+      config: getIt<AppConfigController>(),
+      endpoint: getIt<SyncEndpointConfig>(),
+      installation: getIt<SyncInstallation>(),
+      gate: getIt<SyncNetworkGate>(),
+      capabilities: getIt<SyncCapabilityStore>(),
+    ),
+    dispose: (runtime) => runtime.dispose(),
+  );
   getIt.registerLazySingleton<SyncHealthService>(
     () => SyncHealthService(
       client: GuardedSyncClient(
@@ -289,6 +308,8 @@ void registerApplicationDependencies(
       ),
       endpointConfig: getIt<SyncEndpointConfig>(),
       capabilityStore: getIt<SyncCapabilityStore>(),
+      onObserved: (endpoint, revision, health) =>
+          getIt<DeviceNamesRuntime>().observeHealth(endpoint, revision, health),
     ),
   );
   getIt.registerLazySingleton<ProveedorCreadoEventHandler>(

@@ -1,3 +1,5 @@
+import '../../application/device_names/device_names_runtime.dart';
+import '../../application/device_names/device_names_service.dart';
 import '../../application/sync/sync_status_controller.dart';
 import '../../data/local/drift/app_database.dart';
 import '../../application/sync/sync_installation.dart';
@@ -31,6 +33,12 @@ Future<DependencyBootstrap> setupDependencyInjection() async {
     storedSyncBaseUrl: bootstrap.storedSyncBaseUrl,
     requireWifiForServerDetection: bootstrap.requireWifiForServerDetection,
   );
+  // A names file/plugin failure cannot prevent commercial startup.
+  try {
+    await getIt<DeviceNamesRuntime>().initialize();
+  } catch (_) {
+    /* Read/edit exposes the recoverable local error. */
+  }
   await getIt<PrinterSettingsController>().load();
   await getIt<ScaleSettingsController>().load();
   return DependencyBootstrap(appConfig: bootstrap.appConfig);
@@ -85,6 +93,12 @@ Future<DependencyBootstrap> restartDependencyInjection({
   }
   if (getIt.isRegistered<SyncStatusController>()) {
     await getIt.unregister<SyncStatusController>();
+  }
+  if (getIt.isRegistered<DeviceNamesRuntime>()) {
+    await getIt<DeviceNamesRuntime>().dispose();
+  }
+  if (getIt.isRegistered<DeviceNamesService>()) {
+    await getIt<DeviceNamesService>().dispose();
   }
   if (getIt.isRegistered<AppDatabase>()) await getIt<AppDatabase>().close();
   await getIt.reset(dispose: false);

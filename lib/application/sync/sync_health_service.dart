@@ -12,12 +12,15 @@ class SyncHealthService {
     required SyncEndpointConfig endpointConfig,
     http.Client? client,
     SyncCapabilityStore? capabilityStore,
+    Future<void> Function(String, int, SyncHealthCheck)? onObserved,
     Duration timeout = const Duration(seconds: 2),
-  }) : _capabilityStore = capabilityStore,
+  }) : _onObserved = onObserved,
+       _capabilityStore = capabilityStore,
        _endpointConfig = endpointConfig,
        _client = client ?? http.Client(),
        _timeout = timeout;
 
+  final Future<void> Function(String, int, SyncHealthCheck)? _onObserved;
   final SyncCapabilityStore? _capabilityStore;
   final SyncEndpointConfig _endpointConfig;
   final http.Client _client;
@@ -25,6 +28,7 @@ class SyncHealthService {
 
   Future<SyncHealthCheck> check() async {
     final endpoint = _endpointConfig.baseUrl;
+    final revision = _endpointConfig.revision;
     final uri = Uri.parse('$endpoint/sync/health');
 
     late http.Response response;
@@ -45,12 +49,16 @@ class SyncHealthService {
       statusCode: response.statusCode,
       body: response.body,
     );
-    if (result.isAvailable || result.isMisconfigured) {
+    if (_endpointConfig.revision == revision &&
+        (result.isAvailable || result.isMisconfigured)) {
       await _capabilityStore?.write(
         endpoint,
         result.isAvailable ? result.capabilities : const [],
       );
     }
+    // Names failures must not fail the commercial health check.
+    final observation = _onObserved?.call(endpoint, revision, result);
+    if (observation != null) unawaited(observation.catchError((Object _) {}));
     return result;
   }
 }

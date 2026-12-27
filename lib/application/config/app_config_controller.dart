@@ -6,6 +6,7 @@ class AppConfigController {
   AppConfigController(AppConfig initialConfig) : _config = initialConfig;
 
   AppConfig _config;
+  int revision = 0;
   final _changes = StreamController<AppConfig>.broadcast();
 
   AppConfig get config => _config;
@@ -16,6 +17,7 @@ class AppConfigController {
 
   void update(AppConfig config) {
     _config = config;
+    revision++;
     if (!_changes.isClosed) {
       _changes.add(config);
     }

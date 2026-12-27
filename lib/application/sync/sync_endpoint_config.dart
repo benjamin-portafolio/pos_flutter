@@ -8,11 +8,13 @@ class SyncEndpointConfig {
   );
 
   String _baseUrl;
+  int revision = 0;
 
   String get baseUrl => _baseUrl;
 
   void updateFromInput(String input) {
     _baseUrl = normalizeBaseUrl(input);
+    revision++;
   }
 
   static String normalizeBaseUrl(String input) {

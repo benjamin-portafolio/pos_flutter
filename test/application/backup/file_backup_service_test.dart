@@ -1,3 +1,7 @@
+import 'package:pos_flutter/application/device_names/device_names_service.dart';
+import 'package:pos_flutter/data/local/device_names/file_device_names_repository.dart';
+import 'package:pos_flutter/data/local/identity/device_identity_file_store.dart';
+import '../../support/device_names/fixture.dart' as names_fixture;
 import 'dart:convert';
 import 'dart:io';
 
@@ -140,6 +144,48 @@ void main() {
         ),
         isTrue,
       );
+    },
+  );
+
+  test(
+    'ZIP comercial conserva identidad y perfil del destino, excluye origen',
+    () async {
+      final identityFile = File('${temp.path}/device_identity.txt');
+      await identityFile.writeAsString('source-device\n', flush: true);
+      DeviceNamesService names(String id) => DeviceNamesService(
+        repository: FileDeviceNamesRepository(temp),
+        information: names_fixture.Information(),
+        localDeviceId: id,
+        isServerSync: () => false,
+      );
+      final source = names('source-device');
+      await source.personalize('Origen');
+      await service.saveBackup();
+      await source.dispose();
+      final archive = ZipDecoder().decodeBytes(await files.saved.readAsBytes());
+      expect(archive.files.map((f) => f.name).toSet(), {
+        BackupManifest.latestDatabaseFileName,
+        BackupManifest.manifestFileName,
+      });
+      await identityFile.writeAsString('destination-device\n', flush: true);
+      final destination = names('destination-device');
+      await destination.personalize('Destino');
+      final profileFile = File('${temp.path}/device_names.v1.json');
+      final before = await profileFile.readAsBytes();
+      await service.restoreBackup(files.saved);
+      expect(await profileFile.readAsBytes(), before);
+      expect(
+        await DeviceIdentityFileStore(
+          directoryProvider: () async => temp,
+        ).getDeviceId(),
+        'destination-device',
+      );
+      final own = await names('destination-device').read();
+      expect(own.displayName, 'Destino');
+      expect(own.state.request, isNull);
+      expect(own.state.intent, isNull);
+      expect(own.confirmedProfile, isNull);
+      await destination.dispose();
     },
   );
 

@@ -23,7 +23,8 @@ dependencies:
   archive: ^4.0.9
   crypto: ^3.0.7
   sqlite3: ^3.3.4
-  unorm_dart: ^0.3.2
+  unorm_dart: 0.3.2
+  device_info_plus: 11.5.0
   workmanager_android: ^0.9.0+2
   workmanager_platform_interface: ^0.9.1+1
   share_plus: ^11.1.0
