@@ -1,3 +1,7 @@
+import '../../device_names/this_device_screen.dart';
+import '../../../application/device_names/device_names_resolver.dart';
+import '../../../application/device_names/device_names_service.dart';
+import '../../../application/device_names/device_names_runtime.dart';
 import 'card_payment_settings_screen.dart';
 import 'cash_rounding_settings_tile.dart';
 import '../../app/app_restart_scope.dart';
@@ -157,6 +161,23 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
           Text(
             'El modo de operacion queda fijo despues de la instalacion.',
             style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 20),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.devices_outlined),
+            title: const Text('Este dispositivo'),
+            subtitle: const Text('Nombre, modelo e ID de esta instalación.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ThisDeviceScreen(
+                  service: getIt<DeviceNamesService>(),
+                  names: getIt<DeviceNamesResolver>(),
+                  runtime: getIt<DeviceNamesRuntime>(),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 20),
           Text('Datos locales', style: Theme.of(context).textTheme.titleMedium),

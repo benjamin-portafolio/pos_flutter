@@ -1,8 +1,18 @@
+import 'dart:async';
+
 /// Persisted operational identity. It contains only enrollment-issued sync
 /// credentials, never the authorization used to publish a recovery package.
 class SyncInstallation {
-  SyncInstallation(this.value, {required this.persist});
-  Map<String, Object?>? value;
+  final _changes = StreamController<void>.broadcast(sync: true);
+  Stream<void> get changes => _changes.stream;
+  SyncInstallation(this._value, {required this.persist});
+  Map<String, Object?>? _value;
+  Map<String, Object?>? get value => _value;
+  set value(Map<String, Object?>? next) {
+    _value = next;
+    _changes.add(null);
+  }
+
   final Future<void> Function(Map<String, Object?>) persist;
   bool get needsPull => value?['phase'] == 'needs_pull';
   Map<String, String> get headers {

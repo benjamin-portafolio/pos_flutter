@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -19,11 +20,7 @@ import '../finanzas/widgets/financial_delivery_status_chip.dart';
 /// El total estimado NO se calcula aquí. Esta fase solo guarda y sincroniza el
 /// hecho; la suma con los movimientos posteriores es de la Fase 4.
 class DeclararSaldoCuentaScreen extends StatefulWidget {
-  const DeclararSaldoCuentaScreen({
-    super.key,
-    this.repository,
-    this.commands,
-  });
+  const DeclararSaldoCuentaScreen({super.key, this.repository, this.commands});
 
   /// Se inyectan para poder probarlos sin levantar la base local; en la app
   /// salen del contenedor de DI.
@@ -35,8 +32,7 @@ class DeclararSaldoCuentaScreen extends StatefulWidget {
       _DeclararSaldoCuentaScreenState();
 }
 
-class _DeclararSaldoCuentaScreenState
-    extends State<DeclararSaldoCuentaScreen> {
+class _DeclararSaldoCuentaScreenState extends State<DeclararSaldoCuentaScreen> {
   late final _repo =
       widget.repository ?? getIt<AccountBalanceBaselineRepository>();
   late final _commands = widget.commands ?? getIt<CuentaCommandService>();
@@ -115,7 +111,10 @@ class _DeclararSaldoCuentaScreenState
                 style: TextStyle(fontSize: 13),
               ),
             ] else
-              _DeclarationForm(enabled: _commands.enabled, onDeclare: _declarar),
+              _DeclarationForm(
+                enabled: _commands.enabled,
+                onDeclare: _declarar,
+              ),
             if (_error != null) ...[
               const SizedBox(height: 16),
               Text(
@@ -157,10 +156,7 @@ class _BaselineCard extends StatelessWidget {
               // El saldo puede ser negativo: la cuenta puede estar sobregirada
               // y recortarlo a cero falsearía el estimado.
               _signed(baseline.amountMinor),
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
@@ -176,10 +172,12 @@ class _BaselineCard extends StatelessWidget {
               rejectionReason: baseline.rejectionReason,
             ),
             const SizedBox(height: 4),
-            Text(
-              'Declarado por ${baseline.deviceId} · '
-              '${baseline.declaredByUserId}',
-              style: theme.textTheme.bodySmall,
+            DeviceNamesBuilder(
+              builder: (context, deviceName) => Text(
+                'Declarado por ${deviceName(baseline.deviceId)} · '
+                '${baseline.declaredByUserId}',
+                style: theme.textTheme.bodySmall,
+              ),
             ),
           ],
         ),
@@ -250,7 +248,8 @@ class _DeclarationFormState extends State<_DeclarationForm> {
                 decoration: const InputDecoration(
                   labelText: 'Saldo reportado por el banco (MXN)',
                   hintText: '0.00',
-                  helperText: 'Un saldo negativo es válido: la cuenta puede '
+                  helperText:
+                      'Un saldo negativo es válido: la cuenta puede '
                       'estar sobregirada.',
                 ),
                 onChanged: (_) => setState(() {}),
@@ -283,8 +282,7 @@ class _DeclarationFormState extends State<_DeclarationForm> {
   }
 }
 
-String _stamp(int ms) =>
-    '${DateTime.fromMillisecondsSinceEpoch(ms).toLocal()}';
+String _stamp(int ms) => '${DateTime.fromMillisecondsSinceEpoch(ms).toLocal()}';
 
 String _signed(int minor) {
   final cents = minor.abs();

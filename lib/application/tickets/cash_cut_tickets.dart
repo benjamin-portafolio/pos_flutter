@@ -5,7 +5,9 @@ import 'ticket_document.dart';
 
 /// Ambos documentos comparten la misma lectura; no consultan el catálogo actual.
 class CashCutTickets {
-  CashCutTickets(this.report, {this.businessName});
+  CashCutTickets(this.report, {this.businessName, this.deviceLabel});
+  final String Function(String)? deviceLabel;
+  String _device(String id) => deviceLabel?.call(id) ?? id;
   final CashCutReport report;
   final String? businessName;
   static String money(BigInt n) =>
@@ -14,14 +16,14 @@ class CashCutTickets {
     ms,
   ).toLocal().toString().substring(0, 16);
   List<String> get _details => [
-    'Terminal: ${report.session.deviceId}',
+    'Terminal: ${_device(report.session.deviceId)}',
     'Apertura: ${date(report.session.openedAtMs)}',
     'Responsable: ${report.session.closedByUserId ?? report.session.openedByUserId}',
     if (report.session.shared != null)
       'Cajón compartido: ${report.session.shared!.name}',
     if (report.session.shared?.exceptionReason != null) ...[
       'Finalizada con excepción: ${report.session.shared!.exceptionReason}',
-      'Sin confirmar: ${report.session.shared!.missingDevices.join(', ')}',
+      'Sin confirmar: ${report.session.shared!.missingDevices.map(_device).join(', ')}',
     ],
     if ([
       'pending',

@@ -1,4 +1,8 @@
+import 'dart:async';
+
 class SyncEndpointConfig {
+  final _changes = StreamController<void>.broadcast(sync: true);
+  Stream<void> get changes => _changes.stream;
   SyncEndpointConfig({String initialBaseUrl = defaultBaseUrl})
     : _baseUrl = normalizeBaseUrl(initialBaseUrl);
 
@@ -15,6 +19,7 @@ class SyncEndpointConfig {
   void updateFromInput(String input) {
     _baseUrl = normalizeBaseUrl(input);
     revision++;
+    _changes.add(null);
   }
 
   static String normalizeBaseUrl(String input) {

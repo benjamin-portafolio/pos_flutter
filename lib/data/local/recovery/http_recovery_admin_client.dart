@@ -1,3 +1,4 @@
+import '../../../application/device_names/contracts/device_scope.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -114,8 +115,46 @@ class HttpRecoveryAdminClient
         'El estado administrativo recibido es incompatible.',
       );
     }
-    return result;
+    return _namesScope(client, uri, credential, health, result);
   });
+
+  Future<Map<String, Object?>> _namesScope(
+    http.Client client,
+    Uri uri,
+    String credential,
+    Map<String, Object?> identity,
+    Map<String, Object?> result,
+  ) async {
+    final registry = identity['device_registry'];
+    if (registry is! Map ||
+        registry['status'] != 'ready' ||
+        !((identity['capabilities'] as List?) ?? []).contains(
+          'device_profiles_v1',
+        )) {
+      return result;
+    }
+    try {
+      final status = await _request(
+        client,
+        uri.resolve('/recovery-admin/device-profiles/status'),
+        headers: _headers(credential, identity),
+      );
+      final scope = DeviceScope.fromJson({
+        'registry_id': (status['device_registry'] as Map)['registry_id'],
+        'server_instance_id': status['server_instance_id'],
+        'generation_id': status['generation_id'],
+      });
+      if (status['contract_version'] != 1 ||
+          scope.registryId != registry['registry_id'] ||
+          scope.serverInstanceId != result['server_instance_id'] ||
+          scope.generationId != result['generation_id']) {
+        return result;
+      }
+      return {...result, 'device_names_scope': scope.toJson()};
+    } catch (_) {
+      return result;
+    } // Names never prevent the administrative read.
+  }
 
   @override
   Future<void> execute({
@@ -192,6 +231,8 @@ class HttpRecoveryAdminClient
         'La identidad del servidor cambió. Vuelve a consultar.',
       );
     }
+    // S2 already supplies grouped current names under this authenticated read.
+    // Keep them bound to its destination; no extra request per row or screen.
     return result;
   }
 

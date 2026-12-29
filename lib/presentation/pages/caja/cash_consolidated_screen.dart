@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/caja/cash_session.dart';
 import '../../../domain/repositories/cash_repository.dart';
@@ -59,8 +60,10 @@ class _CashConsolidatedScreenState extends State<CashConsolidatedScreen> {
                     _selected.remove(s.id);
                   }
                 }),
-                title: Text(
-                  '${s.deviceId} · ${DateTime.fromMillisecondsSinceEpoch(s.closedAtMs!)}',
+                title: DeviceNamesBuilder(
+                  builder: (context, deviceName) => Text(
+                    '${deviceName(s.deviceId)} · ${DateTime.fromMillisecondsSinceEpoch(s.closedAtMs!)}',
+                  ),
                 ),
                 subtitle: Text(
                   'Contado: ${cashMoney(BigInt.from(s.countedMinor!))} · Diferencia: ${cashMoney(s.differenceMinor!)} · ${switch (s.deliveryStatus) {

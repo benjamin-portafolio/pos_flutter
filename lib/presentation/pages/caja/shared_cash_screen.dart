@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../../application/commands/caja/caja_command_service.dart';
@@ -111,20 +112,22 @@ class _SharedCashScreenState extends State<SharedCashScreen> {
   Future<void> _count(CashSession s) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CashFormScreen(
-          expectedMinor: s.expectedMinor,
-          notice:
-              'Corte provisional. Se terminarán las operaciones de esta terminal. Falta confirmar a: ${s.shared!.unconfirmed.join(', ')}. Los demás pueden tener ventas sin enviar o seguir operando sin conocer este cierre. La información corresponde a la última sincronización recibida; el esperado y la diferencia pueden cambiar.',
-          saveLabel: 'Guardar corte provisional',
-          onSave: (amount, notes) async {
-            await widget.commands.proponerCorte(
-              CerrarCajaCommand(
-                sessionId: s.id,
-                countedMinor: amount,
-                notes: notes,
-              ),
-            );
-          },
+        builder: (_) => DeviceNamesBuilder(
+          builder: (context, deviceName) => CashFormScreen(
+            expectedMinor: s.expectedMinor,
+            notice:
+                'Corte provisional. Se terminarán las operaciones de esta terminal. Falta confirmar a: ${s.shared!.unconfirmed.map(deviceName).join(', ')}. Los demás pueden tener ventas sin enviar o seguir operando sin conocer este cierre. La información corresponde a la última sincronización recibida; el esperado y la diferencia pueden cambiar.',
+            saveLabel: 'Guardar corte provisional',
+            onSave: (amount, notes) async {
+              await widget.commands.proponerCorte(
+                CerrarCajaCommand(
+                  sessionId: s.id,
+                  countedMinor: amount,
+                  notes: notes,
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -312,8 +315,10 @@ class _SharedCashScreenState extends State<SharedCashScreen> {
                             child: const Text('Hacer corte provisional'),
                           ),
                         for (final entry in s.shared!.proposals.entries) ...[
-                          Text(
-                            'Conteo de ${entry.value['device_id']} · ${cashMoney(BigInt.from(((entry.value['close'] as Map)['counted_minor']) as int))}',
+                          DeviceNamesBuilder(
+                            builder: (context, deviceName) => Text(
+                              'Conteo de ${deviceName(entry.value['device_id'] as String)} · ${cashMoney(BigInt.from(((entry.value['close'] as Map)['counted_minor']) as int))}',
+                            ),
                           ),
                           if (!s.isClosed)
                             Wrap(

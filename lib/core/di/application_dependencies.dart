@@ -1,3 +1,4 @@
+import '../../application/device_names/device_names_resolver.dart';
 import '../../application/device_names/device_names_runtime.dart';
 import '../../application/device_names/device_names_service.dart';
 import '../../application/device_names/device_directory_repository.dart';
@@ -298,6 +299,14 @@ void registerApplicationDependencies(
       capabilities: getIt<SyncCapabilityStore>(),
     ),
     dispose: (runtime) => runtime.dispose(),
+  );
+  getIt.registerLazySingleton<DeviceNamesResolver>(
+    () => DeviceNamesResolver(
+      service: getIt<DeviceNamesService>(),
+      directory: getIt<DeviceDirectoryRepository>(),
+      runtime: getIt<DeviceNamesRuntime>(),
+    ),
+    dispose: (resolver) => resolver.dispose(),
   );
   getIt.registerLazySingleton<SyncHealthService>(
     () => SyncHealthService(

@@ -27,6 +27,7 @@ class DeviceNamesPublisher {
     required this.target,
     required this.invalidateCapability,
     this.retryEnabled = true,
+    this.onDirectoryChanged,
   });
   final DeviceNamesService service;
   final DeviceNamesTransport transport;
@@ -34,6 +35,7 @@ class DeviceNamesPublisher {
   final DeviceNamesTarget? Function() target;
   final Future<void> Function() invalidateCapability;
   final bool retryEnabled;
+  final void Function()? onDirectoryChanged;
   Future<void>? _running;
   bool _again = false, _disposed = false;
   int _failures = 0;
@@ -471,6 +473,8 @@ class DeviceNamesPublisher {
       if (cursor == null) {
         _check(t);
         await directory.publish(t.scope, revision, items);
+        _check(t);
+        onDirectoryChanged?.call();
         return;
       }
       if (!cursors.add(cursor)) {

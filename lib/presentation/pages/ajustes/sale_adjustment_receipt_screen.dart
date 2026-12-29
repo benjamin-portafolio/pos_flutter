@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import '../caja/sale_receipt_screen.dart';
 import 'sale_incident_action.dart';
 import '../caja/models/sale_draft_display.dart';
@@ -32,8 +33,9 @@ class SaleAdjustmentReceiptScreen extends StatelessWidget {
         };
   static TicketDocument ticket(
     AdjustedSale sale,
-    SaleAdjustmentDocument a,
-  ) => TicketDocument(
+    SaleAdjustmentDocument a, {
+    String Function(String)? deviceLabel,
+  }) => TicketDocument(
     title: a.settlementAction == 'unreceived_correction'
         ? 'CORRECCIÓN DE COBRO NO RECIBIDO'
         : a.lines.every((l) => l.destination == 'void')
@@ -45,7 +47,7 @@ class SaleAdjustmentReceiptScreen extends StatelessWidget {
     details: [
       'Venta original: ${a.saleId}',
       'Motivo: ${a.reason}',
-      'Operador: ${a.userId} · Terminal: ${a.deviceId}',
+      'Operador: ${a.userId} · Terminal: ${deviceLabel?.call(a.deviceId) ?? a.deviceId}',
       'Entrega: ${deliveryLabel(a)}',
       if (a.incidentId != null) 'Incidencia pendiente: ${a.incidentId}',
       if (a.resolutionEventId != null)
@@ -88,97 +90,101 @@ class SaleAdjustmentReceiptScreen extends StatelessWidget {
     footer: 'Documento vinculado. Se conserva el ticket original.',
   );
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Comprobante de ajuste')),
-    body: StreamBuilder<List<AdjustedSale>>(
-      stream: repository.watchSales(),
-      builder: (context, s) {
-        if (s.hasError) {
-          return const Center(
-            child: Text('No se pudo consultar el comprobante.'),
+  Widget build(BuildContext context) => DeviceNamesBuilder(
+    builder: (context, deviceName) => Scaffold(
+      appBar: AppBar(title: const Text('Comprobante de ajuste')),
+      body: StreamBuilder<List<AdjustedSale>>(
+        stream: repository.watchSales(),
+        builder: (context, s) {
+          if (s.hasError) {
+            return const Center(
+              child: Text('No se pudo consultar el comprobante.'),
+            );
+          }
+          if (!s.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final sale = s.data!
+              .where(
+                (x) => x.adjustments.any((a) => a.operationId == operationId),
+              )
+              .firstOrNull;
+          if (sale == null) {
+            return const Center(child: Text('No se encontró el ajuste.'));
+          }
+          final a = sale.adjustments.singleWhere(
+            (a) => a.operationId == operationId,
           );
-        }
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        final sale = s.data!
-            .where(
-              (x) => x.adjustments.any((a) => a.operationId == operationId),
-            )
-            .firstOrNull;
-        if (sale == null) {
-          return const Center(child: Text('No se encontró el ajuste.'));
-        }
-        final a = sale.adjustments.singleWhere(
-          (a) => a.operationId == operationId,
-        );
-        final document = ticket(sale, a);
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(
-              document.title,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            SelectableText(document.identifier),
-            Text(document.date),
-            TextButton(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => SaleReceiptScreen(
-                    saleId: a.saleId,
-                    returnButtonLabel: 'Volver al ajuste',
+          final document = ticket(sale, a, deviceLabel: deviceName);
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                document.title,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              SelectableText(document.identifier),
+              Text(document.date),
+              TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => SaleReceiptScreen(
+                      saleId: a.saleId,
+                      returnButtonLabel: 'Volver al ajuste',
+                    ),
                   ),
                 ),
+                child: const Text('Ver ticket original'),
               ),
-              child: const Text('Ver ticket original'),
-            ),
-            if (a.incidentId != null)
-              SaleIncidentAction(incidentId: a.incidentId!),
-            for (final d in document.details) Text(d),
-            const Divider(),
-            for (final row in document.itemRows)
-              ListTile(
-                title: Text(row[0]),
-                subtitle: Text('${row[1]} · ${row[2]}'),
-                trailing: Text(row[3]),
-              ),
-            for (final t in document.totals)
-              ListTile(title: Text(t.$1), trailing: Text(t.$2)),
-            TicketPrintAction(document: document),
-            Builder(
-              builder: (context) => TextButton.icon(
-                icon: const Icon(Icons.share),
-                label: const Text('Compartir comprobante'),
-                onPressed: () async {
-                  final box = context.findRenderObject() as RenderBox;
-                  final origin = box.localToGlobal(Offset.zero) & box.size;
-                  try {
-                    final bytes = await TicketImageGenerator().generate(
-                      document,
-                    );
-                    await SharePlus.instance.share(
-                      ShareParams(
-                        files: [XFile.fromData(bytes, mimeType: 'image/png')],
-                        fileNameOverrides: ['ajuste-$operationId.png'],
-                        sharePositionOrigin: origin,
-                      ),
-                    );
-                  } catch (_) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'No se pudo compartir. Puedes reintentar.',
-                          ),
+              if (a.incidentId != null)
+                SaleIncidentAction(incidentId: a.incidentId!),
+              for (final d in document.details) Text(d),
+              const Divider(),
+              for (final row in document.itemRows)
+                ListTile(
+                  title: Text(row[0]),
+                  subtitle: Text('${row[1]} · ${row[2]}'),
+                  trailing: Text(row[3]),
+                ),
+              for (final t in document.totals)
+                ListTile(title: Text(t.$1), trailing: Text(t.$2)),
+              TicketPrintAction(document: document),
+              Builder(
+                builder: (context) => TextButton.icon(
+                  icon: const Icon(Icons.share),
+                  label: const Text('Compartir comprobante'),
+                  onPressed: () async {
+                    final box = context.findRenderObject() as RenderBox;
+                    final origin = box.localToGlobal(Offset.zero) & box.size;
+                    try {
+                      final bytes = await TicketImageGenerator().generate(
+                        document,
+                      );
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          files: [XFile.fromData(bytes, mimeType: 'image/png')],
+                          fileNameOverrides: ['ajuste-$operationId.png'],
+                          sharePositionOrigin: origin,
                         ),
                       );
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'No se pudo compartir. Puedes reintentar.',
+                            ),
+                          ),
+                        );
+                      }
                     }
-                  }
-                },
+                  },
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     ),
   );
 }

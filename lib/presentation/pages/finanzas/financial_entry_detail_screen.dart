@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'package:flutter/material.dart';
 
 import '../../../domain/finanzas/financial_direction.dart';
@@ -60,7 +61,10 @@ class FinancialEntryDetailScreen extends StatelessWidget {
                 children: [
                   Text('Clasificación', style: theme.textTheme.labelLarge),
                   const SizedBox(height: 8),
-                  _DetailRow(label: 'Categoría', value: entry.categoryNameSnapshot),
+                  _DetailRow(
+                    label: 'Categoría',
+                    value: entry.categoryNameSnapshot,
+                  ),
                   _DetailRow(
                     label: 'Dirección',
                     value: FinancialEntryDisplay.directionLabel(entry),
@@ -69,14 +73,19 @@ class FinancialEntryDetailScreen extends StatelessWidget {
                     label: 'Clasificación',
                     value: FinancialEntryDisplay.natureLabel(entry),
                   ),
-                  _DetailRow(label: 'Monto', value: FinancialEntryDisplay.money(entry)),
+                  _DetailRow(
+                    label: 'Monto',
+                    value: FinancialEntryDisplay.money(entry),
+                  ),
                   _DetailRow(
                     label: 'Método',
                     value: FinancialEntryDisplay.methodLabel(entry.method),
                   ),
                   _DetailRow(
                     label: 'Fecha efectiva',
-                    value: FinancialEntryDisplay.localDateTime(entry.occurredAtMs),
+                    value: FinancialEntryDisplay.localDateTime(
+                      entry.occurredAtMs,
+                    ),
                   ),
                   if (entry.notes != null)
                     _DetailRow(label: 'Nota', value: entry.notes!),
@@ -97,7 +106,12 @@ class FinancialEntryDetailScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   _DetailRow(label: 'Evento', value: entry.eventId),
                   _DetailRow(label: 'Usuario', value: entry.userId),
-                  _DetailRow(label: 'Dispositivo', value: entry.deviceId),
+                  DeviceNamesBuilder(
+                    builder: (context, deviceName) => _DetailRow(
+                      label: 'Dispositivo',
+                      value: deviceName(entry.deviceId),
+                    ),
+                  ),
                   _DetailRow(
                     label: 'Entrega',
                     value: _deliveryLabel(entry.deliveryStatus),

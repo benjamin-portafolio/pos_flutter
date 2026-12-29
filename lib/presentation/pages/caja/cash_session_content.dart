@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'cash_cut_print_screen.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/caja/cash_session.dart';
@@ -37,24 +38,33 @@ class CashSessionContent extends StatelessWidget {
               : 'Caja abierta',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
-        Text('Terminal: ${s.deviceId}'),
+        DeviceNamesBuilder(
+          builder: (context, deviceName) =>
+              Text('Terminal: ${deviceName(s.deviceId)}'),
+        ),
         if (s.shared != null) ...[
           Text('Cajón compartido: ${s.shared!.name}'),
           for (final d in s.shared!.members.keys)
-            Text(
-              '$d · ${s.shared!.finishes.containsKey(d) ? 'Fin de operaciones confirmado localmente' : 'Sin confirmar fin de operaciones'}',
+            DeviceNamesBuilder(
+              builder: (context, deviceName) => Text(
+                '${deviceName(d)} · ${s.shared!.finishes.containsKey(d) ? 'Fin de operaciones confirmado localmente' : 'Sin confirmar fin de operaciones'}',
+              ),
             ),
           if (!s.shared!.isFinal)
             const Text(
               'Estado según la última información recibida. Una sincronización reciente no acredita el fin de operaciones de los demás.',
             ),
           if (s.shared!.exceptionReason != null)
-            Text(
-              'Motivo: ${s.shared!.exceptionReason}. Sin confirmar al finalizar: ${s.shared!.missingDevices.join(', ')}',
+            DeviceNamesBuilder(
+              builder: (context, deviceName) => Text(
+                'Motivo: ${s.shared!.exceptionReason}. Sin confirmar al finalizar: ${s.shared!.missingDevices.map(deviceName).join(', ')}',
+              ),
             ),
           for (final p in s.shared!.proposals.entries) ...[
-            Text(
-              'Corte provisional de ${p.value['device_id']} · ${DateTime.fromMillisecondsSinceEpoch((p.value['close'] as Map)['closed_at_ms'] as int)}',
+            DeviceNamesBuilder(
+              builder: (context, deviceName) => Text(
+                'Corte provisional de ${deviceName(p.value['device_id'] as String)} · ${DateTime.fromMillisecondsSinceEpoch((p.value['close'] as Map)['closed_at_ms'] as int)}',
+              ),
             ),
             Text(
               'Esperado al contar: ${cashMoney(BigInt.parse((p.value['close'] as Map)['expected_minor'] as String))} · Diferencia al contar: ${cashMoney(BigInt.parse((p.value['close'] as Map)['difference_minor'] as String))}',
@@ -190,8 +200,10 @@ class CashSessionContent extends StatelessWidget {
                           label: const Text('Ver ticket'),
                         ),
                       if (m.deviceId != null)
-                        Text(
-                          'Terminal: ${m.deviceId} · Responsable: ${m.userId}',
+                        DeviceNamesBuilder(
+                          builder: (context, deviceName) => Text(
+                            'Terminal: ${deviceName(m.deviceId!)} · Responsable: ${m.userId}',
+                          ),
                         ),
                       SelectableText('Origen: ${m.sourceId}'),
                       SelectableText('Evento: ${m.eventId}'),

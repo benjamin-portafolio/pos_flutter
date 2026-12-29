@@ -39,6 +39,7 @@ class DeviceNamesRuntime {
       transport: transport,
       directory: directory,
       target: currentTarget,
+      onDirectoryChanged: _notify,
       invalidateCapability: () async {
         final observed = currentTarget();
         if (observed == null) return;
@@ -53,12 +54,90 @@ class DeviceNamesRuntime {
         }
       },
     );
+    _subscriptions.addAll([
+      config.changes.listen((_) => _notify()),
+      endpoint.changes.listen((_) => _notify()),
+      installation.changes.listen((_) => _notify()),
+      gate.changes.listen((_) => _notify()),
+    ]);
     service.onLocalChange = publisher.synchronize;
     service.profileIsCurrent = _ownProfileIsCurrent;
     service.effectiveDeviceId = () =>
         (installation.value?['binding'] as Map?)?['device_id'] as String? ??
         service.localDeviceId;
   }
+  final _changes = StreamController<void>.broadcast(sync: true);
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+  Stream<void> get changes => _changes.stream;
+  void _notify() {
+    if (!_disposed) _changes.add(null);
+  }
+
+  /// Read-only accreditation of the cached destination, including offline use.
+  DeviceScope? directoryScope(DeviceNamesState state) {
+    if (!config.config.isServerSync ||
+        installation.needsPull ||
+        config.config.initialSyncPending) {
+      return null;
+    }
+    if (_ownProfileIsCurrent(state)) {
+      return DeviceScope.fromJson(state.ownership!['scope']);
+    }
+    final observed = _scope;
+    if (observed == null) return null;
+    final binding = installation.value?['binding'] as Map?;
+    if (binding != null) {
+      return installation.value?['phase'] == 'active' &&
+              installation.value?['endpoint'] == endpoint.baseUrl &&
+              binding['server_instance_id'] == observed.serverInstanceId &&
+              binding['generation_id'] == observed.generationId
+          ? observed
+          : null;
+    }
+    final adoption = _adoption;
+    return adoption != null &&
+            adoption.endpoint == endpoint.baseUrl &&
+            adoption.deviceId == service.localDeviceId &&
+            sameDeviceScope(adoption.scope.toJson(), observed.toJson())
+        ? observed
+        : null;
+  }
+
+  String get viewIdentity => jsonEncode([
+    config.mode.storageValue,
+    endpoint.revision,
+    endpoint.baseUrl,
+    installation.value?['phase'],
+    (installation.value?['binding'] as Map?)?['device_id'],
+    (installation.value?['binding'] as Map?)?['server_instance_id'],
+    (installation.value?['binding'] as Map?)?['generation_id'],
+    (_health?['device_registry'] as Map?)?['registry_id'],
+    _health?['server_instance_id'],
+    _health?['generation_id'],
+  ]);
+
+  DeviceScope? get legacyScope => installation.value == null ? _scope : null;
+  String get publicationStatus {
+    if (!config.config.isServerSync) return 'local';
+    if (installation.needsPull || config.config.initialSyncPending) {
+      return 'needs_pull';
+    }
+    if (!gate.allowsNetwork) return 'paused';
+    if (_healthEndpoint != endpoint.baseUrl ||
+        _healthEndpointRevision != endpoint.revision ||
+        _health == null) {
+      return 'offline';
+    }
+    if (!((_health?['capabilities'] as List?) ?? []).contains(
+      'device_profiles_v1',
+    )) {
+      return 'unavailable';
+    }
+    if (_scope == null) return 'unavailable';
+    if (currentTarget() == null) return 'authorization';
+    return 'ready';
+  }
+
   final DeviceNamesService service;
   final DeviceNamesTransport transport;
   final DeviceDirectoryRepository directory;
@@ -107,7 +186,9 @@ class DeviceNamesRuntime {
       _health = null;
     }
     await _quarantineOldOwner();
+    _notify();
     await publisher.synchronize();
+    _notify();
   }
 
   DeviceScope? get _scope {
@@ -177,7 +258,11 @@ class DeviceNamesRuntime {
 
   bool _ownProfileIsCurrent(DeviceNamesState state) {
     final owner = state.ownership;
-    if (owner == null) return false;
+    if (owner == null ||
+        installation.needsPull ||
+        config.config.initialSyncPending) {
+      return false;
+    }
     final scope = DeviceScope.fromJson(owner['scope']);
     final binding = installation.value?['binding'] as Map?;
     if (binding != null) {
@@ -392,6 +477,7 @@ class DeviceNamesRuntime {
     });
     await adoptions.write(updated);
     _adoption = updated;
+    _notify();
     if (updated.approved) unawaited(publisher.synchronize());
     return {
       'request_id': a.requestId,
@@ -405,6 +491,10 @@ class DeviceNamesRuntime {
 
   Future<void> dispose() async {
     _disposed = true;
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    await _changes.close();
     service.onLocalChange = null;
     service.profileIsCurrent = null;
     service.effectiveDeviceId = null;

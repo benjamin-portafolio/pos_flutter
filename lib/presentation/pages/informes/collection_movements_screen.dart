@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/cobros/collection_entry.dart';
 import '../caja/models/sale_draft_display.dart';
@@ -71,25 +72,27 @@ class CollectionMovementsScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SelectableText(
-                            [
-                              'Pago: ${e.id}',
-                              if (e.reference != null)
-                                'Referencia: ${e.reference}',
-                              if (e.saleId != null) 'Venta: ${e.saleId}',
-                              if (e.clienteId != null)
-                                'Cliente: ${e.clienteNombre ?? ''} (${e.clienteId})',
-                              'Usuario: ${e.userId}',
-                              'Dispositivo: ${e.deviceId}',
-                              'Evento: ${e.eventId}',
-                              'Entrega: ${switch (e.deliveryStatus) {
-                                'not_required' => 'Registro local',
-                                'pending' => 'Pendiente de sincronizar',
-                                'delivered' => 'Sincronizada',
-                                _ => 'Requiere atención',
-                              }}',
-                              if (e.reason != null) 'Motivo: ${e.reason}',
-                            ].join('\n'),
+                          DeviceNamesBuilder(
+                            builder: (context, deviceName) => SelectableText(
+                              [
+                                'Pago: ${e.id}',
+                                if (e.reference != null)
+                                  'Referencia: ${e.reference}',
+                                if (e.saleId != null) 'Venta: ${e.saleId}',
+                                if (e.clienteId != null)
+                                  'Cliente: ${e.clienteNombre ?? ''} (${e.clienteId})',
+                                'Usuario: ${e.userId}',
+                                'Dispositivo: ${deviceName(e.deviceId)}',
+                                'Evento: ${e.eventId}',
+                                'Entrega: ${switch (e.deliveryStatus) {
+                                  'not_required' => 'Registro local',
+                                  'pending' => 'Pendiente de sincronizar',
+                                  'delivered' => 'Sincronizada',
+                                  _ => 'Requiere atención',
+                                }}',
+                                if (e.reason != null) 'Motivo: ${e.reason}',
+                              ].join('\n'),
+                            ),
                           ),
                           if (e.saleId != null)
                             TextButton(

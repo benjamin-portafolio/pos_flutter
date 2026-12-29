@@ -23,6 +23,7 @@ Map<String, Object?> event(String id, String type, String sequence) => {
 class ActivityClient implements ServerActivityClient {
   final calls = <String?>[];
   final details = <String>[];
+  String? deviceName;
   bool empty = false;
   bool failOlder = false;
   bool failDetail = false;
@@ -53,7 +54,10 @@ class ActivityClient implements ServerActivityClient {
           ? <Map<String, Object?>>[]
           : [
               before == null
-                  ? event(firstId, 'producto_actualizado', '100')
+                  ? {
+                      ...event(firstId, 'producto_actualizado', '100'),
+                      if (deviceName != null) 'device_name': deviceName,
+                    }
                   : event(
                       '44444444-4444-4444-8444-444444444444',
                       'venta_confirmada',
@@ -250,6 +254,21 @@ void main() {
       client.pending!.complete({'events': [], 'next_before': null});
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    },
+    variant: platform,
+  );
+  testWidgets(
+    'authenticated administrative label keeps full ID and never needs operational cache',
+    (tester) async {
+      final client = ActivityClient()..deviceName = 'Caja administrativa';
+      await open(tester, client);
+      await load(tester);
+      expect(
+        find.textContaining('Caja administrativa (ID: tablet-01)'),
+        findsOneWidget,
+      );
+      expect(client.calls, [null]);
+      expect(client.details, isEmpty);
     },
     variant: platform,
   );

@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../../application/commands/caja/abrir_caja_command.dart';
@@ -210,7 +211,10 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
                         s.deviceId != _commands.context.deviceId && !s.isClosed,
                   ))
                     ListTile(
-                      title: Text('Caja de ${s.deviceId}'),
+                      title: DeviceNamesBuilder(
+                        builder: (context, deviceName) =>
+                            Text('Caja de ${deviceName(s.deviceId)}'),
+                      ),
                       subtitle: const Text('Consulta'),
                       trailing: Text(cashMoney(s.expectedMinor)),
                       onTap: () => _detail(s),
@@ -228,8 +232,10 @@ class _CashManagementScreenState extends State<CashManagementScreen> {
                   for (final s in all.where((s) => s.isClosed))
                     Card(
                       child: ListTile(
-                        title: Text(
-                          '${DateTime.fromMillisecondsSinceEpoch(s.closedAtMs!)} · ${s.deviceId}',
+                        title: DeviceNamesBuilder(
+                          builder: (context, deviceName) => Text(
+                            '${DateTime.fromMillisecondsSinceEpoch(s.closedAtMs!)} · ${deviceName(s.deviceId)}',
+                          ),
                         ),
                         subtitle: Text(
                           'Diferencia: ${cashMoney(s.differenceMinor!)} · ${s.deliveryStatus == "not_required"

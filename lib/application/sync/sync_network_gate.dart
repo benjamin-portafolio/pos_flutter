@@ -7,6 +7,8 @@ class SyncNetworkGate {
     : _isServerSync = isServerSync;
 
   final bool Function() _isServerSync;
+  final _changes = StreamController<void>.broadcast(sync: true);
+  Stream<void> get changes => _changes.stream;
   int _pauses = 0;
   int revision = 0;
   int _active = 0;
@@ -29,6 +31,7 @@ class SyncNetworkGate {
   Future<void> pause() async {
     _pauses++;
     revision++;
+    _changes.add(null);
     if (_active > 0) {
       _idle ??= Completer<void>();
       await _idle!.future;
@@ -39,5 +42,6 @@ class SyncNetworkGate {
     if (_pauses == 0) throw StateError('No existe pausa de red.');
     _pauses--;
     revision++;
+    _changes.add(null);
   }
 }

@@ -1,3 +1,4 @@
+import '../../application/device_names/device_names_resolver.dart';
 import '../../application/device_names/device_names_runtime.dart';
 import '../../application/device_names/device_names_service.dart';
 import '../../application/sync/sync_status_controller.dart';
@@ -93,6 +94,9 @@ Future<DependencyBootstrap> restartDependencyInjection({
   }
   if (getIt.isRegistered<SyncStatusController>()) {
     await getIt.unregister<SyncStatusController>();
+  }
+  if (getIt.isRegistered<DeviceNamesResolver>()) {
+    getIt<DeviceNamesResolver>().dispose();
   }
   if (getIt.isRegistered<DeviceNamesRuntime>()) {
     await getIt<DeviceNamesRuntime>().dispose();

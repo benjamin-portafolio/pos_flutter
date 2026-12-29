@@ -1,3 +1,4 @@
+import '../../../device_names/device_names_builder.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
@@ -249,8 +250,10 @@ class _CustomerCardsScreenState extends State<CustomerCardsScreen> {
                           Text(
                             '${b.cards.length} tarjetas · ${b.snapshot.paper == 'a4' ? 'A4' : 'Carta'} · ${DateTime.fromMillisecondsSinceEpoch(b.occurredAtMs).toLocal()}',
                           ),
-                          Text(
-                            'Lote ${b.id}\nOrigen: ${b.deviceId} · Sincronización: ${b.deliveryStatus}',
+                          DeviceNamesBuilder(
+                            builder: (context, deviceName) => Text(
+                              'Lote ${b.id}\nOrigen: ${deviceName(b.deviceId)} · Sincronización: ${b.deliveryStatus}',
+                            ),
                           ),
                           FutureBuilder(
                             future: getIt<CustomerCardDocuments>().open(b.id),

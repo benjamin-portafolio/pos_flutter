@@ -1,3 +1,5 @@
+import '../../../application/device_names/device_names_resolver.dart';
+import '../../device_names/administrative_device_names.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../application/config/app_config.dart';
@@ -166,128 +168,141 @@ class _ServerActivityScreenState extends State<ServerActivityScreen> {
         ),
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text('Últimos cambios')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              Text(
-                'Actividad del sistema',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Eventos recibidos por el servidor, de mayor a menor secuencia. Las horas se muestran en la zona horaria de esta computadora.',
-              ),
-              const SizedBox(height: 24),
-              if (widget.session != null)
-                Text('Servidor: ${widget.session!.destination}'),
-              if (widget.session == null) ...[
-                TextField(
-                  key: const ValueKey('activity_destination'),
-                  controller: _destination,
-                  readOnly: _busy,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) => _credentialFocus.requestFocus(),
-                  onChanged: (_) => setState(_clear),
-                  decoration: const InputDecoration(
-                    labelText: 'URL del servidor',
-                    border: OutlineInputBorder(),
-                  ),
+    return AdministrativeDeviceNames(
+      snapshot: _snapshot,
+      builder: (context, deviceName) => Scaffold(
+        appBar: AppBar(title: const Text('Últimos cambios')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(
+                  'Actividad del sistema',
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  key: const ValueKey('activity_password'),
-                  controller: _credential,
-                  focusNode: _credentialFocus,
-                  readOnly: _busy,
-                  obscureText: _obscure,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  keyboardType: TextInputType.visiblePassword,
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => setState(_clear),
-                  onSubmitted: (_) => _load(),
-                  decoration: InputDecoration(
-                    labelText: 'Contraseña administrativa',
-                    border: const OutlineInputBorder(),
-                    helperText: 'La contraseña no se guarda en esta app.',
-                    suffixIcon: IconButton(
-                      tooltip: _obscure
-                          ? 'Mostrar contraseña'
-                          : 'Ocultar contraseña',
-                      onPressed: _busy
-                          ? null
-                          : () {
-                              setState(() => _obscure = !_obscure);
-                              _credentialFocus.requestFocus();
-                            },
-                      icon: Icon(
-                        _obscure
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                const SizedBox(height: 8),
+                const Text(
+                  'Eventos recibidos por el servidor, de mayor a menor secuencia. Las horas se muestran en la zona horaria de esta computadora.',
+                ),
+                const SizedBox(height: 24),
+                if (widget.session != null)
+                  Text('Servidor: ${widget.session!.destination}'),
+                if (widget.session == null) ...[
+                  TextField(
+                    key: const ValueKey('activity_destination'),
+                    controller: _destination,
+                    readOnly: _busy,
+                    keyboardType: TextInputType.url,
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => _credentialFocus.requestFocus(),
+                    onChanged: (_) => setState(_clear),
+                    decoration: const InputDecoration(
+                      labelText: 'URL del servidor',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const ValueKey('activity_password'),
+                    controller: _credential,
+                    focusNode: _credentialFocus,
+                    readOnly: _busy,
+                    obscureText: _obscure,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    keyboardType: TextInputType.visiblePassword,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => setState(_clear),
+                    onSubmitted: (_) => _load(),
+                    decoration: InputDecoration(
+                      labelText: 'Contraseña administrativa',
+                      border: const OutlineInputBorder(),
+                      helperText: 'La contraseña no se guarda en esta app.',
+                      suffixIcon: IconButton(
+                        tooltip: _obscure
+                            ? 'Mostrar contraseña'
+                            : 'Ocultar contraseña',
+                        onPressed: _busy
+                            ? null
+                            : () {
+                                setState(() => _obscure = !_obscure);
+                                _credentialFocus.requestFocus();
+                              },
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.icon(
-                  onPressed: _busy ? null : () => _load(),
-                  icon: const Icon(Icons.refresh),
-                  label: Text(
-                    _snapshot == null ? 'Consultar cambios' : 'Actualizar',
-                  ),
-                ),
-              ),
-              if (_busy)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: LinearProgressIndicator(),
-                ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                ],
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : () => _load(),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(
+                      _snapshot == null ? 'Consultar cambios' : 'Actualizar',
                     ),
                   ),
                 ),
-              if (_snapshot != null) ...[
-                const SizedBox(height: 24),
-                if (_events.isEmpty)
-                  const Text(
-                    'Todavía no hay eventos registrados en este servidor.',
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: LinearProgressIndicator(),
                   ),
-                ..._events.map(_eventCard),
-                if (_next != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : () => _load(older: true),
-                      child: const Text('Ver cambios anteriores'),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
-                if (_events.isNotEmpty && _next == null)
-                  const Text('Fin del historial disponible.'),
+                if (_snapshot != null) ...[
+                  const SizedBox(height: 24),
+                  if (_events.isEmpty)
+                    const Text(
+                      'Todavía no hay eventos registrados en este servidor.',
+                    ),
+                  ..._events.map((event) => _eventCard(event, deviceName)),
+                  if (_next != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : () => _load(older: true),
+                        child: const Text('Ver cambios anteriores'),
+                      ),
+                    ),
+                  if (_events.isNotEmpty && _next == null)
+                    const Text('Fin del historial disponible.'),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _eventCard(Map<String, Object?> event) {
+  Widget _eventCard(
+    Map<String, Object?> event,
+    String Function(String) deviceName,
+  ) {
     final id = event['event_id'] as String;
+    final deviceId = event['device_id'] as String;
+    final deviceLabel = event['device_name'] is String
+        ? DeviceNamesResolver.confirmedLabel(
+            deviceId,
+            event['device_name'] as String,
+          )
+        : deviceName(deviceId);
     final detail = _details[id];
     final error = _detailErrors[id];
     return Card(
@@ -299,7 +314,7 @@ class _ServerActivityScreenState extends State<ServerActivityScreen> {
         title: Text(_title(event['event_type'] as String)),
         subtitle: Text(
           'Recibido: ${_date(event['created_at_server'])}\n'
-          'Usuario: ${event['user_id']} · Dispositivo: ${event['device_id']}\n'
+          'Usuario: ${event['user_id']} · Dispositivo: $deviceLabel\n'
           'Estado: ${_status(event['sync_status'])}',
         ),
         children: [

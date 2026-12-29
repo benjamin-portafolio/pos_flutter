@@ -1,3 +1,4 @@
+import '../../device_names/device_names_builder.dart';
 import 'customer_cards/customer_loyalty_panel.dart';
 import 'customer_cards/customer_assigned_cards_panel.dart';
 import 'package:flutter/material.dart';
@@ -271,7 +272,11 @@ class _ClienteAccountScreenState extends State<ClienteAccountScreen> {
             Text(
               '${e.isPayment ? 'A venta ${a.creditId}' : 'Abono ${a.paymentId}'}: ${CustomerAccountDisplay.money(BigInt.from(a.amountMinor))}',
             ),
-          Text('Registró: ${e.userId} · Dispositivo: ${e.deviceId}'),
+          DeviceNamesBuilder(
+            builder: (context, deviceName) => Text(
+              'Registró: ${e.userId} · Dispositivo: ${deviceName(e.deviceId ?? 'Sin ID')}',
+            ),
+          ),
           if (e.reason != null)
             Text(
               e.reason!,
