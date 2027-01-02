@@ -278,7 +278,7 @@ class DriftRecoverySourceBinder implements RecoverySourceBinder {
             'UPDATE main.product_variants SET current_supplier_id=NULL',
           );
           await db.customStatement(
-            'INSERT OR IGNORE INTO main.barcode_local_claims SELECT * FROM recovery_baseline.barcode_local_claims',
+            'INSERT OR IGNORE INTO main.barcode_local_claims(barcode,variant_id) SELECT barcode,variant_id FROM recovery_baseline.barcode_local_claims',
           );
           await db.customStatement(
             'INSERT OR IGNORE INTO main.barcode_local_issues(barcode,installation_id,first_variant_id,generated_at_ms) SELECT barcode,installation_id,first_variant_id,generated_at_ms FROM recovery_baseline.barcode_local_issues',
@@ -292,28 +292,25 @@ class DriftRecoverySourceBinder implements RecoverySourceBinder {
             await db.customStatement('DELETE FROM main."$table"');
           }
           for (final table in [
-            ...recoveryRevisionTables,
+            // The v3 line trigger reads its sale header immediately; deferred
+            // foreign keys do not defer this validation.
+            ...recoveryRevisionTables.where((table) => table != 'sale_items'),
+            'sale_items',
             ...supplierOrderTableNames,
             ...customerCardTableNames,
             ...loyaltyTableNames,
           ]) {
-            if (table == 'product_variants') {
-              final columns =
-                  (await db
-                          .customSelect(
-                            'PRAGMA main.table_info(product_variants)',
-                          )
-                          .get())
-                      .map((r) => r.read<String>('name'))
-                      .toList();
-              await db.customStatement(
-                'INSERT INTO main.product_variants (${columns.map((c) => '"$c"').join(',')}) SELECT ${columns.map((c) => c == 'current_supplier_id' ? 'NULL' : '"$c"').join(',')} FROM recovery_baseline.product_variants',
-              );
-            } else {
-              await db.customStatement(
-                'INSERT INTO main."$table" SELECT * FROM recovery_baseline."$table"',
-              );
-            }
+            // Accredited fresh and migrated databases can have different
+            // physical column orders. Always match values by column name.
+            final columns =
+                (await db
+                        .customSelect('PRAGMA main.table_info("$table")')
+                        .get())
+                    .map((r) => r.read<String>('name'))
+                    .toList();
+            await db.customStatement(
+              'INSERT INTO main."$table" (${columns.map((c) => '"$c"').join(',')}) SELECT ${columns.map((c) => table == 'product_variants' && c == 'current_supplier_id' ? 'NULL' : '"$c"').join(',')} FROM recovery_baseline."$table"',
+            );
           }
           await db.customStatement(
             'UPDATE main.product_variants SET current_supplier_id=(SELECT current_supplier_id FROM recovery_baseline.product_variants b WHERE b.id=main.product_variants.id)',

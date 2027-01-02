@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import '../../../application/config/app_config.dart';
 import '../../../application/recovery/baseline_bootstrap_service.dart';
@@ -189,6 +190,9 @@ class DriftEmptyDeviceEnrollment implements EmptyDeviceEnrollment {
         // The new runtime owns a new gate. Keep old network work paused after replacing SQLite.
         if (!committed) network.resume();
       }
+    } catch (error, stackTrace) {
+      debugPrint('Initial bootstrap failed: $error\n$stackTrace');
+      rethrow;
     } finally {
       _busy = false;
     }
